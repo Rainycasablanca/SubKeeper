@@ -24,26 +24,31 @@ struct RootView: View {
         TabView(selection: $selection) {
             DashboardView(selectedTab: $selection)
                 .id(viewIdentity)
+                .tint(themeColor)
                 .tabItem { Label(L10n.t("总览", "Overview"), systemImage: "square.grid.2x2.fill") }
                 .tag(AppTab.dashboard)
             SubscriptionListView()
                 .id(viewIdentity)
+                .tint(themeColor)
                 .tabItem { Label(L10n.t("订阅", "Subscriptions"), systemImage: "rectangle.stack.fill") }
                 .tag(AppTab.subscriptions)
             PaymentCalendarView()
                 .id(viewIdentity)
+                .tint(themeColor)
                 .tabItem { Label(L10n.t("日历", "Calendar"), systemImage: "calendar") }
                 .tag(AppTab.calendar)
             StatsView()
                 .id(viewIdentity)
+                .tint(themeColor)
                 .tabItem { Label(L10n.t("统计", "Stats"), systemImage: "chart.pie.fill") }
                 .tag(AppTab.stats)
             SettingsView()
                 .id(languageRaw)
+                .tint(themeColor)
                 .tabItem { Label(L10n.t("设置", "Settings"), systemImage: "gearshape.fill") }
                 .tag(AppTab.settings)
         }
-        .tint(Color(hex: themeHex))
+        .tint(themeColor) // tab bar
         .environment(\.locale, L10n.locale)
         .environment(\.languageRevision, languageRaw.hashValue &+ rates.revision)
         .task {
@@ -61,6 +66,9 @@ struct RootView: View {
             )
         }
     }
+
+    /// Applied to each tab's content as well as the TabView: on newer iOS the TabView's tint only reaches the tab bar.
+    private var themeColor: Color { Color(hex: themeHex) }
 
     /// Rebuilds the tabs when the language or theme color changes, since they read both outside the environment.
     private var viewIdentity: String { "\(languageRaw)|\(themeHex)" }

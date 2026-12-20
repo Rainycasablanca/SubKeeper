@@ -60,3 +60,36 @@ jobs:
             -destination "id=$UDID" \
             CODE_SIGNING_ALLOWED=NO \
             test
+
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+
+      - name: Build for simulator, launch with a custom theme color and capture screens
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")))')
+          xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
+          mkdir -p shots
+          for color in 000000 E11D48; do
+            for tab in settings dashboard calendar; do
+              xcrun simctl launch "$UDID" com.subkeeper.app -themeColor "#$color" -initialTab $tab -seedSampleData YES -appLanguage zh-Hans
+              sleep 8
+              xcrun simctl io "$UDID" screenshot "shots/$color-$tab.png"
+              xcrun simctl terminate "$UDID" com.subkeeper.app || true
+            done
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 14

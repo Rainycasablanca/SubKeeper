@@ -88,6 +88,7 @@ struct StatsView: View {
                 }
             }
             .background(Color(.systemGroupedBackground))
+            .tint(Theme.accent)
             .navigationTitle(L10n.t("统计", "Stats"))
             .navigationDestination(for: Subscription.self) { SubscriptionDetailView(subscription: $0) }
         }

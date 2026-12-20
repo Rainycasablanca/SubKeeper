@@ -176,6 +176,7 @@ struct SettingsView: View {
                     Text(L10n.t("订阅管家 · 所有数据只保存在这台设备上。", "SubKeeper · All data stays on this device."))
                 }
             }
+            .tint(Color(hex: themeHex))
             .navigationTitle(L10n.t("设置", "Settings"))
             .task(id: scenePhase) {
                 notificationStatus = await NotificationScheduler.authorizationStatus()

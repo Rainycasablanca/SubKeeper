@@ -98,6 +98,7 @@ struct SubscriptionListView: View {
                 }
             }
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.t("搜索订阅", "Search subscriptions"))
+            .tint(Theme.accent)
             .navigationTitle(L10n.t("我的订阅", "Subscriptions"))
             .navigationDestination(for: Subscription.self) { SubscriptionDetailView(subscription: $0) }
             .toolbar {

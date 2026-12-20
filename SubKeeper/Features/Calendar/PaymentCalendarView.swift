@@ -49,6 +49,7 @@ struct PaymentCalendarView: View {
                 .padding()
             }
             .background(Color(.systemGroupedBackground))
+            .tint(Theme.accent)
             .navigationTitle(L10n.t("付款日历", "Payment calendar"))
             .navigationDestination(for: Subscription.self) { SubscriptionDetailView(subscription: $0) }
         }

@@ -64,6 +64,7 @@ struct DashboardView: View {
                 .padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground))
+            .tint(Theme.accent)
             .navigationTitle(L10n.t("总览", "Overview"))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
