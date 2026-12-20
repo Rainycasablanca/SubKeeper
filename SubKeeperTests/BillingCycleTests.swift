@@ -106,6 +106,14 @@ struct BillingCycleTests {
         }
     }
 
+    @Test func moneyUsesPlainSymbols() {
+        #expect(Money.format(1070.34, code: "CNY") == "¥1,070.34")
+        #expect(Money.format(22.1, code: "USD") == "$22.10")
+        #expect(Money.format(30, code: "GBP") == "£30")
+        #expect(Money.format(5, code: "EUR") == "€5")
+        #expect(!Money.format(12, code: "CNY").contains("CN"))
+    }
+
     @MainActor @Test func everyTemplateIconHasAnAsset() {
         for template in ServiceTemplate.all {
             if template.icon.hasPrefix("card:") {

@@ -1,14 +1,28 @@
 import Foundation
 
 enum Money {
+    /// Plain symbols in every language. The system style adds a country prefix to some of them
+    /// depending on the locale ("CN¥" in English, "US$" in Chinese), which reads inconsistently.
+    static func symbol(for code: String) -> String {
+        switch code {
+        case "CNY": "¥"
+        case "USD": "$"
+        case "GBP": "£"
+        case "EUR": "€"
+        default: code + " "
+        }
+    }
+
     static func format(_ amount: Double, code: String) -> String {
         let isWhole = abs(amount.rounded() - amount) < 0.005
         let fraction = isWhole ? 0 : 2
-        return amount.formatted(
-            .currency(code: code)
+        let number = abs(amount).formatted(
+            .number
                 .precision(.fractionLength(fraction))
+                .grouping(.automatic)
                 .locale(L10n.locale)
         )
+        return (amount < -0.005 ? "-" : "") + symbol(for: code) + number
     }
 }
 
