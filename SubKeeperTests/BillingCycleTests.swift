@@ -91,8 +91,11 @@ struct BillingCycleTests {
         let samples = SampleData.make(now: date(2026, 12, 20))
         #expect(samples.count == 14)
         #expect(samples.contains { $0.name == "招商银行经典版白金卡" && $0.icon.hasPrefix("card:") && $0.cycle.unit == .year })
-        #expect(ServiceTemplate.all.filter { $0.category == .card }.count == 17)
-        #expect(ServiceTemplate.all.filter { $0.category == .card }.allSatisfy { ["CNY", "USD"].contains($0.currencyCode) })
+        let cards = ServiceTemplate.all.filter { $0.category == .card }
+        #expect(cards.count == 82)
+        #expect(cards.allSatisfy { ["CNY", "USD"].contains($0.currencyCode) })
+        #expect(cards.allSatisfy { !$0.group.isEmpty && $0.icon.hasPrefix("card:") && $0.price > 0 })
+        #expect(Set(ServiceTemplate.all.map(\.name)).count == ServiceTemplate.all.count)
         #expect(Set(samples.map(\.name)).count == samples.count)
         for subscription in samples where !subscription.isPaused {
             let next = subscription.nextPaymentDate(from: date(2026, 12, 20))

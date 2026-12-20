@@ -10,6 +10,8 @@ struct ServiceTemplate: Identifiable, Hashable, Sendable {
     let icon: String
     let colorHex: String
     let urlString: String
+    /// Sub-heading in the add sheet, e.g. the card issuer. Empty for most services.
+    let group: String
 
     var id: String { name }
     var cycle: BillingCycle { BillingCycle(unit: unit, count: count) }
@@ -23,7 +25,8 @@ struct ServiceTemplate: Identifiable, Hashable, Sendable {
         category: SubscriptionCategory,
         icon: String,
         color: String,
-        url: String = ""
+        url: String = "",
+        group: String = ""
     ) {
         self.name = name
         self.price = price
@@ -34,10 +37,14 @@ struct ServiceTemplate: Identifiable, Hashable, Sendable {
         self.icon = icon
         self.colorHex = color
         self.urlString = url
+        self.group = group
     }
 }
 
 extension ServiceTemplate {
+    /// Group key for cards issued by Chinese banks; shown as a localized heading.
+    static let chinaGroup = "CN"
+
     /// Common services with reference prices; users can edit everything after picking one.
     static let all: [ServiceTemplate] = [
         ServiceTemplate("Netflix", 15.49, "USD", category: .video, icon: "logo:netflix", color: "#E50914", url: "netflix.com"),
@@ -90,23 +97,97 @@ extension ServiceTemplate {
         ServiceTemplate("美团会员", 15, "CNY", category: .lifestyle, icon: "logo:meituan", color: "#FFD100", url: "meituan.com"),
         ServiceTemplate("手机话费套餐", 59, "CNY", category: .lifestyle, icon: "logo:phone", color: "#0284C7"),
 
-        // Reference annual fees from issuer pages. Many cards waive the fee after spending; users can edit the amount.
-        ServiceTemplate("招商银行经典版白金卡", 3600, "CNY", .year, category: .card, icon: "card:cmb-classic", color: "#C0C4C8", url: "cc.cmbchina.com"),
-        ServiceTemplate("招商银行精致版白金卡", 800, "CNY", .year, category: .card, icon: "card:cmb-refined", color: "#D6DADF", url: "cc.cmbchina.com"),
-        ServiceTemplate("工商银行牡丹万事达白金卡", 2000, "CNY", .year, category: .card, icon: "card:icbc-platinum", color: "#C41230", url: "icbc.com.cn"),
-        ServiceTemplate("建设银行尊享白金卡", 1800, "CNY", .year, category: .card, icon: "card:ccb-platinum", color: "#003B70", url: "ccb.com"),
-        ServiceTemplate("中国银行白金信用卡", 800, "CNY", .year, category: .card, icon: "card:boc-platinum", color: "#A71E32", url: "boc.cn"),
-        ServiceTemplate("中信银行白金信用卡", 2000, "CNY", .year, category: .card, icon: "card:citic-platinum", color: "#E60012", url: "creditcard.citicbank.cn"),
-        ServiceTemplate("浦发银行尊尚白金卡", 680, "CNY", .year, category: .card, icon: "card:spdb-platinum", color: "#1A1A1A", url: "spdbccc.com.cn"),
-        ServiceTemplate("平安银行悦享白金卡PLUS", 480, "CNY", .year, category: .card, icon: "card:pingan-plus", color: "#F5A623", url: "creditcard.pingan.com"),
-        ServiceTemplate("American Express Platinum", 895, "USD", .year, category: .card, icon: "card:amex-platinum", color: "#B8C0C8", url: "americanexpress.com"),
-        ServiceTemplate("American Express Gold", 325, "USD", .year, category: .card, icon: "card:amex-gold", color: "#C5A572", url: "americanexpress.com"),
-        ServiceTemplate("Chase Sapphire Reserve", 795, "USD", .year, category: .card, icon: "card:chase-reserve", color: "#0B1F3A", url: "chase.com"),
-        ServiceTemplate("Chase Sapphire Preferred", 95, "USD", .year, category: .card, icon: "card:chase-preferred", color: "#1A365D", url: "chase.com"),
-        ServiceTemplate("Capital One Venture X", 395, "USD", .year, category: .card, icon: "card:venture-x", color: "#0A2540", url: "capitalone.com"),
-        ServiceTemplate("Capital One Venture", 95, "USD", .year, category: .card, icon: "card:venture", color: "#0A2540", url: "capitalone.com"),
-        ServiceTemplate("Citi Strata Premier", 95, "USD", .year, category: .card, icon: "card:citi-strata", color: "#003B70", url: "citi.com"),
-        ServiceTemplate("Hilton Honors Aspire", 550, "USD", .year, category: .card, icon: "card:hilton-aspire", color: "#1B3A6B", url: "americanexpress.com"),
-        ServiceTemplate("Marriott Bonvoy Brilliant", 650, "USD", .year, category: .card, icon: "card:marriott-brilliant", color: "#1C1C1C", url: "americanexpress.com"),
+        // Card annual fees. Reference amounts from issuer pages (checked December 2026); many fees are
+        // waived or credited back, so users can edit the amount after picking a card.
+        // China
+        ServiceTemplate("招商银行经典版白金卡", 3600, "CNY", .year, category: .card, icon: "card:cmb-classic", color: "#C0C4C8", url: "cc.cmbchina.com", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("招商银行精致版白金卡", 800, "CNY", .year, category: .card, icon: "card:cmb-refined", color: "#D6DADF", url: "cc.cmbchina.com", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("工商银行牡丹万事达白金卡", 2000, "CNY", .year, category: .card, icon: "card:icbc-platinum", color: "#C41230", url: "icbc.com.cn", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("建设银行尊享白金卡", 1800, "CNY", .year, category: .card, icon: "card:ccb-platinum", color: "#003B70", url: "ccb.com", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("中国银行白金信用卡", 800, "CNY", .year, category: .card, icon: "card:boc-platinum", color: "#A71E32", url: "boc.cn", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("中信银行白金信用卡", 2000, "CNY", .year, category: .card, icon: "card:citic-platinum", color: "#E60012", url: "creditcard.citicbank.cn", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("浦发银行尊尚白金卡", 680, "CNY", .year, category: .card, icon: "card:spdb-platinum", color: "#1A1A1A", url: "spdbccc.com.cn", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("平安银行悦享白金卡PLUS", 480, "CNY", .year, category: .card, icon: "card:pingan-plus", color: "#F5A623", url: "creditcard.pingan.com", group: ServiceTemplate.chinaGroup),
+        // Chase
+        ServiceTemplate("Chase Sapphire Preferred", 95, "USD", .year, category: .card, icon: "card:chase-preferred", color: "#0E365B", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Chase Sapphire Reserve", 795, "USD", .year, category: .card, icon: "card:chase-reserve", color: "#1A202E", url: "chase.com", group: "Chase"),
+        ServiceTemplate("United Explorer Card", 150, "USD", .year, category: .card, icon: "card:chase-united-explorer", color: "#194C86", url: "chase.com", group: "Chase"),
+        ServiceTemplate("United Quest Card", 350, "USD", .year, category: .card, icon: "card:chase-united-quest", color: "#542E5E", url: "chase.com", group: "Chase"),
+        ServiceTemplate("United Club Card", 695, "USD", .year, category: .card, icon: "card:chase-united-club", color: "#3C3C3D", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Southwest Rapid Rewards Plus", 99, "USD", .year, category: .card, icon: "card:chase-sw-plus", color: "#80878E", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Southwest Rapid Rewards Premier", 149, "USD", .year, category: .card, icon: "card:chase-sw-premier", color: "#2F396E", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Southwest Rapid Rewards Priority", 229, "USD", .year, category: .card, icon: "card:chase-sw-priority", color: "#34406D", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Marriott Bonvoy Boundless", 95, "USD", .year, category: .card, icon: "card:chase-marriott-boundless", color: "#344866", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Marriott Bonvoy Bountiful", 250, "USD", .year, category: .card, icon: "card:chase-marriott-bountiful", color: "#30404F", url: "chase.com", group: "Chase"),
+        ServiceTemplate("IHG One Rewards Premier", 150, "USD", .year, category: .card, icon: "card:chase-ihg-premier", color: "#8796A6", url: "chase.com", group: "Chase"),
+        ServiceTemplate("IHG One Rewards Premier Select", 350, "USD", .year, category: .card, icon: "card:chase-ihg-premier-select", color: "#3B5565", url: "chase.com", group: "Chase"),
+        ServiceTemplate("World of Hyatt Card", 95, "USD", .year, category: .card, icon: "card:chase-hyatt", color: "#AAACB0", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Disney Premier Visa", 49, "USD", .year, category: .card, icon: "card:chase-disney-premier", color: "#48547E", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Disney Inspire Visa", 149, "USD", .year, category: .card, icon: "card:chase-disney-inspire", color: "#3E3727", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Air Canada Aeroplan Card", 195, "USD", .year, category: .card, icon: "card:chase-aeroplan", color: "#A07957", url: "chase.com", group: "Chase"),
+        ServiceTemplate("British Airways Visa Signature", 95, "USD", .year, category: .card, icon: "card:chase-british-airways", color: "#1B273D", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Aer Lingus Visa Signature", 95, "USD", .year, category: .card, icon: "card:chase-aer-lingus", color: "#0D636F", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Iberia Visa Signature", 95, "USD", .year, category: .card, icon: "card:chase-iberia", color: "#B82431", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Ink Business Preferred", 95, "USD", .year, category: .card, icon: "card:chase-ink-preferred", color: "#1D2A44", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Ink Business Premier", 195, "USD", .year, category: .card, icon: "card:chase-ink-premier", color: "#151D2F", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Sapphire Reserve for Business", 795, "USD", .year, category: .card, icon: "card:chase-reserve-business", color: "#2C354D", url: "chase.com", group: "Chase"),
+        ServiceTemplate("United Business Card", 150, "USD", .year, category: .card, icon: "card:chase-united-business", color: "#215277", url: "chase.com", group: "Chase"),
+        ServiceTemplate("United Club Business Card", 695, "USD", .year, category: .card, icon: "card:chase-united-club-business", color: "#3E3E3F", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Southwest Premier Business", 149, "USD", .year, category: .card, icon: "card:chase-sw-premier-business", color: "#413D3F", url: "chase.com", group: "Chase"),
+        ServiceTemplate("Southwest Performance Business", 299, "USD", .year, category: .card, icon: "card:chase-sw-performance-business", color: "#322F30", url: "chase.com", group: "Chase"),
+        ServiceTemplate("IHG One Rewards Business", 200, "USD", .year, category: .card, icon: "card:chase-ihg-business", color: "#E0E0E1", url: "chase.com", group: "Chase"),
+        ServiceTemplate("World of Hyatt Business", 199, "USD", .year, category: .card, icon: "card:chase-hyatt-business", color: "#4A4F52", url: "chase.com", group: "Chase"),
+        // American Express
+        ServiceTemplate("American Express Platinum", 895, "USD", .year, category: .card, icon: "card:amex-platinum", color: "#B6B8BA", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("American Express Gold", 325, "USD", .year, category: .card, icon: "card:amex-gold", color: "#B6A564", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("American Express Green", 150, "USD", .year, category: .card, icon: "card:amex-green", color: "#A4C0A7", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Blue Cash Preferred", 95, "USD", .year, category: .card, icon: "card:amex-blue-cash-preferred", color: "#2C3850", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Delta SkyMiles Gold", 150, "USD", .year, category: .card, icon: "card:amex-delta-gold", color: "#B69C66", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Delta SkyMiles Platinum", 350, "USD", .year, category: .card, icon: "card:amex-delta-platinum", color: "#A9AEAF", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Delta SkyMiles Reserve", 650, "USD", .year, category: .card, icon: "card:amex-delta-reserve", color: "#41505A", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Hilton Honors Surpass", 150, "USD", .year, category: .card, icon: "card:amex-hilton-surpass", color: "#284871", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Hilton Honors Aspire", 550, "USD", .year, category: .card, icon: "card:hilton-aspire", color: "#1A385B", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Marriott Bonvoy Bevy", 250, "USD", .year, category: .card, icon: "card:amex-marriott-bevy", color: "#606162", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Marriott Bonvoy Brilliant", 650, "USD", .year, category: .card, icon: "card:marriott-brilliant", color: "#242424", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Business Platinum", 895, "USD", .year, category: .card, icon: "card:amex-business-platinum", color: "#B5B6B8", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Business Gold", 375, "USD", .year, category: .card, icon: "card:amex-business-gold", color: "#B5A564", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Business Green", 95, "USD", .year, category: .card, icon: "card:amex-business-green", color: "#A4BFA6", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Graphite Business Cash Unlimited", 295, "USD", .year, category: .card, icon: "card:amex-graphite", color: "#515F6A", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Delta SkyMiles Gold Business", 150, "USD", .year, category: .card, icon: "card:amex-delta-gold-business", color: "#B69C66", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Delta SkyMiles Platinum Business", 350, "USD", .year, category: .card, icon: "card:amex-delta-platinum-business", color: "#A8ADAE", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Delta SkyMiles Reserve Business", 650, "USD", .year, category: .card, icon: "card:amex-delta-reserve-business", color: "#42515B", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Hilton Honors Business", 195, "USD", .year, category: .card, icon: "card:amex-hilton-business", color: "#194F94", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Marriott Bonvoy Business", 125, "USD", .year, category: .card, icon: "card:amex-marriott-business", color: "#8B9BAF", url: "americanexpress.com", group: "American Express"),
+        // Citi
+        ServiceTemplate("Citi Strata Premier", 95, "USD", .year, category: .card, icon: "card:citi-strata", color: "#747378", url: "citi.com", group: "Citi"),
+        ServiceTemplate("Citi Strata Elite", 595, "USD", .year, category: .card, icon: "card:citi-strata-elite", color: "#2C2E2E", url: "citi.com", group: "Citi"),
+        ServiceTemplate("Citi AAdvantage Platinum Select", 99, "USD", .year, category: .card, icon: "card:citi-aa-platinum", color: "#838386", url: "citi.com", group: "Citi"),
+        ServiceTemplate("Citi AAdvantage Globe", 350, "USD", .year, category: .card, icon: "card:citi-aa-globe", color: "#36444A", url: "citi.com", group: "Citi"),
+        ServiceTemplate("Citi AAdvantage Executive", 695, "USD", .year, category: .card, icon: "card:citi-aa-executive", color: "#4E4F4F", url: "citi.com", group: "Citi"),
+        ServiceTemplate("Citi AAdvantage Business", 99, "USD", .year, category: .card, icon: "card:citi-aa-business", color: "#7F8385", url: "citi.com", group: "Citi"),
+        // Bank of America
+        ServiceTemplate("BofA Premium Rewards", 95, "USD", .year, category: .card, icon: "card:boa-premium-rewards", color: "#3B3C3D", url: "bankofamerica.com", group: "Bank of America"),
+        ServiceTemplate("BofA Premium Rewards Elite", 550, "USD", .year, category: .card, icon: "card:boa-premium-rewards-elite", color: "#2B2728", url: "bankofamerica.com", group: "Bank of America"),
+        ServiceTemplate("Atmos Rewards Ascent", 95, "USD", .year, category: .card, icon: "card:boa-atmos-ascent", color: "#213459", url: "bankofamerica.com", group: "Bank of America"),
+        ServiceTemplate("Atmos Rewards Summit", 395, "USD", .year, category: .card, icon: "card:boa-atmos-summit", color: "#212223", url: "bankofamerica.com", group: "Bank of America"),
+        ServiceTemplate("Atmos Rewards Business", 195, "USD", .year, category: .card, icon: "card:boa-atmos-business", color: "#69727A", url: "bankofamerica.com", group: "Bank of America"),
+        ServiceTemplate("Air France KLM Visa Signature", 89, "USD", .year, category: .card, icon: "card:boa-air-france", color: "#224251", url: "bankofamerica.com", group: "Bank of America"),
+        ServiceTemplate("Allways Rewards Visa", 59, "USD", .year, category: .card, icon: "card:boa-allways", color: "#12568F", url: "bankofamerica.com", group: "Bank of America"),
+        ServiceTemplate("Royal ONE Plus Visa Signature", 99, "USD", .year, category: .card, icon: "card:boa-royal-one-plus", color: "#37383C", url: "bankofamerica.com", group: "Bank of America"),
+        // Wells Fargo
+        ServiceTemplate("Wells Fargo Autograph Journey", 95, "USD", .year, category: .card, icon: "card:wf-autograph-journey", color: "#4D3838", url: "wellsfargo.com", group: "Wells Fargo"),
+        ServiceTemplate("Choice Privileges Select Mastercard", 95, "USD", .year, category: .card, icon: "card:wf-choice-select", color: "#3A4140", url: "wellsfargo.com", group: "Wells Fargo"),
+        // HSBC
+        ServiceTemplate("HSBC Elite Mastercard", 495, "USD", .year, category: .card, icon: "card:hsbc-elite", color: "#131312", url: "us.hsbc.com", group: "HSBC"),
+        ServiceTemplate("HSBC Premier Mastercard", 95, "USD", .year, category: .card, icon: "card:hsbc-premier", color: "#56315E", url: "us.hsbc.com", group: "HSBC"),
+        // Capital One
+        ServiceTemplate("Capital One Venture X", 395, "USD", .year, category: .card, icon: "card:venture-x", color: "#143754", url: "capitalone.com", group: "Capital One"),
+        ServiceTemplate("Capital One Venture", 95, "USD", .year, category: .card, icon: "card:venture", color: "#0D2547", url: "capitalone.com", group: "Capital One"),
+        ServiceTemplate("Capital One SavorOne", 39, "USD", .year, category: .card, icon: "card:cap1-savorone", color: "#A04833", url: "capitalone.com", group: "Capital One"),
+        ServiceTemplate("Capital One QuicksilverOne", 39, "USD", .year, category: .card, icon: "card:cap1-quicksilverone", color: "#78848F", url: "capitalone.com", group: "Capital One"),
+        ServiceTemplate("Capital One Venture X Business", 395, "USD", .year, category: .card, icon: "card:cap1-venture-x-business", color: "#0F3350", url: "capitalone.com", group: "Capital One"),
+        ServiceTemplate("Capital One Venture Business", 95, "USD", .year, category: .card, icon: "card:cap1-venture-business", color: "#0B2446", url: "capitalone.com", group: "Capital One"),
+        ServiceTemplate("Capital One Spark Cash Plus", 150, "USD", .year, category: .card, icon: "card:cap1-spark-cash-plus", color: "#0B1C0B", url: "capitalone.com", group: "Capital One"),
+        ServiceTemplate("Capital One Spark Cash", 95, "USD", .year, category: .card, icon: "card:cap1-spark-cash", color: "#0D4A2E", url: "capitalone.com", group: "Capital One"),
     ]
 }

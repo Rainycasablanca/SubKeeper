@@ -51,14 +51,23 @@ struct AddSubscriptionFlow: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 4)
-                                LazyVGrid(columns: columns, spacing: 12) {
-                                    ForEach(templates) { template in
-                                        NavigationLink {
-                                            editor(for: draft(from: template))
-                                        } label: {
-                                            TemplateTile(template: template)
+                                ForEach(groups(of: templates), id: \.key) { group in
+                                    if !group.key.isEmpty {
+                                        Text(groupTitle(group.key))
+                                            .font(.footnote.weight(.semibold))
+                                            .foregroundStyle(.tertiary)
+                                            .padding(.horizontal, 4)
+                                            .padding(.top, 4)
+                                    }
+                                    LazyVGrid(columns: columns, spacing: 12) {
+                                        ForEach(group.templates) { template in
+                                            NavigationLink {
+                                                editor(for: draft(from: template))
+                                            } label: {
+                                                TemplateTile(template: template)
+                                            }
+                                            .buttonStyle(.plain)
                                         }
-                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
@@ -85,6 +94,23 @@ struct AddSubscriptionFlow: View {
                 }
             }
         }
+    }
+
+    /// Splits templates into sub-groups (card issuers), keeping the catalog order.
+    private func groups(of templates: [ServiceTemplate]) -> [(key: String, templates: [ServiceTemplate])] {
+        var result: [(key: String, templates: [ServiceTemplate])] = []
+        for template in templates {
+            if let index = result.firstIndex(where: { $0.key == template.group }) {
+                result[index].templates.append(template)
+            } else {
+                result.append((key: template.group, templates: [template]))
+            }
+        }
+        return result
+    }
+
+    private func groupTitle(_ key: String) -> String {
+        key == ServiceTemplate.chinaGroup ? L10n.t("国内银行", "China") : key
     }
 
     private var customDraft: SubscriptionDraft {

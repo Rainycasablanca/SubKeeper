@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "card-chase-sw-plus.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
