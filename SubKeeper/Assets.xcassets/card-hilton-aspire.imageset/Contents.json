@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "card-hilton-aspire.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

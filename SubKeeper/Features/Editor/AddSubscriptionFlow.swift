@@ -1,0 +1,129 @@
+import SwiftUI
+
+/// Sheet that starts from a list of common services and pushes the editor.
+struct AddSubscriptionFlow: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
+    @AppStorage(AppSettings.defaultReminderDaysKey) private var defaultReminderDays = AppSettings.defaultReminderDays
+    @State private var searchText = ""
+
+    private var matches: [ServiceTemplate] {
+        guard !searchText.isEmpty else { return ServiceTemplate.all }
+        return ServiceTemplate.all.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    NavigationLink {
+                        editor(for: customDraft)
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "square.and.pencil")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 48, height: 48)
+                                .background(Theme.heroGradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(L10n.t("自定义订阅", "Custom subscription"))
+                                    .font(.headline)
+                                Text(L10n.t("房租、话费、信用卡年费……任何定期支出", "Rent, phone bills, card annual fees, or any recurring cost"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .card(padding: 14)
+                    }
+                    .buttonStyle(.plain)
+
+                    ForEach(SubscriptionCategory.allCases) { category in
+                        let templates = matches.filter { $0.category == category }
+                        if !templates.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Label(category.title, systemImage: category.symbol)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 4)
+                                LazyVGrid(columns: columns, spacing: 12) {
+                                    ForEach(templates) { template in
+                                        NavigationLink {
+                                            editor(for: draft(from: template))
+                                        } label: {
+                                            TemplateTile(template: template)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if matches.isEmpty {
+                        ContentUnavailableView(
+                            L10n.t("没有找到“\(searchText)”", "No results for “\(searchText)”"),
+                            systemImage: "magnifyingglass",
+                            description: Text(L10n.t("可以点击上方“自定义订阅”手动添加", "Use Custom subscription above to add it yourself"))
+                        )
+                    }
+                }
+                .padding()
+            }
+            .background(Color(.systemGroupedBackground))
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.t("搜索 Netflix、爱奇艺、ChatGPT…", "Search Netflix, ChatGPT…"))
+            .navigationTitle(L10n.t("添加订阅", "Add subscription"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("取消", "Cancel")) { dismiss() }
+                }
+            }
+        }
+    }
+
+    private var customDraft: SubscriptionDraft {
+        var draft = SubscriptionDraft(currencyCode: baseCurrency)
+        draft.reminderDaysBefore = defaultReminderDays
+        return draft
+    }
+
+    private func draft(from template: ServiceTemplate) -> SubscriptionDraft {
+        var draft = SubscriptionDraft(template: template)
+        draft.reminderDaysBefore = defaultReminderDays
+        return draft
+    }
+
+    private func editor(for draft: SubscriptionDraft) -> some View {
+        SubscriptionEditorView(draft: draft) { dismiss() }
+    }
+}
+
+private struct TemplateTile: View {
+    let template: ServiceTemplate
+
+    var body: some View {
+        VStack(spacing: 8) {
+            IconTile(icon: template.icon, colorHex: template.colorHex, size: 50)
+            VStack(spacing: 2) {
+                Text(template.name)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 6)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}

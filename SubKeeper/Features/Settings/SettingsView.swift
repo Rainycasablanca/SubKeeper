@@ -1,0 +1,175 @@
+import SwiftData
+import SwiftUI
+import UIKit
+import UserNotifications
+
+struct SettingsView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(ExchangeRateStore.self) private var rates
+    @Query private var subscriptions: [Subscription]
+
+    @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
+    @AppStorage(AppSettings.languageKey) private var languageRaw = AppLanguage.system.rawValue
+    @AppStorage(AppSettings.reminderMinutesKey) private var reminderMinutes = AppSettings.defaultReminderMinutes
+    @AppStorage(AppSettings.defaultReminderDaysKey) private var defaultReminderDays = AppSettings.defaultReminderDays
+
+    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @State private var isConfirmingClear = false
+    @State private var isConfirmingSample = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker(L10n.t("语言", "Language"), selection: $languageRaw) {
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(language.title).tag(language.rawValue)
+                        }
+                    }
+                    CurrencyPickerLink(title: L10n.t("统计币种", "Display currency"), selection: $baseCurrency)
+                    NavigationLink {
+                        CurrencyConverterView()
+                    } label: {
+                        Label(L10n.t("汇率换算", "Currency converter"), systemImage: "arrow.left.arrow.right")
+                    }
+                } header: {
+                    Text(L10n.t("通用", "General"))
+                } footer: {
+                    Text(L10n.t(
+                        "总览和统计中的合计金额会按最新汇率折算为该币种。",
+                        "Totals on Overview and Stats are converted into this currency with the latest rates."
+                    ))
+                }
+
+                Section {
+                    LabeledContent(L10n.t("汇率来源", "Rate source"), value: rates.sourceSummary)
+                    Button {
+                        Task { await rates.refresh() }
+                    } label: {
+                        if rates.isRefreshing {
+                            ProgressView()
+                        } else {
+                            Label(L10n.t("更新汇率", "Update rates"), systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(rates.isRefreshing)
+                    if let lastError = rates.lastError {
+                        Text(lastError)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text(L10n.t("汇率", "Exchange rates"))
+                } footer: {
+                    Text(L10n.t(
+                        "支持人民币、美元、英镑和欧元。换算使用欧洲央行每个工作日公布的参考汇率。",
+                        "Supports CNY, USD, GBP and EUR. Conversion uses the ECB reference rates published each working day."
+                    ))
+                }
+
+                Section {
+                    LabeledContent(L10n.t("通知权限", "Notifications"), value: statusText)
+                    switch notificationStatus {
+                    case .notDetermined:
+                        Button(L10n.t("开启通知", "Enable notifications")) {
+                            Task {
+                                await NotificationScheduler.requestAuthorization()
+                                notificationStatus = await NotificationScheduler.authorizationStatus()
+                            }
+                        }
+                    case .denied:
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            Link(L10n.t("前往系统设置开启", "Open Settings"), destination: url)
+                        }
+                    default:
+                        EmptyView()
+                    }
+                    DatePicker(L10n.t("提醒时间", "Reminder time"), selection: reminderTime, displayedComponents: .hourAndMinute)
+                    Picker(L10n.t("新订阅默认提醒", "Default reminder"), selection: $defaultReminderDays) {
+                        ForEach(AppSettings.reminderDayOptions, id: \.self) { days in
+                            Text(AppSettings.reminderDayTitle(days)).tag(days)
+                        }
+                    }
+                } header: {
+                    Text(L10n.t("扣费提醒", "Billing reminders"))
+                } footer: {
+                    Text(L10n.t(
+                        "每个订阅可以单独设置是否提醒以及提前几天。提醒会在 App 打开时自动更新。",
+                        "Each subscription can set its own reminder. Reminders refresh when the app opens."
+                    ))
+                }
+
+                Section(L10n.t("数据", "Data")) {
+                    ShareLink(item: CSVExport(subscriptions: subscriptions, baseCurrency: baseCurrency), preview: SharePreview(L10n.t("订阅清单.csv", "subscriptions.csv"))) {
+                        Label(L10n.t("导出为 CSV", "Export CSV"), systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(subscriptions.isEmpty)
+
+                    Button {
+                        if subscriptions.isEmpty {
+                            SampleData.insert(into: context)
+                        } else {
+                            isConfirmingSample = true
+                        }
+                    } label: {
+                        Label(L10n.t("载入示例数据", "Load sample data"), systemImage: "sparkles")
+                    }
+
+                    Button(role: .destructive) {
+                        isConfirmingClear = true
+                    } label: {
+                        Label(L10n.t("清空所有数据", "Delete all data"), systemImage: "trash")
+                    }
+                    .disabled(subscriptions.isEmpty)
+                }
+
+                Section {
+                    LabeledContent(L10n.t("订阅数量", "Subscriptions"), value: "\(subscriptions.count)")
+                    LabeledContent(L10n.t("版本", "Version"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                } header: {
+                    Text(L10n.t("关于", "About"))
+                } footer: {
+                    Text(L10n.t("订阅管家 · 所有数据只保存在这台设备上。", "SubKeeper · All data stays on this device."))
+                }
+            }
+            .navigationTitle(L10n.t("设置", "Settings"))
+            .task(id: scenePhase) {
+                notificationStatus = await NotificationScheduler.authorizationStatus()
+            }
+            .confirmationDialog(L10n.t("用示例数据替换当前所有订阅？", "Replace all subscriptions with sample data?"), isPresented: $isConfirmingSample, titleVisibility: .visible) {
+                Button(L10n.t("替换", "Replace"), role: .destructive) {
+                    try? context.delete(model: Subscription.self)
+                    SampleData.insert(into: context)
+                }
+            }
+            .confirmationDialog(L10n.t("清空所有订阅？", "Delete all subscriptions?"), isPresented: $isConfirmingClear, titleVisibility: .visible) {
+                Button(L10n.t("清空", "Delete"), role: .destructive) {
+                    try? context.delete(model: Subscription.self)
+                }
+            } message: {
+                Text(L10n.t("此操作无法撤销，建议先导出 CSV 备份。", "This can't be undone. Export a CSV backup first."))
+            }
+        }
+    }
+
+    private var statusText: String {
+        switch notificationStatus {
+        case .authorized, .provisional, .ephemeral: L10n.t("已开启", "On")
+        case .denied: L10n.t("已关闭", "Off")
+        default: L10n.t("未设置", "Not set")
+        }
+    }
+
+    private var reminderTime: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(byAdding: .minute, value: reminderMinutes, to: Calendar.current.startOfDay(for: .now)) ?? .now
+            },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                reminderMinutes = (parts.hour ?? 9) * 60 + (parts.minute ?? 0)
+            }
+        )
+    }
+}

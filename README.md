@@ -1,0 +1,53 @@
+# 订阅管家 SubKeeper
+
+一款原生 iOS 订阅管理 App，帮你记录所有自动续费的服务，提前提醒扣费，并看清每个月的订阅支出。
+
+## 功能
+
+- **总览**：每月 / 每年订阅支出、本月待付金额、未来 30 天即将扣费、试用到期提醒、支出构成和花费最高的订阅。
+- **订阅列表**：按类别筛选、搜索、排序；左滑可暂停或删除；详情页显示下次扣费、每月折合、累计已付、订阅时长和接下来 5 次扣费。
+- **添加订阅**：内置常见服务模板（Netflix、爱奇艺、ChatGPT、iCloud+ 等），每个模板带对应标识，也可以自定义任何定期支出。
+- **信用卡年费**：收录中国和美国的常见信用卡年费，包括招行、工行、建行、中行、中信、浦发、平安，以及美国运通、Chase、Capital One、Citi、希尔顿和万豪联名卡。列表和添加页显示发卡行公布的真实卡面。年费是参考金额，达标减免后可以改成实际扣费。
+- **账单周期**：每天 / 每周 / 每月 / 每年，支持“每 2 周”“每季度”等自定义间隔；支持免费试用。
+- **付款日历**：按月查看每天的扣费，彩色圆点对应各订阅。
+- **统计**：按类别的环形图、近 6 个月实际扣费柱状图、按币种汇总、订阅花费排行。
+- **语言**：简体中文和 English，可在设置里切换，也可跟随系统。
+- **币种**：每笔订阅单独选择人民币、美元、英镑或欧元。例如一笔每月 30 元，另一笔 ChatGPT 每月 20 美元。合计金额按欧洲央行每个工作日公布的参考汇率折算。
+- **扣费提醒**：本地通知，可设置提前几天和提醒时间。
+- **数据**：基于 SwiftData 保存在本机，可导出 CSV。
+
+## 运行
+
+需要 Xcode 16 或更新版本（最低支持 iOS 17）。
+
+```bash
+open SubKeeper.xcodeproj
+```
+
+工程由 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 根据 `project.yml` 生成。修改 `project.yml` 或增删文件后运行：
+
+```bash
+xcodegen generate
+```
+
+命令行构建和测试：
+
+```bash
+xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' test
+```
+
+启动时传入 `-seedSampleData YES` 会载入示例数据；`-initialTab stats` 可以直接打开指定标签页（`dashboard`、`subscriptions`、`calendar`、`stats`、`settings`）。
+
+## 项目结构
+
+```
+SubKeeper/
+  App/            App 入口和标签页
+  Models/         订阅数据模型、账单周期计算、服务模板、示例数据
+  Features/       总览、订阅列表与详情、添加/编辑、日历、统计、设置
+  DesignSystem/   主题色、图标卡片等通用组件
+  Services/       本地通知、CSV 导出
+  Utilities/      格式化、颜色、设置项
+SubKeeperTests/   账单周期和汇率计算的单元测试
+```
