@@ -87,6 +87,13 @@ jobs:
               xcrun simctl terminate "$UDID" com.subkeeper.app || true
             done
           done
+          xcrun simctl launch "$UDID" com.subkeeper.app -initialTab settings -appLanguage en
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "shots/en-settings.png"
+          xcrun simctl terminate "$UDID" com.subkeeper.app || true
+          xcrun simctl launch "$UDID" com.subkeeper.app -initialTab dashboard -appLanguage en
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "shots/en-dashboard.png"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -22,7 +22,7 @@ final class ExchangeRateStore {
 
     var sourceSummary: String {
         guard !ecbDate.isEmpty else { return L10n.t("尚未获取汇率", "Rates not loaded yet") }
-        return L10n.t("欧洲央行参考汇率 · \(ecbDate)", "ECB reference rates · \(ecbDate)")
+        return L10n.t("欧洲央行参考汇率 · \(ecbDate)", "ECB · \(ecbDate)")
     }
 
     init() {
