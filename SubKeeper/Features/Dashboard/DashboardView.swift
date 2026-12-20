@@ -91,12 +91,25 @@ struct DashboardView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.white.opacity(0.85))
                 Spacer()
-                Text(baseCurrency)
+                Menu {
+                    Picker(L10n.t("显示币种", "Display currency"), selection: $baseCurrency.animation(.snappy)) {
+                        ForEach(CurrencyCatalog.currencies) { currency in
+                            Text("\(currency.code) · \(currency.name)").tag(currency.code)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(baseCurrency)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                    }
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(.white.opacity(0.18), in: Capsule())
                     .foregroundStyle(.white)
+                }
+                .accessibilityLabel(L10n.t("切换显示币种，当前 \(baseCurrency)", "Change display currency, now \(baseCurrency)"))
             }
 
             VStack(alignment: .leading, spacing: 4) {
