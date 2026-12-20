@@ -23,12 +23,15 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    // Menu pickers keep the tint they were created with, so rebuild them when the theme changes.
                     Picker(L10n.t("语言", "Language"), selection: $languageRaw) {
                         ForEach(AppLanguage.allCases) { language in
                             Text(language.title).tag(language.rawValue)
                         }
                     }
+                    .id("language-\(themeHex)")
                     CurrencyPickerLink(title: L10n.t("统计币种", "Display currency"), selection: $baseCurrency)
+                        .id("currency-\(themeHex)")
                     NavigationLink {
                         ThemeColorView(themeHex: $themeHex)
                     } label: {
@@ -102,6 +105,7 @@ struct SettingsView: View {
                             Text(AppSettings.reminderDayTitle(days)).tag(days)
                         }
                     }
+                    .id("reminder-\(themeHex)")
                 } header: {
                     Text(L10n.t("扣费提醒", "Billing reminders"))
                 } footer: {
