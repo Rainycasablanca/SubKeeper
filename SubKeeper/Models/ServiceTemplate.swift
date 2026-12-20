@@ -114,6 +114,7 @@ extension ServiceTemplate {
         ServiceTemplate("Red Pocket", 30, "USD", category: .telecom, icon: "logo:redpocket", color: "#E31B23", url: "redpocket.com", group: ServiceTemplate.usGroup),
 
         // Card annual fees. Reference amounts from issuer pages (checked December 2026); many fees are
+        // Includes cards closed to new applicants that existing holders still pay for (e.g. Ritz-Carlton, Plum).
         // waived or credited back, so users can edit the amount after picking a card.
         // China
         ServiceTemplate("招商银行经典版白金卡", 3600, "CNY", .year, category: .card, icon: "card:cmb-classic", color: "#C0C4C8", url: "cc.cmbchina.com", group: ServiceTemplate.chinaGroup),
@@ -135,6 +136,7 @@ extension ServiceTemplate {
         ServiceTemplate("Southwest Rapid Rewards Priority", 229, "USD", .year, category: .card, icon: "card:chase-sw-priority", color: "#34406D", url: "chase.com", group: "Chase"),
         ServiceTemplate("Marriott Bonvoy Boundless", 95, "USD", .year, category: .card, icon: "card:chase-marriott-boundless", color: "#344866", url: "chase.com", group: "Chase"),
         ServiceTemplate("Marriott Bonvoy Bountiful", 250, "USD", .year, category: .card, icon: "card:chase-marriott-bountiful", color: "#30404F", url: "chase.com", group: "Chase"),
+        ServiceTemplate("The Ritz-Carlton Card", 450, "USD", .year, category: .card, icon: "card:chase-ritz-carlton", color: "#1F201B", url: "chase.com", group: "Chase"),
         ServiceTemplate("IHG One Rewards Premier", 150, "USD", .year, category: .card, icon: "card:chase-ihg-premier", color: "#8796A6", url: "chase.com", group: "Chase"),
         ServiceTemplate("IHG One Rewards Premier Select", 350, "USD", .year, category: .card, icon: "card:chase-ihg-premier-select", color: "#3B5565", url: "chase.com", group: "Chase"),
         ServiceTemplate("World of Hyatt Card", 95, "USD", .year, category: .card, icon: "card:chase-hyatt", color: "#AAACB0", url: "chase.com", group: "Chase"),
@@ -156,7 +158,7 @@ extension ServiceTemplate {
         // American Express
         ServiceTemplate("American Express Platinum", 895, "USD", .year, category: .card, icon: "card:amex-platinum", color: "#B6B8BA", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("American Express Gold", 325, "USD", .year, category: .card, icon: "card:amex-gold", color: "#B6A564", url: "americanexpress.com", group: "American Express"),
-        ServiceTemplate("American Express Green", 150, "USD", .year, category: .card, icon: "card:amex-green", color: "#A4C0A7", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Classic Green", 150, "USD", .year, category: .card, icon: "card:amex-green", color: "#A4C0A7", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Amex Blue Cash Preferred", 95, "USD", .year, category: .card, icon: "card:amex-blue-cash-preferred", color: "#2C3850", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Delta SkyMiles Gold", 150, "USD", .year, category: .card, icon: "card:amex-delta-gold", color: "#B69C66", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Delta SkyMiles Platinum", 350, "USD", .year, category: .card, icon: "card:amex-delta-platinum", color: "#A9AEAF", url: "americanexpress.com", group: "American Express"),
@@ -165,6 +167,10 @@ extension ServiceTemplate {
         ServiceTemplate("Hilton Honors Aspire", 550, "USD", .year, category: .card, icon: "card:hilton-aspire", color: "#1A385B", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Marriott Bonvoy Bevy", 250, "USD", .year, category: .card, icon: "card:amex-marriott-bevy", color: "#606162", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Marriott Bonvoy Brilliant", 650, "USD", .year, category: .card, icon: "card:marriott-brilliant", color: "#242424", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Platinum for Schwab", 895, "USD", .year, category: .card, icon: "card:amex-schwab-platinum", color: "#B6B7BA", url: "schwab.com", group: "American Express"),
+        ServiceTemplate("Amex Platinum for Morgan Stanley", 895, "USD", .year, category: .card, icon: "card:amex-morgan-stanley-platinum", color: "#B1B6B7", url: "morganstanley.com", group: "American Express"),
+        ServiceTemplate("Amex EveryDay Preferred", 95, "USD", .year, category: .card, icon: "card:amex-everyday-preferred", color: "#DBDEE0", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Marriott Bonvoy", 95, "USD", .year, category: .card, icon: "card:amex-marriott-bonvoy", color: "#B1B9BB", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Amex Business Platinum", 895, "USD", .year, category: .card, icon: "card:amex-business-platinum", color: "#B5B6B8", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Amex Business Gold", 375, "USD", .year, category: .card, icon: "card:amex-business-gold", color: "#B5A564", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Amex Business Green", 95, "USD", .year, category: .card, icon: "card:amex-business-green", color: "#A4BFA6", url: "americanexpress.com", group: "American Express"),
@@ -174,6 +180,7 @@ extension ServiceTemplate {
         ServiceTemplate("Delta SkyMiles Reserve Business", 650, "USD", .year, category: .card, icon: "card:amex-delta-reserve-business", color: "#42515B", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Hilton Honors Business", 195, "USD", .year, category: .card, icon: "card:amex-hilton-business", color: "#194F94", url: "americanexpress.com", group: "American Express"),
         ServiceTemplate("Marriott Bonvoy Business", 125, "USD", .year, category: .card, icon: "card:amex-marriott-business", color: "#8B9BAF", url: "americanexpress.com", group: "American Express"),
+        ServiceTemplate("Amex Plum Card", 250, "USD", .year, category: .card, icon: "card:amex-plum", color: "#7A3146", url: "americanexpress.com", group: "American Express"),
         // Citi
         ServiceTemplate("Citi Strata Premier", 95, "USD", .year, category: .card, icon: "card:citi-strata", color: "#747378", url: "citi.com", group: "Citi"),
         ServiceTemplate("Citi Strata Elite", 595, "USD", .year, category: .card, icon: "card:citi-strata-elite", color: "#2C2E2E", url: "citi.com", group: "Citi"),
