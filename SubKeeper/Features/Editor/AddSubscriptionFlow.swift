@@ -113,6 +113,8 @@ struct AddSubscriptionFlow: View {
         switch key {
         case ServiceTemplate.chinaGroup: L10n.t("国内", "China")
         case ServiceTemplate.usGroup: L10n.t("美国", "United States")
+        case ServiceTemplate.usAutoGroup: L10n.t("美国 · 车险 / 房屋险", "US · Auto & Home")
+        case ServiceTemplate.usHealthGroup: L10n.t("美国 · 医疗险", "US · Health")
         default: key
         }
     }

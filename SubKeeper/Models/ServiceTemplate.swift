@@ -46,6 +46,8 @@ extension ServiceTemplate {
     static let chinaGroup = "CN"
     /// Group key for United States providers.
     static let usGroup = "US"
+    static let usAutoGroup = "US-auto"
+    static let usHealthGroup = "US-health"
 
     /// Common services with reference prices; users can edit everything after picking one.
     static let all: [ServiceTemplate] = [
@@ -68,6 +70,7 @@ extension ServiceTemplate {
         ServiceTemplate("Cursor Pro", 20, "USD", category: .ai, icon: "logo:cursor", color: "#1E1E1E", url: "cursor.com"),
         ServiceTemplate("GitHub Copilot", 10, "USD", category: .ai, icon: "logo:copilot", color: "#24292F", url: "github.com/features/copilot"),
         ServiceTemplate("Midjourney", 10, "USD", category: .ai, icon: "logo:midjourney", color: "#1F1F23", url: "midjourney.com"),
+        ServiceTemplate("Grok", 30, "USD", category: .ai, icon: "logo:grok", color: "#111111", url: "grok.com"),
 
         ServiceTemplate("Microsoft 365", 398, "CNY", .year, category: .productivity, icon: "logo:microsoft365", color: "#D83B01", url: "microsoft.com/microsoft-365"),
         ServiceTemplate("Notion Plus", 10, "USD", category: .productivity, icon: "logo:notion", color: "#191919", url: "notion.so"),
@@ -112,6 +115,24 @@ extension ServiceTemplate {
         ServiceTemplate("Google Fi", 35, "USD", category: .telecom, icon: "logo:googlefi", color: "#4285F4", url: "fi.google.com", group: ServiceTemplate.usGroup),
         ServiceTemplate("Tello", 25, "USD", category: .telecom, icon: "logo:tello", color: "#6230E0", url: "tello.com", group: ServiceTemplate.usGroup),
         ServiceTemplate("Red Pocket", 30, "USD", category: .telecom, icon: "logo:redpocket", color: "#E31B23", url: "redpocket.com", group: ServiceTemplate.usGroup),
+
+        // Insurance. Reference monthly premiums are rough US averages (auto full coverage, renters, individual health); users enter their own.
+        ServiceTemplate("State Farm", 180, "USD", category: .insurance, icon: "logo:statefarm", color: "#D62311", url: "statefarm.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("GEICO", 180, "USD", category: .insurance, icon: "logo:geico", color: "#1B4EA0", url: "geico.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("Progressive", 180, "USD", category: .insurance, icon: "logo:progressive", color: "#0077C8", url: "progressive.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("Allstate", 180, "USD", category: .insurance, icon: "logo:allstate", color: "#0A2E5C", url: "allstate.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("USAA", 180, "USD", category: .insurance, icon: "logo:usaa", color: "#12395B", url: "usaa.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("Liberty Mutual", 180, "USD", category: .insurance, icon: "logo:libertymutual", color: "#FFD000", url: "libertymutual.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("Farmers Insurance", 180, "USD", category: .insurance, icon: "logo:farmers", color: "#B8213A", url: "farmers.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("Nationwide", 180, "USD", category: .insurance, icon: "logo:nationwide", color: "#1C57A5", url: "nationwide.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("Travelers", 180, "USD", category: .insurance, icon: "logo:travelers", color: "#E01B22", url: "travelers.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("American Family", 180, "USD", category: .insurance, icon: "logo:amfam", color: "#D6202E", url: "amfam.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("Lemonade", 15, "USD", category: .insurance, icon: "logo:lemonade", color: "#FF0083", url: "lemonade.com", group: ServiceTemplate.usAutoGroup),
+        ServiceTemplate("UnitedHealthcare", 500, "USD", category: .insurance, icon: "logo:uhc", color: "#002677", url: "uhc.com", group: ServiceTemplate.usHealthGroup),
+        ServiceTemplate("Aetna", 500, "USD", category: .insurance, icon: "logo:aetna", color: "#7D3F98", url: "aetna.com", group: ServiceTemplate.usHealthGroup),
+        ServiceTemplate("Cigna", 500, "USD", category: .insurance, icon: "logo:cigna", color: "#0033FF", url: "cigna.com", group: ServiceTemplate.usHealthGroup),
+        ServiceTemplate("Kaiser Permanente", 500, "USD", category: .insurance, icon: "logo:kaiser", color: "#006BA6", url: "kp.org", group: ServiceTemplate.usHealthGroup),
+        ServiceTemplate("Oscar Health", 500, "USD", category: .insurance, icon: "logo:oscar", color: "#4F4BFF", url: "hioscar.com", group: ServiceTemplate.usHealthGroup),
 
         // Card annual fees. Reference amounts from issuer pages (checked December 2026); many fees are
         // Includes cards closed to new applicants that existing holders still pay for (e.g. Ritz-Carlton, Plum).

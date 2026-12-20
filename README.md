@@ -9,6 +9,7 @@
 - **添加订阅**：内置常见服务模板（Netflix、爱奇艺、ChatGPT、iCloud+ 等），每个模板带对应标识，也可以自定义任何定期支出。
 - **信用卡年费**：收录 103 张收年费的信用卡，添加页按发卡行分组：国内的招行、工行、建行、中行、中信、浦发、平安、民生、兴业，以及美国 Chase、American Express、Citi、Bank of America、Wells Fargo、HSBC、Capital One 在售的全部年费卡（个人卡和商务卡，含航司、酒店联名卡），以及 Schwab / Morgan Stanley 白金卡和已停止申请、仍有人持有的老卡（Ritz-Carlton、Plum、EveryDay Preferred、Classic Green 等）。列表和添加页显示发卡行公布的真实卡面。年费是 2026 年 12 月核对的参考金额，达标减免或首年免年费的可以改成实际扣费。
 - **通讯话费**：国内的中国移动、中国电信、中国联通，以及美国的 T-Mobile、AT&T、Verizon、Visible、Mint Mobile、US Mobile、Google Fi、Tello、Red Pocket，月费为主流单线套餐的参考价，可按自己的套餐修改。
+- **保险**：美国车险 / 房屋险（State Farm、GEICO、Progressive、Allstate、USAA、Liberty Mutual、Farmers、Nationwide、Travelers、American Family、Lemonade）和医疗险（UnitedHealthcare、Aetna、Cigna、Kaiser Permanente、Oscar），保费为粗略的全美平均参考值。
 - **账单周期**：每天 / 每周 / 每月 / 每年，支持“每 2 周”“每季度”等自定义间隔；支持免费试用。
 - **付款日历**：按月查看每天的扣费，彩色圆点对应各订阅。
 - **统计**：按类别的环形图、近 6 个月实际扣费柱状图、按币种汇总、订阅花费排行。

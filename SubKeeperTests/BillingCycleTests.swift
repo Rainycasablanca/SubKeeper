@@ -98,6 +98,7 @@ struct BillingCycleTests {
         #expect(cards.allSatisfy { !$0.group.isEmpty && $0.icon.hasPrefix("card:") && $0.price > 0 })
         #expect(Set(ServiceTemplate.all.map(\.name)).count == ServiceTemplate.all.count)
         #expect(ServiceTemplate.all.filter { $0.category == .telecom }.count == 13)
+        #expect(ServiceTemplate.all.filter { $0.category == .insurance }.count == 16)
         #expect(Set(samples.map(\.name)).count == samples.count)
         for subscription in samples where !subscription.isPaused {
             let next = subscription.nextPaymentDate(from: date(2026, 12, 20))

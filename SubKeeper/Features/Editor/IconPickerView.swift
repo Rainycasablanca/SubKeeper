@@ -9,6 +9,12 @@ struct IconPickerView: View {
 
     private let columns = [GridItem(.adaptive(minimum: 52), spacing: 12)]
 
+    /// Every brand logo used by the service templates, so an existing subscription can switch to one.
+    static let brandIcons: [String] = {
+        var seen = Set<String>()
+        return ServiceTemplate.all.map(\.icon).filter { $0.hasPrefix("logo:") && seen.insert($0).inserted }
+    }()
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -30,6 +36,32 @@ struct IconPickerView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(monogram.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
+                }
+                .card()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L10n.t("品牌图标", "Brand icons"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(Self.brandIcons, id: \.self) { brand in
+                            Button {
+                                icon = brand
+                                dismiss()
+                            } label: {
+                                IconTile(icon: brand, colorHex: colorHex, size: 52)
+                                    .overlay {
+                                        if brand == icon {
+                                            RoundedRectangle(cornerRadius: 52 * 0.28 + 3, style: .continuous)
+                                                .strokeBorder(Theme.accent, lineWidth: 3)
+                                                .padding(-5)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 6)
                 }
                 .card()
 

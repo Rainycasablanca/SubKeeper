@@ -10,15 +10,18 @@ struct IconTile: View {
     var body: some View {
         let color = Color(hex: colorHex)
         if let card = BrandLogo.cardImage(for: icon) {
+            // Cards are a bit wider than the square icon tile but centered on the same point,
+            // so in lists they line up with the app icons above and below.
             let aspect = card.size.width / max(card.size.height, 1)
-            let cardHeight = aspect < 1 ? size * 1.15 : size
-            let cardWidth = cardHeight * aspect
+            let cardWidth = aspect < 1 ? size * 1.05 * aspect : size * 1.3
+            let cardHeight = cardWidth / aspect
             Image(uiImage: card)
                 .resizable()
                 .scaledToFit()
                 .frame(width: cardWidth, height: cardHeight)
                 .clipShape(RoundedRectangle(cornerRadius: min(cardWidth, cardHeight) * 0.08, style: .continuous))
                 .shadow(color: .black.opacity(0.18), radius: size * 0.1, y: size * 0.05)
+                .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else {
             let showsLogo = BrandLogo.assetName(for: icon).flatMap { UIImage(named: $0) } != nil

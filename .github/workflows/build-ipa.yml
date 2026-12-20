@@ -80,7 +80,7 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
           mkdir -p shots
           for color in 000000 E11D48; do
-            for tab in settings dashboard calendar; do
+            for tab in settings dashboard subscriptions; do
               xcrun simctl launch "$UDID" com.subkeeper.app -themeColor "#$color" -initialTab $tab -seedSampleData YES -appLanguage zh-Hans
               sleep 8
               xcrun simctl io "$UDID" screenshot "shots/$color-$tab.png"
