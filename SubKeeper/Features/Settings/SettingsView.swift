@@ -30,6 +30,16 @@ struct SettingsView: View {
                     }
                     CurrencyPickerLink(title: L10n.t("统计币种", "Display currency"), selection: $baseCurrency)
                     NavigationLink {
+                        ThemeColorView(themeHex: $themeHex)
+                    } label: {
+                        LabeledContent(L10n.t("主题色", "Theme color")) {
+                            HStack(spacing: 6) {
+                                Text(ThemeColorView.name(for: themeHex))
+                                Circle().fill(Color(hex: themeHex)).frame(width: 14, height: 14)
+                            }
+                        }
+                    }
+                    NavigationLink {
                         CurrencyConverterView()
                     } label: {
                         Label(L10n.t("汇率换算", "Currency converter"), systemImage: "arrow.left.arrow.right")
@@ -41,48 +51,6 @@ struct SettingsView: View {
                         "总览和统计中的合计金额会按最新汇率折算为该币种。",
                         "Totals on Overview and Stats are converted into this currency with the latest rates."
                     ))
-                }
-
-                Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 14) {
-                            ForEach(Theme.accentPresets, id: \.hex) { preset in
-                                Button {
-                                    withAnimation(.snappy) { themeHex = preset.hex }
-                                } label: {
-                                    VStack(spacing: 6) {
-                                        Circle()
-                                            .fill(Color(hex: preset.hex).gradient)
-                                            .frame(width: 34, height: 34)
-                                            .overlay {
-                                                if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
-                                                    Image(systemName: "checkmark")
-                                                        .font(.caption.weight(.bold))
-                                                        .foregroundStyle(.white)
-                                                }
-                                            }
-                                        Text(L10n.t(preset.zh, preset.en))
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(L10n.t(preset.zh, preset.en))
-                                .accessibilityAddTraits(preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame ? .isSelected : [])
-                            }
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: themeColorBinding, supportsOpacity: false)
-                    if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
-                        Button(L10n.t("恢复默认颜色", "Restore default color")) {
-                            withAnimation(.snappy) { themeHex = Theme.defaultAccentHex }
-                        }
-                    }
-                } header: {
-                    Text(L10n.t("主题色", "Theme color"))
-                } footer: {
-                    Text(L10n.t("按钮、总览卡片、日历和图表都会使用这个颜色。", "Used for buttons, the Overview card, the calendar and charts."))
                 }
 
                 Section {
@@ -205,13 +173,6 @@ struct SettingsView: View {
         }
     }
 
-    private var themeColorBinding: Binding<Color> {
-        Binding(
-            get: { Color(hex: themeHex) },
-            set: { themeHex = $0.hexString }
-        )
-    }
-
     private var reminderTime: Binding<Date> {
         Binding(
             get: {
@@ -222,5 +183,55 @@ struct SettingsView: View {
                 reminderMinutes = (parts.hour ?? 9) * 60 + (parts.minute ?? 0)
             }
         )
+    }
+}
+
+/// Theme color picker, one level below Settings so it doesn't crowd the main list.
+private struct ThemeColorView: View {
+    @Binding var themeHex: String
+
+    static func name(for hex: String) -> String {
+        if let preset = Theme.accentPresets.first(where: { $0.hex.caseInsensitiveCompare(hex) == .orderedSame }) {
+            return L10n.t(preset.zh, preset.en)
+        }
+        return L10n.t("自定义", "Custom")
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Theme.accentPresets, id: \.hex) { preset in
+                    Button {
+                        withAnimation(.snappy) { themeHex = preset.hex }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Circle().fill(Color(hex: preset.hex).gradient).frame(width: 22, height: 22)
+                            Text(L10n.t(preset.zh, preset.en)).foregroundStyle(.primary)
+                            Spacer()
+                            if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
+                                Image(systemName: "checkmark").fontWeight(.semibold)
+                            }
+                        }
+                    }
+                }
+            }
+            Section {
+                ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: colorBinding, supportsOpacity: false)
+                if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
+                    Button(L10n.t("恢复默认颜色", "Restore default color")) {
+                        withAnimation(.snappy) { themeHex = Theme.defaultAccentHex }
+                    }
+                }
+            } footer: {
+                Text(L10n.t("按钮、总览卡片、日历和图表都会使用这个颜色。", "Used for buttons, the Overview card, the calendar and charts."))
+            }
+        }
+        .tint(Color(hex: themeHex))
+        .navigationTitle(L10n.t("主题色", "Theme color"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var colorBinding: Binding<Color> {
+        Binding(get: { Color(hex: themeHex) }, set: { themeHex = $0.hexString })
     }
 }
