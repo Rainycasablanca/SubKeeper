@@ -30,6 +30,7 @@
 		A9147CE7912D4FC91F84B4CC /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE40D21929F95D41D92EB232 /* DashboardView.swift */; };
 		AE2305A24D888DD2C45A8CD8 /* PaymentCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CA9C3F604FB5231700A865E /* PaymentCalendarView.swift */; };
 		B1052ABEAE8E538D9BCABA4F /* SubKeeperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C369461E7D862F85E59A8BA /* SubKeeperApp.swift */; };
+		DDECA535FFD395A3D1A197C1 /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895F1BB99D548307CEAE14DA /* SplashView.swift */; };
 		C090BEDE9C89F870B96B3989 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F8EE576B61AE0BDCDDDE7F2 /* Theme.swift */; };
 		CA5EB1264FBBE41717AB8F42 /* SubscriptionListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A7450491ED1A611B37DCD6 /* SubscriptionListView.swift */; };
 		CCC5ABEA2FAC8D367B0E46F7 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451624FFDC21BC2B55A7E904 /* AppSettings.swift */; };
@@ -72,6 +73,7 @@
 		554B0F1F9BC13519962DC585 /* ServiceTemplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceTemplate.swift; sourceTree = "<group>"; };
 		65F9641B8EF0078EC3744EA0 /* SubscriptionDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionDraft.swift; sourceTree = "<group>"; };
 		6C369461E7D862F85E59A8BA /* SubKeeperApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubKeeperApp.swift; sourceTree = "<group>"; };
+		895F1BB99D548307CEAE14DA /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		7465233D5C91B85CC09AD456 /* IconPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconPickerView.swift; sourceTree = "<group>"; };
 		7534602C80AFA1C18B189242 /* SubscriptionEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionEditorView.swift; sourceTree = "<group>"; };
 		7F8EE576B61AE0BDCDDDE7F2 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -152,6 +154,7 @@
 			isa = PBXGroup;
 			children = (
 				8ECDE99A4AF56D6F9568AA96 /* RootView.swift */,
+				895F1BB99D548307CEAE14DA /* SplashView.swift */,
 				6C369461E7D862F85E59A8BA /* SubKeeperApp.swift */,
 			);
 			path = App;
@@ -389,6 +392,7 @@
 				A25E429CEBFF5C13DC04B50E /* SettingsView.swift in Sources */,
 				F7B1A740C79A4DC689FAD377 /* StatsView.swift in Sources */,
 				B1052ABEAE8E538D9BCABA4F /* SubKeeperApp.swift in Sources */,
+				DDECA535FFD395A3D1A197C1 /* SplashView.swift in Sources */,
 				35A30CEC85B6D6A674AB69AC /* Subscription.swift in Sources */,
 				500ED0BDA6C6CCCAC9807723 /* SubscriptionCategory.swift in Sources */,
 				F5D090656C3E1F66891D0A8B /* SubscriptionDetailView.swift in Sources */,

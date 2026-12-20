@@ -37,7 +37,7 @@ xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' test
 ```
 
-启动时传入 `-seedSampleData YES` 会载入示例数据；`-initialTab stats` 可以直接打开指定标签页（`dashboard`、`subscriptions`、`calendar`、`stats`、`settings`）。
+启动时传入 `-seedSampleData YES` 会载入示例数据；Debug 构建下 `-initialTab stats` 可以直接打开指定标签页（`dashboard`、`subscriptions`、`calendar`、`stats`、`settings`）；正式版每次启动都进入总览。
 
 ## 项目结构
 

@@ -8,7 +8,16 @@ struct RootView: View {
     @Query private var subscriptions: [Subscription]
     @AppStorage(AppSettings.reminderMinutesKey) private var reminderMinutes = AppSettings.defaultReminderMinutes
     @AppStorage(AppSettings.languageKey) private var languageRaw = AppLanguage.system.rawValue
-    @State private var selection: AppTab = AppTab(rawValue: UserDefaults.standard.string(forKey: "initialTab") ?? "") ?? .dashboard
+    @State private var selection: AppTab = RootView.launchTab
+
+    /// Every launch opens on Overview. Debug builds can pass `-initialTab stats` etc. for screenshots.
+    nonisolated private static var launchTab: AppTab {
+        #if DEBUG
+        AppTab(rawValue: UserDefaults.standard.string(forKey: "initialTab") ?? "") ?? .dashboard
+        #else
+        .dashboard
+        #endif
+    }
 
     var body: some View {
         TabView(selection: $selection) {
