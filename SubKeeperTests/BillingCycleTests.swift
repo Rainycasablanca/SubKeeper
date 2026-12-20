@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import SubKeeper
 
 struct BillingCycleTests {
@@ -96,10 +97,21 @@ struct BillingCycleTests {
         #expect(cards.allSatisfy { ["CNY", "USD"].contains($0.currencyCode) })
         #expect(cards.allSatisfy { !$0.group.isEmpty && $0.icon.hasPrefix("card:") && $0.price > 0 })
         #expect(Set(ServiceTemplate.all.map(\.name)).count == ServiceTemplate.all.count)
+        #expect(ServiceTemplate.all.filter { $0.category == .telecom }.count == 13)
         #expect(Set(samples.map(\.name)).count == samples.count)
         for subscription in samples where !subscription.isPaused {
             let next = subscription.nextPaymentDate(from: date(2026, 12, 20))
             #expect(next != nil && next! >= date(2026, 12, 20))
+        }
+    }
+
+    @MainActor @Test func everyTemplateIconHasAnAsset() {
+        for template in ServiceTemplate.all {
+            if template.icon.hasPrefix("card:") {
+                #expect(BrandLogo.cardImage(for: template.icon) != nil, "missing card art for \(template.name)")
+            } else if let asset = BrandLogo.assetName(for: template.icon) {
+                #expect(UIImage(named: asset) != nil, "missing logo for \(template.name)")
+            }
         }
     }
 }

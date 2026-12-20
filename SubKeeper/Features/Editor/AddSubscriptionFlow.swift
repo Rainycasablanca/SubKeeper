@@ -110,7 +110,11 @@ struct AddSubscriptionFlow: View {
     }
 
     private func groupTitle(_ key: String) -> String {
-        key == ServiceTemplate.chinaGroup ? L10n.t("国内银行", "China") : key
+        switch key {
+        case ServiceTemplate.chinaGroup: L10n.t("国内", "China")
+        case ServiceTemplate.usGroup: L10n.t("美国", "United States")
+        default: key
+        }
     }
 
     private var customDraft: SubscriptionDraft {

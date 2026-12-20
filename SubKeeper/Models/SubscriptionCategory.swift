@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SubscriptionCategory: String, CaseIterable, Identifiable, Codable, Sendable {
-    case video, music, ai, productivity, cloud, gaming, education, health, reading, lifestyle, card, other
+    case video, music, ai, productivity, cloud, gaming, education, health, reading, lifestyle, telecom, card, other
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum SubscriptionCategory: String, CaseIterable, Identifiable, Codable, Sendable
         case .health: L10n.t("健康运动", "Health & Fitness")
         case .reading: L10n.t("阅读资讯", "Reading")
         case .lifestyle: L10n.t("生活服务", "Lifestyle")
+        case .telecom: L10n.t("通讯话费", "Phone Plans")
         case .card: L10n.t("信用卡年费", "Card Annual Fees")
         case .other: L10n.t("其他", "Other")
         }
@@ -34,6 +35,7 @@ enum SubscriptionCategory: String, CaseIterable, Identifiable, Codable, Sendable
         case .health: "heart.fill"
         case .reading: "book.fill"
         case .lifestyle: "bag.fill"
+        case .telecom: "antenna.radiowaves.left.and.right"
         case .card: "creditcard.fill"
         case .other: "square.grid.2x2.fill"
         }
@@ -51,6 +53,7 @@ enum SubscriptionCategory: String, CaseIterable, Identifiable, Codable, Sendable
         case .health: "#10B981"
         case .reading: "#A16207"
         case .lifestyle: "#F97316"
+        case .telecom: "#0284C7"
         case .card: "#0F766E"
         case .other: "#64748B"
         }

@@ -44,6 +44,8 @@ struct ServiceTemplate: Identifiable, Hashable, Sendable {
 extension ServiceTemplate {
     /// Group key for cards issued by Chinese banks; shown as a localized heading.
     static let chinaGroup = "CN"
+    /// Group key for United States providers.
+    static let usGroup = "US"
 
     /// Common services with reference prices; users can edit everything after picking one.
     static let all: [ServiceTemplate] = [
@@ -95,7 +97,21 @@ extension ServiceTemplate {
         ServiceTemplate("京东 PLUS", 198, "CNY", .year, category: .lifestyle, icon: "logo:jd", color: "#E1251B", url: "plus.jd.com"),
         ServiceTemplate("淘宝 88VIP", 88, "CNY", .year, category: .lifestyle, icon: "logo:taobao", color: "#FF5000", url: "taobao.com"),
         ServiceTemplate("美团会员", 15, "CNY", category: .lifestyle, icon: "logo:meituan", color: "#FFD100", url: "meituan.com"),
-        ServiceTemplate("手机话费套餐", 59, "CNY", category: .lifestyle, icon: "logo:phone", color: "#0284C7"),
+
+        // Phone plans. Reference monthly prices for a popular single-line plan; users adjust to their own plan.
+        ServiceTemplate("手机话费套餐", 59, "CNY", category: .telecom, icon: "logo:phone", color: "#0284C7"),
+        ServiceTemplate("中国移动", 128, "CNY", category: .telecom, icon: "logo:chinamobile", color: "#0085D0", url: "10086.cn", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("中国电信", 129, "CNY", category: .telecom, icon: "logo:chinatelecom", color: "#0068B7", url: "189.cn", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("中国联通", 129, "CNY", category: .telecom, icon: "logo:chinaunicom", color: "#E60027", url: "10010.com", group: ServiceTemplate.chinaGroup),
+        ServiceTemplate("T-Mobile", 85, "USD", category: .telecom, icon: "logo:tmobile", color: "#E20074", url: "t-mobile.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("AT&T", 65.99, "USD", category: .telecom, icon: "logo:att", color: "#0568AE", url: "att.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("Verizon", 65, "USD", category: .telecom, icon: "logo:verizon", color: "#EE0000", url: "verizon.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("Visible", 25, "USD", category: .telecom, icon: "logo:visible", color: "#2A10E8", url: "visible.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("Mint Mobile", 30, "USD", category: .telecom, icon: "logo:mint", color: "#4CB84F", url: "mintmobile.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("US Mobile", 25, "USD", category: .telecom, icon: "logo:usmobile", color: "#0B0F1A", url: "usmobile.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("Google Fi", 35, "USD", category: .telecom, icon: "logo:googlefi", color: "#4285F4", url: "fi.google.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("Tello", 25, "USD", category: .telecom, icon: "logo:tello", color: "#6230E0", url: "tello.com", group: ServiceTemplate.usGroup),
+        ServiceTemplate("Red Pocket", 30, "USD", category: .telecom, icon: "logo:redpocket", color: "#E31B23", url: "redpocket.com", group: ServiceTemplate.usGroup),
 
         // Card annual fees. Reference amounts from issuer pages (checked December 2026); many fees are
         // waived or credited back, so users can edit the amount after picking a card.
