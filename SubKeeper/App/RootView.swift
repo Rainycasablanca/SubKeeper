@@ -8,6 +8,7 @@ struct RootView: View {
     @Query private var subscriptions: [Subscription]
     @AppStorage(AppSettings.reminderMinutesKey) private var reminderMinutes = AppSettings.defaultReminderMinutes
     @AppStorage(AppSettings.languageKey) private var languageRaw = AppLanguage.system.rawValue
+    @AppStorage(AppSettings.themeColorKey) private var themeHex = Theme.defaultAccentHex
     @State private var selection: AppTab = RootView.launchTab
 
     /// Every launch opens on Overview. Debug builds can pass `-initialTab stats` etc. for screenshots.
@@ -22,19 +23,19 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $selection) {
             DashboardView(selectedTab: $selection)
-                .id(languageRaw)
+                .id(viewIdentity)
                 .tabItem { Label(L10n.t("总览", "Overview"), systemImage: "square.grid.2x2.fill") }
                 .tag(AppTab.dashboard)
             SubscriptionListView()
-                .id(languageRaw)
+                .id(viewIdentity)
                 .tabItem { Label(L10n.t("订阅", "Subscriptions"), systemImage: "rectangle.stack.fill") }
                 .tag(AppTab.subscriptions)
             PaymentCalendarView()
-                .id(languageRaw)
+                .id(viewIdentity)
                 .tabItem { Label(L10n.t("日历", "Calendar"), systemImage: "calendar") }
                 .tag(AppTab.calendar)
             StatsView()
-                .id(languageRaw)
+                .id(viewIdentity)
                 .tabItem { Label(L10n.t("统计", "Stats"), systemImage: "chart.pie.fill") }
                 .tag(AppTab.stats)
             SettingsView()
@@ -42,6 +43,7 @@ struct RootView: View {
                 .tabItem { Label(L10n.t("设置", "Settings"), systemImage: "gearshape.fill") }
                 .tag(AppTab.settings)
         }
+        .tint(Color(hex: themeHex))
         .environment(\.locale, L10n.locale)
         .environment(\.languageRevision, languageRaw.hashValue &+ rates.revision)
         .task {
@@ -59,6 +61,9 @@ struct RootView: View {
             )
         }
     }
+
+    /// Rebuilds the tabs when the language or theme color changes, since they read both outside the environment.
+    private var viewIdentity: String { "\(languageRaw)|\(themeHex)" }
 
     private var reminderSignature: String {
         subscriptions.map(\.reminderSignature).sorted().joined(separator: ";")

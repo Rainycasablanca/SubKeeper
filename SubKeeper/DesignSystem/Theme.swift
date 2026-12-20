@@ -1,14 +1,45 @@
 import SwiftUI
+import UIKit
 
 enum Theme {
     static let cornerRadius: CGFloat = 22
 
+    // MARK: - Accent (user-selectable in Settings)
+
+    /// Teal from the app icon.
+    static let defaultAccentHex = "#0E8A9E"
+
+    static let accentPresets: [(zh: String, en: String, hex: String)] = [
+        ("湖水青", "Teal", "#0E8A9E"),
+        ("天空蓝", "Blue", "#007AFF"),
+        ("靛蓝", "Indigo", "#4F46E5"),
+        ("经典紫", "Purple", "#7C3AED"),
+        ("玫红", "Rose", "#E11D48"),
+        ("活力橙", "Orange", "#F97316"),
+        ("森林绿", "Green", "#16A34A"),
+        ("石墨", "Graphite", "#334155"),
+    ]
+
+    static var accentHex: String {
+        UserDefaults.standard.string(forKey: AppSettings.themeColorKey) ?? defaultAccentHex
+    }
+
+    static var accent: Color { Color(hex: accentHex) }
+
+    /// Three-stop gradient built from the accent: a slightly deeper shade, the accent, then a lighter neighbouring hue.
     static var heroGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: "#4F46E5"), Color(hex: "#7C3AED"), Color(hex: "#C026D3")],
+            colors: [shifted(hue: -0.03, brightness: -0.12), accent, shifted(hue: 0.05, brightness: 0.08)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
+    }
+
+    private static func shifted(hue dh: CGFloat, brightness db: CGFloat) -> Color {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(accent).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        let hue = (h + dh + 1).truncatingRemainder(dividingBy: 1)
+        return Color(hue: Double(hue), saturation: Double(s), brightness: Double(min(max(b + db, 0), 1)))
     }
 
     static let swatches = [

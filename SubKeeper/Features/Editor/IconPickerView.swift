@@ -47,7 +47,7 @@ struct IconPickerView: View {
                                     .overlay {
                                         if symbol == icon {
                                             RoundedRectangle(cornerRadius: 52 * 0.28 + 3, style: .continuous)
-                                                .strokeBorder(Color.accentColor, lineWidth: 3)
+                                                .strokeBorder(Theme.accent, lineWidth: 3)
                                                 .padding(-5)
                                         }
                                     }

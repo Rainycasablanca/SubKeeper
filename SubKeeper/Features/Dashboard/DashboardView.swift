@@ -145,7 +145,7 @@ struct DashboardView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: Color(hex: "#7C3AED").opacity(0.35), radius: 18, y: 10)
+        .shadow(color: Theme.accent.opacity(0.35), radius: 18, y: 10)
         .padding(.top, 8)
     }
 
@@ -330,7 +330,7 @@ struct DashboardView: View {
                 Circle()
                     .fill(Theme.heroGradient)
                     .frame(width: 120, height: 120)
-                    .shadow(color: Color(hex: "#7C3AED").opacity(0.35), radius: 20, y: 10)
+                    .shadow(color: Theme.accent.opacity(0.35), radius: 20, y: 10)
                 Image(systemName: "creditcard.and.123")
                     .font(.system(size: 48, weight: .semibold))
                     .foregroundStyle(.white)

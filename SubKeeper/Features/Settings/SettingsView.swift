@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.languageKey) private var languageRaw = AppLanguage.system.rawValue
     @AppStorage(AppSettings.reminderMinutesKey) private var reminderMinutes = AppSettings.defaultReminderMinutes
     @AppStorage(AppSettings.defaultReminderDaysKey) private var defaultReminderDays = AppSettings.defaultReminderDays
+    @AppStorage(AppSettings.themeColorKey) private var themeHex = Theme.defaultAccentHex
 
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
     @State private var isConfirmingClear = false
@@ -40,6 +41,48 @@ struct SettingsView: View {
                         "总览和统计中的合计金额会按最新汇率折算为该币种。",
                         "Totals on Overview and Stats are converted into this currency with the latest rates."
                     ))
+                }
+
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            ForEach(Theme.accentPresets, id: \.hex) { preset in
+                                Button {
+                                    withAnimation(.snappy) { themeHex = preset.hex }
+                                } label: {
+                                    VStack(spacing: 6) {
+                                        Circle()
+                                            .fill(Color(hex: preset.hex).gradient)
+                                            .frame(width: 34, height: 34)
+                                            .overlay {
+                                                if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
+                                                    Image(systemName: "checkmark")
+                                                        .font(.caption.weight(.bold))
+                                                        .foregroundStyle(.white)
+                                                }
+                                            }
+                                        Text(L10n.t(preset.zh, preset.en))
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(L10n.t(preset.zh, preset.en))
+                                .accessibilityAddTraits(preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame ? .isSelected : [])
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: themeColorBinding, supportsOpacity: false)
+                    if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
+                        Button(L10n.t("恢复默认颜色", "Restore default color")) {
+                            withAnimation(.snappy) { themeHex = Theme.defaultAccentHex }
+                        }
+                    }
+                } header: {
+                    Text(L10n.t("主题色", "Theme color"))
+                } footer: {
+                    Text(L10n.t("按钮、总览卡片、日历和图表都会使用这个颜色。", "Used for buttons, the Overview card, the calendar and charts."))
                 }
 
                 Section {
@@ -159,6 +202,13 @@ struct SettingsView: View {
         case .denied: L10n.t("已关闭", "Off")
         default: L10n.t("未设置", "Not set")
         }
+    }
+
+    private var themeColorBinding: Binding<Color> {
+        Binding(
+            get: { Color(hex: themeHex) },
+            set: { themeHex = $0.hexString }
+        )
     }
 
     private var reminderTime: Binding<Date> {

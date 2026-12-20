@@ -108,7 +108,7 @@ extension SectionHeader where Trailing == EmptyView {
 
 struct Badge: View {
     let text: String
-    var color: Color = .accentColor
+    var color: Color = Theme.accent
     var systemImage: String?
 
     var body: some View {
@@ -129,7 +129,7 @@ struct Badge: View {
 struct FilterChip: View {
     let title: String
     var systemImage: String?
-    var color: Color = .accentColor
+    var color: Color = Theme.accent
     let isSelected: Bool
     let action: () -> Void
 

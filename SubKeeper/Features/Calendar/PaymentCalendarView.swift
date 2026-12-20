@@ -154,13 +154,13 @@ struct PaymentCalendarView: View {
             VStack(spacing: 4) {
                 Text("\(calendar.component(.day, from: day))")
                     .font(.subheadline.weight(isToday || isSelected ? .bold : .regular))
-                    .foregroundStyle(isSelected ? .white : (isToday ? Color.accentColor : .primary))
+                    .foregroundStyle(isSelected ? .white : (isToday ? Theme.accent : .primary))
                     .frame(width: 30, height: 30)
                     .background {
                         if isSelected {
-                            Circle().fill(Color.accentColor.gradient)
+                            Circle().fill(Theme.accent.gradient)
                         } else if isToday {
-                            Circle().strokeBorder(Color.accentColor, lineWidth: 1.5)
+                            Circle().strokeBorder(Theme.accent, lineWidth: 1.5)
                         }
                     }
                 HStack(spacing: 2) {

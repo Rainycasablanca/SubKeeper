@@ -229,7 +229,7 @@ struct StatsView: View {
                 .foregroundStyle(
                     Calendar.current.isDate(item.month, equalTo: .now, toGranularity: .month)
                         ? AnyShapeStyle(Theme.heroGradient)
-                        : AnyShapeStyle(Color.accentColor.opacity(0.35))
+                        : AnyShapeStyle(Theme.accent.opacity(0.35))
                 )
                 .cornerRadius(6)
                 .annotation(position: .top) {
@@ -261,7 +261,7 @@ struct StatsView: View {
                         Text(item.code)
                             .font(.caption.weight(.bold))
                             .frame(width: 44, height: 28)
-                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(CurrencyConverter.name(for: item.code))
                                 .font(.subheadline)
@@ -302,7 +302,7 @@ struct StatsView: View {
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(index < 3 ? .white : .secondary)
                                 .frame(width: 22, height: 22)
-                                .background(index < 3 ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Circle())
+                                .background(index < 3 ? AnyShapeStyle(Theme.accent.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Circle())
                             IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 34)
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack {
