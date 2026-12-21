@@ -7,7 +7,7 @@
 - **总览**：每月 / 每年订阅支出、本月待付金额、未来 30 天即将扣费、试用到期提醒、支出构成和花费最高的订阅。
 - **订阅列表**：按类别筛选、搜索、排序；左滑可暂停或删除；详情页显示下次扣费、每月折合、累计已付、订阅时长和接下来 5 次扣费。
 - **添加订阅**：内置常见服务模板（Netflix、爱奇艺、ChatGPT、iCloud+ 等），每个模板带对应标识，也可以自定义任何定期支出。
-- **信用卡年费**：收录 178 张收年费的信用卡，添加页按发卡行分组（国内按银行，如招商银行、工商银行各一组）：国内的招行、工行、建行、中行、中信、浦发、平安、民生、兴业、华夏、广发，以及美国 Chase、American Express、Citi、Bank of America、Wells Fargo、HSBC、Capital One 在售的全部年费卡（个人卡和商务卡，含航司、酒店联名卡），以及 Schwab / Morgan Stanley 白金卡和已停止申请、仍有人持有的老卡（Ritz-Carlton、Plum、EveryDay Preferred、Classic Green 等）。列表和添加页显示发卡行公布的真实卡面。国内卡的卡面和年费取自各银行官网（平安银行官网年费页、民生银行官网收费名录、浦发银行信用卡业务收费项目表、华夏银行产品与服务价目名录等）。年费是 2026 年 12 月核对的参考金额，达标减免或首年免年费的可以改成实际扣费。
+- **信用卡年费**：收录 179 张收年费的信用卡，添加页按发卡行分组（国内按银行，如招商银行、工商银行各一组）：国内的招行、工行、建行、中行、中信、浦发、平安、民生、兴业、华夏、广发，以及美国 Chase、American Express、Citi、Bank of America、Wells Fargo、HSBC、Capital One 在售的全部年费卡（个人卡和商务卡，含航司、酒店联名卡），以及 Schwab / Morgan Stanley 白金卡和已停止申请、仍有人持有的老卡（Ritz-Carlton、Plum、EveryDay Preferred、Classic Green 等）。列表和添加页显示发卡行公布的真实卡面。国内卡的卡面和年费取自各银行官网（平安银行官网年费页、民生银行官网收费名录、浦发银行信用卡业务收费项目表、华夏银行产品与服务价目名录等）。年费是 2026 年 12 月核对的参考金额，达标减免或首年免年费的可以改成实际扣费。
 - **通讯话费**：国内的中国移动、中国电信、中国联通，以及美国的 T-Mobile、AT&T、Verizon、Visible、Mint Mobile、US Mobile、Google Fi、Tello、Red Pocket，月费为主流单线套餐的参考价，可按自己的套餐修改。
 - **保险**：美国车险 / 房屋险（State Farm、GEICO、Progressive、Allstate、USAA、Liberty Mutual、Farmers、Nationwide、Travelers、American Family、Lemonade）和医疗险（UnitedHealthcare、Aetna、Cigna、Kaiser Permanente、Oscar），保费为粗略的全美平均参考值。
 - **账单周期**：每天 / 每周 / 每月 / 每年，支持“每 2 周”“每季度”等自定义间隔；支持免费试用。

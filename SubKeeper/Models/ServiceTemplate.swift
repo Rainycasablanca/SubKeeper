@@ -141,6 +141,7 @@ extension ServiceTemplate {
         ServiceTemplate("招商银行经典版白金卡", 3600, "CNY", .year, category: .card, icon: "card:cmb-classic", color: "#C0C4C8", url: "cc.cmbchina.com", group: "招商银行"),
         ServiceTemplate("招商银行精致版白金卡", 800, "CNY", .year, category: .card, icon: "card:cmb-refined", color: "#D6DADF", url: "cc.cmbchina.com", group: "招商银行"),
         ServiceTemplate("工商银行牡丹万事达白金卡", 2000, "CNY", .year, category: .card, icon: "card:icbc-platinum", color: "#C41230", url: "icbc.com.cn", group: "工商银行"),
+        ServiceTemplate("工商银行牡丹黑金卡", 10000, "CNY", .year, category: .card, icon: "card:icbc-black", color: "#281F0C", url: "icbc.com.cn", group: "工商银行"),
         ServiceTemplate("建设银行尊享白金卡", 1800, "CNY", .year, category: .card, icon: "card:ccb-platinum", color: "#003B70", url: "ccb.com", group: "建设银行"),
         ServiceTemplate("中国银行白金信用卡", 800, "CNY", .year, category: .card, icon: "card:boc-platinum", color: "#A71E32", url: "boc.cn", group: "中国银行"),
         ServiceTemplate("中国银行长城卓隽万事达卡", 400, "CNY", .year, category: .card, icon: "card:boc-zhuojun", color: "#52110B", url: "boc.cn", group: "中国银行"),
