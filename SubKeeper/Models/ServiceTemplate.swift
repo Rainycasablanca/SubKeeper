@@ -209,6 +209,11 @@ extension ServiceTemplate {
         ServiceTemplate("兴业悠逸商旅白金卡", 900, "CNY", .year, category: .card, icon: "card:cib-business-travel", color: "#D2CECE", url: "creditcard.cib.com.cn", group: "兴业银行"),
         ServiceTemplate("兴业悠悦健康白金卡", 900, "CNY", .year, category: .card, icon: "card:cib-health", color: "#D3CFCF", url: "creditcard.cib.com.cn", group: "兴业银行"),
         ServiceTemplate("兴业兴青年白金卡", 600, "CNY", .year, category: .card, icon: "card:cib-youth", color: "#7FA7BF", url: "creditcard.cib.com.cn", group: "兴业银行"),
+        ServiceTemplate("华夏银行美国运通Safari信用卡", 3600, "CNY", .year, category: .card, icon: "card:hxb-safari", color: "#6C6B6B", url: "creditcard.hxb.com.cn", group: "华夏银行"),
+        ServiceTemplate("华夏南航联名信用卡·超白金卡", 3600, "CNY", .year, category: .card, icon: "card:hxb-csair-elite", color: "#20262B", url: "creditcard.hxb.com.cn", group: "华夏银行"),
+        ServiceTemplate("华夏南航联名信用卡·世界卡", 880, "CNY", .year, category: .card, icon: "card:hxb-csair-world", color: "#ABA4A2", url: "creditcard.hxb.com.cn", group: "华夏银行"),
+        ServiceTemplate("华夏精英·尊尚白金信用卡", 680, "CNY", .year, category: .card, icon: "card:hxb-elite-metal", color: "#969797", url: "creditcard.hxb.com.cn", group: "华夏银行"),
+        ServiceTemplate("华夏优享白金信用卡", 680, "CNY", .year, category: .card, icon: "card:hxb-youxiang", color: "#F0D2CB", url: "creditcard.hxb.com.cn", group: "华夏银行"),
         // Chase
         ServiceTemplate("Chase Sapphire Preferred", 95, "USD", .year, category: .card, icon: "card:chase-preferred", color: "#0E365B", url: "chase.com", group: "Chase"),
         ServiceTemplate("Chase Sapphire Reserve", 795, "USD", .year, category: .card, icon: "card:chase-reserve", color: "#1A202E", url: "chase.com", group: "Chase"),
