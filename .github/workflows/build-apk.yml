@@ -38,7 +38,7 @@ jobs:
           PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
-            echo "::warning::Signing secrets are not set; building a debug APK only."
+            echo "::warning::Signing secrets are not set; the APK is signed with a throwaway key and not published."
             echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -48,13 +48,9 @@ jobs:
 
       - name: Build APK
         run: |
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            ./gradlew --no-daemon assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk SubKeeper.apk
-          else
-            ./gradlew --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk SubKeeper.apk
-          fi
+          # Without the signing secrets this is signed with a throwaway debug key: fine for the launch check, never published.
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk SubKeeper.apk
           ls -la SubKeeper.apk
 
       - uses: actions/upload-artifact@v4

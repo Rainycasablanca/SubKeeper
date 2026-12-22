@@ -55,7 +55,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (signing.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
+            // Without the real key (e.g. CI before the secrets are set) sign with the debug key, so the
+            // minified build can still be installed and launch-tested. Such an APK is never published.
+            signingConfig = signingConfigs.getByName(if (signing.isNotEmpty()) "release" else "debug")
         }
     }
 
