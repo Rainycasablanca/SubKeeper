@@ -57,7 +57,9 @@ jobs:
             gh release upload "$TAG" SubKeeper.ipa --clobber
             gh release edit "$TAG" --title "SubKeeper $VERSION" --notes "$NOTES"
           else
-            gh release create "$TAG" SubKeeper.ipa --target "$GITHUB_SHA" --title "SubKeeper $VERSION" --notes "$NOTES"
+            # The Android workflow may have just created it; if so, upload into it instead.
+            gh release create "$TAG" SubKeeper.ipa --target "$GITHUB_SHA" --title "SubKeeper $VERSION" --notes "$NOTES" \
+              || { gh release upload "$TAG" SubKeeper.ipa --clobber && gh release edit "$TAG" --title "SubKeeper $VERSION" --notes "$NOTES"; }
           fi
           echo "Published $TAG (build $BUILD)"
 

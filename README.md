@@ -42,6 +42,19 @@ xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper \
 
 启动时传入 `-seedSampleData YES` 会载入示例数据；Debug 构建下 `-initialTab stats` 可以直接打开指定标签页（`dashboard`、`subscriptions`、`calendar`、`stats`、`settings`）；正式版每次启动都进入总览。
 
+## 安卓版
+
+`android/` 是用 Kotlin + Jetpack Compose 写的安卓版（最低支持 Android 8.0），功能和 iOS 版一致。服务模板、卡面和品牌图标不另存一份：构建时直接从 `SubKeeper/Models/ServiceTemplate.swift` 和 `SubKeeper/Assets.xcassets` 读取，版本号取自 `project.yml`，所以 iOS 这边加了卡，安卓重新打包就会带上。
+
+```bash
+cd android
+./gradlew assembleRelease          # 输出 app/build/outputs/apk/release/app-release.apk
+./gradlew testDebugUnitTest        # 单元测试
+./gradlew recordRoborazziDebug     # 在电脑上渲染各页面截图（app/build/outputs/roborazzi）
+```
+
+正式包需要签名：把签名文件放在 `android/release.jks`，并在 `android/keystore.properties` 写好 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`（这两个文件不进 git）。GitHub Actions 的 `Build APK` 工作流从仓库密钥 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD` 读取签名，打好的 APK 会附到对应版本的 Release 上。所有版本必须用同一个签名，否则手机无法覆盖安装更新。
+
 ## 项目结构
 
 ```
@@ -53,4 +66,5 @@ SubKeeper/
   Services/       本地通知、CSV 导出
   Utilities/      格式化、颜色、设置项
 SubKeeperTests/   账单周期和汇率计算的单元测试
+android/          安卓版（Kotlin + Compose）
 ```
