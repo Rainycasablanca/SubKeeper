@@ -342,5 +342,24 @@ extension ServiceTemplate {
         ServiceTemplate("Capital One Venture Business", 95, "USD", .year, category: .card, icon: "card:cap1-venture-business", color: "#0B2446", url: "capitalone.com", group: "Capital One"),
         ServiceTemplate("Capital One Spark Cash Plus", 150, "USD", .year, category: .card, icon: "card:cap1-spark-cash-plus", color: "#0B1C0B", url: "capitalone.com", group: "Capital One"),
         ServiceTemplate("Capital One Spark Cash", 95, "USD", .year, category: .card, icon: "card:cap1-spark-cash", color: "#0D4A2E", url: "capitalone.com", group: "Capital One"),
+        // Barclays
+        ServiceTemplate("JetBlue Plus Card", 99, "USD", .year, category: .card, icon: "card:barclays-jetblue-plus", color: "#152E56", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("JetBlue Premier Card", 499, "USD", .year, category: .card, icon: "card:barclays-jetblue-premier", color: "#9D9D9D", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("JetBlue Business Card", 99, "USD", .year, category: .card, icon: "card:barclays-jetblue-business", color: "#183157", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("Frontier Airlines World Mastercard", 99, "USD", .year, category: .card, icon: "card:barclays-frontier", color: "#21492C", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("Lufthansa Miles & More World Elite Mastercard", 89, "USD", .year, category: .card, icon: "card:barclays-lufthansa", color: "#1A1B1B", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("Emirates Skywards Premium World Elite Mastercard", 499, "USD", .year, category: .card, icon: "card:barclays-emirates-premium", color: "#B89D89", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("Emirates Skywards Rewards World Elite Mastercard", 99, "USD", .year, category: .card, icon: "card:barclays-emirates-rewards", color: "#9F8C8D", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("Wyndham Rewards Earner Premier Card", 395, "USD", .year, category: .card, icon: "card:barclays-wyndham-earner-premier", color: "#19202A", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("Wyndham Rewards Earner Plus Card", 95, "USD", .year, category: .card, icon: "card:barclays-wyndham-earner-plus", color: "#325992", url: "barclaycardus.com", group: "Barclays"),
+        ServiceTemplate("Wyndham Rewards Earner Business Card", 149, "USD", .year, category: .card, icon: "card:barclays-wyndham-earner-business", color: "#1E2B4E", url: "barclaycardus.com", group: "Barclays"),
+        // Bilt
+        ServiceTemplate("Bilt Palladium Card", 495, "USD", .year, category: .card, icon: "card:bilt-palladium", color: "#8B8883", url: "bilt.com", group: "Bilt"),
+        ServiceTemplate("Bilt Obsidian Card", 95, "USD", .year, category: .card, icon: "card:bilt-obsidian", color: "#282828", url: "bilt.com", group: "Bilt"),
+        // U.S. Bank
+        ServiceTemplate("U.S. Bank Business Essentials Plus Visa Signature", 295, "USD", .year, category: .card, icon: "card:usbank-biz-essentials-plus", color: "#2B2B34", url: "usbank.com", group: "U.S. Bank"),
+        ServiceTemplate("U.S. Bank Business Altitude Connect Visa Signature", 95, "USD", .year, category: .card, icon: "card:usbank-biz-altitude-connect", color: "#414050", url: "usbank.com", group: "U.S. Bank"),
+        // Truist
+        ServiceTemplate("Truist Enjoy Beyond Credit Card", 95, "USD", .year, category: .card, icon: "card:truist-enjoy-beyond", color: "#494642", url: "truist.com", group: "Truist"),
     ]
 }
