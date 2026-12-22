@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "card-abc-mc-global.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
