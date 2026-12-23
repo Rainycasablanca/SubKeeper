@@ -20,11 +20,15 @@ struct FlowLayout {
     let height: CGFloat
     let stops: [RiverStop]
 
-    init(near: [Charge], later: [Charge] = [], width: CGFloat, scale: CGFloat = 1) {
+    /// Water already hidden under the dial before the first payment comes into view.
+    static let underDial: CGFloat = 40
+
+    /// `lead` is the room between the dial and the first payment.
+    init(near: [Charge], later: [Charge] = [], width: CGFloat, lead: CGFloat = 26, scale: CGFloat = 1) {
         let calendar = Calendar.current
         var rows: [Row] = []
         var stops: [RiverStop] = []
-        var cursor: CGFloat = 20
+        var cursor: CGFloat = Self.underDial + lead
         var previous: Date?
 
         for (index, charge) in (near + later).enumerated() {
@@ -46,11 +50,14 @@ struct FlowLayout {
             previous = charge.date
         }
 
-        let start = RiverStop(y: 0, half: 5, center: stops.first?.center ?? width * 0.42)
-        let end = stops.last ?? start
+        let start = [
+            RiverStop(y: 0, half: 17, center: width / 2),
+            RiverStop(y: Self.underDial + 8, half: 16, center: width / 2),
+        ]
+        let end = stops.last ?? start[1]
         self.rows = rows
         self.height = cursor + 40
-        self.stops = [start] + stops + [RiverStop(y: cursor + 70, half: max(end.half * 0.6, 14), center: width * 0.40)]
+        self.stops = start + stops + [RiverStop(y: cursor + 80, half: max(end.half * 0.55, 12), center: width * 0.42)]
     }
 }
 

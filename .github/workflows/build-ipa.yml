@@ -121,12 +121,12 @@ jobs:
           shot warmup $ZH; sleep 150; shot warmup $ZH; rm -f shots/warmup.png
           for look in light dark; do
             xcrun simctl ui "$UDID" appearance $look
-            for mode in near year all; do
+            for mode in month year all; do
               shot "$look-$mode" $ZH -mode $mode
             done
-            shot "$look-near-bottom" $ZH -anchorBottom YES
+            shot "$look-month-bottom" $ZH -anchorBottom YES
             shot "$look-all-bottom" $ZH -mode all -anchorBottom YES
-            for screen in detail card month add new settings; do
+            for screen in detail card add new settings; do
               shot "$look-$screen" $ZH -openScreen $screen
             done
           done
@@ -135,9 +135,9 @@ jobs:
           shot "light-add-cards" $ZH -openScreen add -addCategory card
           shot "light-edit" $ZH -openScreen edit
           for color in 000000 E11D48; do
-            shot "$color-near" $ZH -themeColor "#$color"
+            shot "$color-month" $ZH -themeColor "#$color"
           done
-          for mode in near year all; do
+          for mode in month year all; do
             shot "en-$mode" -appLanguage en -mode $mode
           done
 

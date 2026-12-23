@@ -82,11 +82,20 @@ enum Theme {
 
     // MARK: - Surfaces
 
-    /// The banks of the river: plain white, or near-black at night.
-    static let page = Color(light: "#FFFFFF", dark: "#0A0E12")
+    /// Behind everything: a pale stone, so the white dial stands out from it, or near-black at night.
+    static let page = Color(light: "#F1F4F6", dark: "#0A0E12")
+
+    // The dial: light from the upper left, a thin rim, a soft shadow on the page.
+    static let dialLight = Color(light: "#FFFFFF", dark: "#20272E")
+    static let dialShade = Color(light: "#EAEFF2", dark: "#12171C")
+    static let dialRim = Color(uiColor: UIColor { UIColor(white: 1, alpha: $0.userInterfaceStyle == .dark ? 0.07 : 0.9) })
+    static let dialShadow = Color(uiColor: UIColor {
+        $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.6) : UIColor(red: 0.06, green: 0.2, blue: 0.31, alpha: 0.20)
+    })
 
     /// Solid controls that must not compete with the water.
     static let button = Color(light: "#101820", dark: "#EDF2F6")
+    static let buttonText = Color(light: "#FFFFFF", dark: "#101820")
 
     /// Background of forms and sheets: a neutral that leans slightly toward the accent, so the whole app shares one temperature.
     static var canvas: Color { tinted(light: 0.957, dark: 0.045, amount: 0.022) }

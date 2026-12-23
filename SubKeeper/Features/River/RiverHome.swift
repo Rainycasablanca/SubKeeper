@@ -2,13 +2,13 @@ import SwiftData
 import SwiftUI
 
 enum HomeMode: String, CaseIterable, Identifiable {
-    case near, year, all
+    case month, year, all
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .near: L10n.t("近期", "Soon")
+        case .month: L10n.t("本月", "Month")
         case .year: L10n.t("全年", "Year")
         case .all: L10n.t("全部", "All")
         }
@@ -17,10 +17,10 @@ enum HomeMode: String, CaseIterable, Identifiable {
 
 enum Route: Hashable {
     case detail(Subscription, source: String)
-    case month(Date)
 }
 
-/// The whole app is one river. The three modes are three distances to look at it from.
+/// The dial tells the time and the total, the river below it carries each payment, and the last page holds
+/// the subscriptions themselves.
 struct RiverHome: View {
     static let maxWidth: CGFloat = 520
 
@@ -40,6 +40,8 @@ struct RiverHome: View {
 
     @State private var path: [Route] = []
     @State private var yearPage = 0
+    /// Position on the year dial, 0 for January. Opens on next month: this one is already on the first page.
+    @State private var selectedMonth = Calendar.current.component(.month, from: .now) % 12
     @State private var searchText = ""
     @State private var isAdding = false
     @State private var pendingDeletion: Subscription?
@@ -66,8 +68,6 @@ struct RiverHome: View {
                 case let .detail(subscription, source):
                     SubscriptionDetailView(subscription: subscription)
                         .zoomDestination(id: source, in: namespace)
-                case let .month(month):
-                    MonthView(month: month, namespace: namespace)
                 }
             }
         }
@@ -94,46 +94,7 @@ struct RiverHome: View {
         #endif
     }
 
-    // MARK: - River
-
-    private struct Content {
-        var near: FlowLayout?
-        var year: YearLayout?
-        var all: AllLayout?
-        var caption = ""
-        var amount = 0.0
-
-        var stops: [RiverStop] { near?.stops ?? year?.stops ?? all?.stops ?? [] }
-        var height: CGFloat { near?.height ?? year?.height ?? all?.height ?? 0 }
-    }
-
-    private func content(width: CGFloat) -> Content {
-        var content = Content()
-        switch mode {
-        case .near:
-            let near = Charges.near(subscriptions)
-            content.near = FlowLayout(near: near, later: Charges.later(subscriptions), width: width, scale: scale)
-            content.amount = Charges.total(near, in: baseCurrency)
-            content.caption = L10n.t("接下来 \(Charges.nearDays) 天，\(near.count) 笔", "Next \(Charges.nearDays) days, \(near.count) payments")
-        case .year:
-            let year = YearLayout(subscriptions: subscriptions, page: yearPage, currency: baseCurrency, width: width, scale: scale)
-            content.year = year
-            content.amount = year.total
-            content.caption = yearCaption(year)
-        case .all:
-            content.all = AllLayout(subscriptions: subscriptions, sort: AllSort(rawValue: sortRaw) ?? .category, search: searchText, currency: baseCurrency, scale: scale)
-            content.amount = monthlyTotal
-            content.caption = L10n.t("平均每月，\(active.count) 个订阅", "Monthly average, \(active.count) subscriptions")
-        }
-        return content
-    }
-
-    private func yearCaption(_ year: YearLayout) -> String {
-        if yearPage == 0 { return L10n.t("未来 12 个月", "Next 12 months") }
-        if yearPage == -1 { return L10n.t("过去 12 个月", "Past 12 months") }
-        guard let first = year.rows.first?.month, let last = year.rows.last?.month else { return "" }
-        return "\(DateText.yearMonth(first)) – \(DateText.yearMonth(last))"
-    }
+    // MARK: - Pages
 
     @ViewBuilder
     private func river(in size: CGSize) -> some View {
@@ -141,26 +102,14 @@ struct RiverHome: View {
         if subscriptions.isEmpty {
             emptyState(size: size, width: width)
         } else {
-            let content = self.content(width: width)
-            // Water keeps running past the last payment, under the controls and off the screen.
-            let tail = max(280, size.height - content.height + 160)
-            let profile = RiverProfile(stops: content.stops, height: content.height + tail)
             ScrollViewReader { scroller in
                 ScrollView {
-                    VStack(spacing: 0) {
-                        if mode == .all { searchBar.transition(.opacity) }
-                        ZStack(alignment: .top) {
-                            ZStack(alignment: .top) {
-                                if let all = content.all {
-                                    AllStreams(layout: all, height: profile.height).transition(.opacity)
-                                }
-                                RiverWater(profile: profile, progress: hasArrived ? 1 : 0)
-                            }
-                            .frame(height: content.height, alignment: .top)
-                            rows(content, width: width)
-                                .opacity(hasArrived ? 1 : 0)
+                    Group {
+                        if mode == .all {
+                            allPage(width: width).transition(.opacity)
+                        } else {
+                            timePage(width: width, viewport: size.height).transition(.opacity)
                         }
-                        if mode == .all && searchText.isEmpty { currencySplit.transition(.opacity) }
                     }
                     .frame(width: width)
                     .frame(maxWidth: .infinity)
@@ -169,89 +118,176 @@ struct RiverHome: View {
                 .screenshotAnchor()
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: mode) { withAnimation(Theme.Motion.calm) { scroller.scrollTo("top", anchor: .top) } }
-                .onChange(of: yearPage) { withAnimation(Theme.Motion.calm) { scroller.scrollTo("top", anchor: .top) } }
             }
             .simultaneousGesture(pinch)
-            .safeAreaInset(edge: .top, spacing: 0) { header(content, width: width) }
+            .safeAreaInset(edge: .top, spacing: 0) { header(width: width) }
             .safeAreaInset(edge: .bottom, spacing: 0) { if !isSearching { controls(width: width) } }
-            .animation(Theme.Motion.calm, value: profile)
         }
     }
 
-    @ViewBuilder
-    private func rows(_ content: Content, width: CGFloat) -> some View {
-        if let near = content.near {
-            FlowRows(layout: near, width: width, namespace: namespace, sourcePrefix: "near-")
+    /// Month and year share one dial and one river: turning the dial over changes what flows out of it.
+    private func timePage(width: CGFloat, viewport: CGFloat) -> some View {
+        let diameter = min(width * 0.76, 320)
+        let isYear = mode == .year
+        let plan = isYear ? YearPlan(subscriptions: subscriptions, page: yearPage, currency: baseCurrency) : nil
+        let month = plan?.month(at: selectedMonth)
+        let layout = isYear
+            ? FlowLayout(near: month?.charges ?? [], width: width, lead: 58 * scale, scale: scale)
+            : FlowLayout(near: Charges.near(subscriptions), later: Charges.later(subscriptions), width: width, scale: scale)
+        // Water keeps running past the last payment, under the controls and off the screen.
+        let tail = max(300, viewport - diameter - layout.height + 200)
+        let profile = RiverProfile(stops: layout.stops, height: layout.height + tail)
+
+        return VStack(spacing: 0) {
+            DialFace(diameter: diameter) {
+                if let plan {
+                    YearDial(plan: plan, selection: $selectedMonth, currency: baseCurrency, diameter: diameter)
+                        .transition(.opacity)
+                } else {
+                    MonthDial(charges: thisMonth, currency: baseCurrency, diameter: diameter, progress: hasArrived ? 1 : 0)
+                        .transition(.opacity)
+                }
+            }
+            .padding(.top, 14)
+            .padding(.bottom, -FlowLayout.underDial)
+            .zIndex(1)
+
+            ZStack(alignment: .top) {
+                RiverWater(profile: profile, progress: hasArrived ? 1 : 0)
+                    .frame(height: layout.height, alignment: .top)
+                if let month {
+                    monthHeading(month)
+                        .padding(.top, FlowLayout.underDial + 14)
+                    if month.charges.isEmpty {
+                        Text(L10n.t("这个月没有扣费", "Nothing due this month"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, width * 0.585)
+                            .frame(width: width, alignment: .leading)
+                            .padding(.top, FlowLayout.underDial + 80)
+                    }
+                }
+                FlowRows(
+                    layout: layout, width: width, dateStyle: isYear ? .inMonth : .fromToday,
+                    namespace: namespace, sourcePrefix: isYear ? "year-" : "near-"
+                )
+                .id(isYear ? "year-\(yearPage)-\(selectedMonth)" : "month")
                 .transition(.opacity)
-        } else if let year = content.year {
-            YearRows(layout: year, currency: baseCurrency, width: width)
-                .id(yearPage)
-                .transition(.opacity)
-        } else if let all = content.all {
-            AllRows(layout: all, currency: baseCurrency, width: width, namespace: namespace) { subscription in
+                .opacity(hasArrived ? 1 : 0)
+            }
+        }
+        .animation(Theme.Motion.calm, value: profile)
+    }
+
+    private var thisMonth: [Charge] {
+        Charges.charges(subscriptions, in: Calendar.current.monthInterval(containing: .now))
+    }
+
+    /// The chosen month and what it costs, one on each bank.
+    private func monthHeading(_ month: YearPlan.Month) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(DateText.monthName(month.date))
+                    .contentTransition(.opacity)
+            }
+            Spacer()
+            Text(Money.format(month.total, code: baseCurrency))
+                .monospacedDigit()
+                .contentTransition(.numericText(value: month.total))
+        }
+        .font(.title3.weight(.semibold))
+        .padding(.horizontal, 24)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func allPage(width: CGFloat) -> some View {
+        let contents = AllContents(
+            subscriptions: subscriptions, sort: AllSort(rawValue: sortRaw) ?? .category,
+            search: searchText, currency: baseCurrency
+        )
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L10n.t("平均每月", "Monthly average"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                AmountText(amount: monthlyTotal, code: baseCurrency, size: 42)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, Theme.Space.s)
+            .accessibilityElement(children: .combine)
+            searchBar
+            if contents.isEmpty {
+                ContentUnavailableView.search(text: searchText).padding(.top, 40)
+            }
+            AllList(contents: contents, currency: baseCurrency, width: width, namespace: namespace) { subscription in
                 withAnimation(Theme.Motion.calm) { subscription.isPaused.toggle() }
             } onDelete: {
                 pendingDeletion = $0
             }
-            .overlay(alignment: .top) {
-                if all.isEmpty {
-                    ContentUnavailableView.search(text: searchText).padding(.top, 60)
-                }
-            }
-            .transition(.opacity)
+            if searchText.isEmpty { currencySplit }
         }
+        .padding(.bottom, Theme.Space.xxl)
     }
 
-    /// Pinch in to see the whole year, spread to come back to the next few weeks.
+    /// Pinch in to see the whole year, spread to come back to this month.
     private var pinch: some Gesture {
         MagnifyGesture()
             .onEnded { value in
                 withAnimation(Theme.Motion.calm) {
-                    if value.magnification < 0.8, mode == .near { mode = .year }
-                    if value.magnification > 1.25, mode == .year { mode = .near }
+                    if value.magnification < 0.8, mode == .month { mode = .year }
+                    if value.magnification > 1.25, mode == .year { mode = .month }
                 }
             }
     }
 
     // MARK: - Header
 
-    private func header(_ content: Content, width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Text(content.caption)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .contentTransition(.opacity)
-                Spacer(minLength: Theme.Space.s)
-                currencyMenu
-                Button(action: openSettings) {
-                    Image(systemName: "gearshape")
-                        .font(.body)
-                        .frame(width: 44, height: 40)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(L10n.t("设置", "Settings"))
-                .padding(.trailing, -12)
+    private func header(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .contentTransition(.opacity)
+                .accessibilityAddTraits(.isHeader)
+            if mode == .year { yearStepper }
+            Spacer(minLength: Theme.Space.s)
+            currencyMenu
+            Button(action: openSettings) {
+                Image(systemName: "gearshape")
+                    .font(.body)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .foregroundStyle(.secondary)
-            HStack(spacing: 0) {
-                AmountText(amount: content.amount, code: baseCurrency, size: 42)
-                Spacer(minLength: Theme.Space.s)
-                if mode == .year { yearStepper }
-            }
+            .accessibilityLabel(L10n.t("设置", "Settings"))
+            .padding(.trailing, -12)
         }
         .padding(.horizontal, 24)
-        .padding(.top, 2)
-        .padding(.bottom, 4)
         .frame(width: width)
         .frame(maxWidth: .infinity)
         .background(Theme.page.ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) {
             LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 26)
-                .offset(y: 26)
+                .frame(height: 14)
+                .offset(y: 14)
                 .allowsHitTesting(false)
+        }
+    }
+
+    private var title: String {
+        switch mode {
+        case .month: return DateText.monthName(.now)
+        case .all: return L10n.t("\(active.count) 个订阅", "\(active.count) subscriptions")
+        case .year:
+            if yearPage == 0 { return L10n.t("未来 12 个月", "Next 12 months") }
+            if yearPage == -1 { return L10n.t("过去 12 个月", "Past 12 months") }
+            let calendar = Calendar.current
+            let current = calendar.startOfMonth(for: .now)
+            guard let first = calendar.date(byAdding: .month, value: yearPage * 12, to: current),
+                  let last = calendar.date(byAdding: .month, value: 11, to: first) else { return "" }
+            return "\(DateText.yearMonth(first)) – \(DateText.yearMonth(last))"
         }
     }
 
@@ -265,7 +301,7 @@ struct RiverHome: View {
         } label: {
             Text(baseCurrency)
                 .font(.subheadline)
-                .frame(minWidth: 44, minHeight: 40)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .foregroundStyle(.secondary)
@@ -277,7 +313,7 @@ struct RiverHome: View {
             stepButton("chevron.left", label: L10n.t("往前 12 个月", "Previous 12 months"), by: -1)
             stepButton("chevron.right", label: L10n.t("往后 12 个月", "Next 12 months"), by: 1)
         }
-        .padding(.trailing, -12)
+        .padding(.leading, Theme.Space.xs)
         .transition(.opacity)
     }
 
@@ -286,8 +322,8 @@ struct RiverHome: View {
             withAnimation(Theme.Motion.calm) { yearPage += step }
         } label: {
             Image(systemName: symbol)
-                .font(.body.weight(.medium))
-                .frame(width: 44, height: 44)
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 40, height: 44)
                 .contentShape(Rectangle())
         }
         .foregroundStyle(.primary)
@@ -305,7 +341,7 @@ struct RiverHome: View {
             } label: {
                 Image(systemName: "plus")
                     .font(.title2.weight(.regular))
-                    .foregroundStyle(Theme.page)
+                    .foregroundStyle(Theme.buttonText)
                     .frame(width: 56, height: 56)
                     .background(Theme.button, in: Circle())
             }
@@ -337,7 +373,7 @@ struct RiverHome: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 44)
-            .background(Theme.canvas, in: Capsule())
+            .background(Theme.surface, in: Capsule())
             Menu {
                 Picker(L10n.t("排序方式", "Sort by"), selection: $sortRaw) {
                     ForEach(AllSort.allCases) { Text($0.title).tag($0.rawValue) }
@@ -345,14 +381,14 @@ struct RiverHome: View {
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
                     .frame(width: 44, height: 44)
-                    .background(Theme.canvas, in: Circle())
+                    .background(Theme.surface, in: Circle())
             }
             .foregroundStyle(.primary)
             .accessibilityLabel(L10n.t("排序", "Sort"))
         }
         .padding(.horizontal, 24)
         .padding(.top, Theme.Space.l)
-        .padding(.bottom, Theme.Space.m)
+        .padding(.bottom, Theme.Space.xl)
     }
 
     /// Only worth showing to someone who really pays in more than one currency.
@@ -377,9 +413,8 @@ struct RiverHome: View {
                     .font(.subheadline)
                 }
             }
-            .padding(.leading, AllLayout.iconX - 20)
-            .padding(.trailing, 24)
-            .padding(.vertical, Theme.Space.xl)
+            .padding(.horizontal, 24)
+            .padding(.top, Theme.Space.xxl)
         }
     }
 
@@ -407,7 +442,7 @@ struct RiverHome: View {
                 } label: {
                     Text(L10n.t("添加订阅", "Add subscription"))
                         .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.page)
+                        .foregroundStyle(Theme.buttonText)
                         .padding(.horizontal, 22)
                         .frame(height: 50)
                         .background(Theme.button, in: Capsule())
@@ -447,14 +482,13 @@ struct RiverHome: View {
             .min { ($0.nextPaymentDate() ?? .distantFuture) < ($1.nextPaymentDate() ?? .distantFuture) }
     }
 
-    /// CI photographs deeper screens with `-openScreen add|detail|card|month|edit|new|icons|converter|theme`.
+    /// CI photographs deeper screens with `-openScreen add|detail|card|settings|edit|new|icons|converter|theme`.
     private func openDebugScreen() async {
         try? await Task.sleep(for: .seconds(2))
         switch UserDefaults.standard.string(forKey: "openScreen") {
         case "add": isAdding = true
         case "detail": if let charge = Charges.near(subscriptions).first { path = [.detail(charge.subscription, source: "near-" + charge.id)] }
         case "card": if let firstCard { path = [.detail(firstCard, source: "debug")] }
-        case "month": path = [.month(Calendar.current.startOfMonth(for: .now))]
         case "settings": openSettings()
         case let name? where !name.isEmpty: debugSheet = DebugScreen(id: name)
         default: break
@@ -475,7 +509,7 @@ private struct ModeSwitch: View {
                 } label: {
                     Text(item.title)
                         .font(.callout.weight(.medium))
-                        .foregroundStyle(mode == item ? Theme.page : Color.primary)
+                        .foregroundStyle(mode == item ? Theme.buttonText : Color.primary)
                         .padding(.horizontal, 18)
                         .frame(height: 46)
                         .background {

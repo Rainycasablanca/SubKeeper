@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// One subscription's own stretch of the river: where it began, what it is now, and what comes next.
+/// One subscription up close: a real card shows its face, an app its icon, and the coming payments flow out below.
 struct SubscriptionDetailView: View {
     @Bindable var subscription: Subscription
 
@@ -18,12 +18,11 @@ struct SubscriptionDetailView: View {
     private var isCard: Bool { BrandLogo.cardImage(for: subscription.icon) != nil }
 
     /// Fixed heights, because the water behind has to know where everything is.
-    private var originHeight: CGFloat { 92 * scale }
-    private var heroHeight: CGFloat { isCard ? 224 : 168 }
+    private var heroHeight: CGFloat { isCard ? 226 : 124 }
+    /// Open water between the card and its name.
+    private let funnelHeight: CGFloat = 64
     private var titleHeight: CGFloat { 146 * scale }
     private var stepHeight: CGFloat { 62 * scale }
-    /// Water drawn above the top edge, so pulling down never shows where it starts.
-    private let overshoot: CGFloat = 400
 
     var body: some View {
         let _ = rates.revision
@@ -35,8 +34,8 @@ struct SubscriptionDetailView: View {
                     ZStack(alignment: .top) {
                         river(width: width, steps: upcoming.count)
                         VStack(spacing: 0) {
-                            origin(width: width)
                             hero
+                            Color.clear.frame(height: funnelHeight)
                             title
                             ForEach(Array(upcoming.enumerated()), id: \.element) { index, date in
                                 step(date, isNext: index == 0, width: width)
@@ -78,48 +77,31 @@ struct SubscriptionDetailView: View {
     private func river(width: CGFloat, steps: Int) -> some View {
         let center = width / 2
         let thin: CGFloat = 13
-        let bulge: CGFloat = subscription.isPaused ? thin : (isCard ? 118 : max(RiverScale.half(subscription) * 1.5, 66))
-        let heroMiddle = overshoot + originHeight + heroHeight / 2
-        let reach: CGFloat = isCard ? 0.62 : 0.60
-        let height = overshoot + originHeight + heroHeight + titleHeight + CGFloat(steps) * stepHeight + 50
+        let wide: CGFloat = subscription.isPaused ? thin : (isCard ? 112 : 38)
+        let height = heroHeight + funnelHeight + titleHeight + CGFloat(steps) * stepHeight + 50
         let stops = [
-            RiverStop(y: 0, half: thin, center: center),
-            RiverStop(y: overshoot + originHeight * 0.55, half: thin, center: center),
-            RiverStop(y: heroMiddle, half: bulge, center: center),
-            RiverStop(y: heroMiddle + heroHeight * reach + 14, half: thin, center: center),
+            RiverStop(y: heroHeight / 2, half: wide, center: center),
+            RiverStop(y: heroHeight + funnelHeight * 0.7, half: thin, center: center),
             RiverStop(y: height, half: thin, center: center),
         ]
         return RiverWater(profile: RiverProfile(stops: stops, height: height), isStill: subscription.isPaused)
+            // Starts behind the card or icon, never above it.
+            .mask { Rectangle().padding(.top, heroHeight / 2) }
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: 70)
             }
             .saturation(subscription.isPaused ? 0 : 1)
             .opacity(subscription.isPaused ? 0.35 : 1)
-            .padding(.top, -overshoot)
             .padding(.bottom, -50)
             .animation(Theme.Motion.calm, value: subscription.isPaused)
-    }
-
-    private func origin(width: CGFloat) -> some View {
-        let count = subscription.cycle.occurrenceCount(through: .now, anchor: subscription.startDate)
-        return split(width: width, inset: 26) {
-            pair(DateText.numeric(subscription.startDate), subscription.startDate > .now ? L10n.t("开始扣费", "Billing starts") : L10n.t("开始", "Started"), trailing: true)
-        } right: {
-            pair(
-                Money.format(subscription.totalSpent(), code: subscription.currencyCode),
-                count == 0 ? L10n.t("还没扣过费", "Nothing paid yet") : L10n.t("已付 \(count) 期", "Paid \(count)×"),
-                trailing: false
-            )
-        }
-        .frame(height: originHeight, alignment: .top)
     }
 
     private var hero: some View {
         Group {
             if isCard {
-                CardFace(icon: subscription.icon, width: 282)
+                CardFace(icon: subscription.icon, width: 330)
             } else {
-                RiverBadge(icon: subscription.icon, colorHex: subscription.colorHex, size: 92)
+                IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 100)
             }
         }
         .saturation(subscription.isPaused ? 0 : 1)
@@ -206,6 +188,8 @@ struct SubscriptionDetailView: View {
         VStack(spacing: 0) {
             fact(L10n.t("每月折合", "Per month"), Money.format(subscription.monthlyCost(in: baseCurrency), code: baseCurrency))
             fact(L10n.t("每年折合", "Per year"), Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency))
+            fact(L10n.t("累计已付", "Paid so far"), paidSoFar)
+            fact(L10n.t("开始于", "Since"), DateText.numeric(subscription.startDate))
             fact(L10n.t("账单周期", "Billing cycle"), subscription.cycle.title)
             fact(L10n.t("类别", "Category"), subscription.category.title)
             if !subscription.paymentMethod.isEmpty {
@@ -221,6 +205,13 @@ struct SubscriptionDetailView: View {
         }
         .padding(.horizontal, 24)
         .padding(.top, Theme.Space.xxl)
+    }
+
+    private var paidSoFar: String {
+        let count = subscription.cycle.occurrenceCount(through: .now, anchor: subscription.startDate)
+        guard count > 0 else { return L10n.t("还没扣过费", "Nothing yet") }
+        let amount = Money.format(subscription.totalSpent(), code: subscription.currencyCode)
+        return L10n.t("\(amount)，共 \(count) 期", "\(amount) in \(count) payments")
     }
 
     private func fact(_ title: String, _ value: String, isLink: Bool = false) -> some View {
@@ -260,7 +251,7 @@ struct SubscriptionDetailView: View {
                     .font(.callout.weight(.medium))
                     .frame(maxWidth: .infinity)
                     .frame(height: 54)
-                    .background(Theme.canvas, in: Capsule())
+                    .background(Theme.surface, in: Capsule())
             }
             Button(role: .destructive) {
                 isConfirmingDelete = true

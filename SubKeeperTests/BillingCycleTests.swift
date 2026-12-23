@@ -157,24 +157,36 @@ struct RiverTests {
         #expect(layout.rows.filter(\.startsLater).count == 1)
     }
 
-    @Test func yearAddsUpItsMonths() {
-        let layout = YearLayout(subscriptions: samples, page: 0, currency: "CNY", width: 393)
-        #expect(layout.rows.count == 12)
-        let start = layout.rows[0].month
+    @Test func yearAddsUpItsMonthsAndFillsTheDialOnce() {
+        let plan = YearPlan(subscriptions: samples, page: 0, currency: "CNY")
+        #expect(Set(plan.months.map(\.position)) == Set(0..<12))
+        let start = plan.months[0].date
         let end = Calendar.current.date(byAdding: .year, value: 1, to: start)!
         let expected = Charges.total(Charges.charges(samples, in: DateInterval(start: start, end: end)), in: "CNY")
-        #expect(abs(layout.total - expected) < 0.01)
-        #expect(layout.rows.allSatisfy { $0.half <= 88.01 })
+        #expect(abs(plan.total - expected) < 0.01)
     }
 
-    @Test func streamsAddUpToTheRiver() {
-        let layout = AllLayout(subscriptions: samples, sort: .category, search: "", currency: "CNY")
-        #expect(layout.rows.filter { $0.stream > 0 }.count == active.count)
-        let streams = layout.rows.reduce(0) { $0 + $1.stream }
-        #expect(abs((layout.stops.last?.half ?? 0) * 2 - streams - 5) < 0.01)
-        #expect(abs(layout.height - 24 - layout.rows.reduce(0) { $0 + $1.height }) < 0.01)
-        #expect(AllLayout(subscriptions: samples, sort: .name, search: "netflix", currency: "CNY").rows.count == 1)
-        #expect(AllLayout(subscriptions: samples, sort: .name, search: "没有这个", currency: "CNY").isEmpty)
+    @Test func touchingTheDialPicksTheMonthUnderTheFinger() {
+        let rect = CGRect(x: 0, y: 0, width: 300, height: 300)
+        for month in 0..<12 {
+            let point = Dial.point(in: rect, radius: 100, angle: .degrees(Double(month) * 30 + 15))
+            #expect(Dial.month(at: point, diameter: 300) == month)
+        }
+    }
+
+    /// Only real credit cards go in the wallet; apps stay in the list, and nothing is lost or shown twice.
+    @Test func walletHoldsOnlyRealCards() {
+        for sort in AllSort.allCases {
+            let contents = AllContents(subscriptions: samples, sort: sort, search: "", currency: "CNY")
+            #expect(contents.cards.allSatisfy { $0.category == .card && !$0.isPaused })
+            #expect(!contents.cards.isEmpty)
+            let shown = contents.cards.map(\.id) + contents.groups.flatMap(\.items).map(\.id)
+            #expect(shown.count == samples.count)
+            #expect(Set(shown) == Set(samples.map(\.id)))
+        }
+        let search = AllContents(subscriptions: samples, sort: .name, search: "netflix", currency: "CNY")
+        #expect(search.cards.isEmpty && search.groups.flatMap(\.items).count == 1)
+        #expect(AllContents(subscriptions: samples, sort: .name, search: "没有这个", currency: "CNY").isEmpty)
     }
 
     @Test func anyRiverCanFlowIntoAnyOther() {

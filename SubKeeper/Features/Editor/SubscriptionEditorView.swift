@@ -174,7 +174,7 @@ struct SubscriptionEditorView: View {
                 Button(action: save) {
                     Text(L10n.t("添加", "Add"))
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.page)
+                        .foregroundStyle(Theme.buttonText)
                         .frame(maxWidth: .infinity)
                         .frame(height: 56)
                         .background(Theme.button, in: Capsule())

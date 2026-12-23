@@ -13,12 +13,12 @@ struct RootView: View {
     @State private var hasArrived = false
     @State private var showsSettings = false
 
-    /// Every launch opens on the next few weeks. Debug builds can pass `-mode year` etc. for screenshots.
+    /// Every launch opens on this month. Debug builds can pass `-mode year` etc. for screenshots.
     nonisolated private static var launchMode: HomeMode {
         #if DEBUG
-        HomeMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .near
+        HomeMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .month
         #else
-        .near
+        .month
         #endif
     }
 

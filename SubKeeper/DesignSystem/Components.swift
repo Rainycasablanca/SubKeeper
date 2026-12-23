@@ -111,7 +111,7 @@ struct FilterChip: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Theme.page : Color.primary)
+                .foregroundStyle(isSelected ? Theme.buttonText : Color.primary)
                 .padding(.horizontal, 14)
                 .frame(height: 38)
                 .background(isSelected ? Theme.button : Theme.surface, in: Capsule())
