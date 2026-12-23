@@ -175,6 +175,22 @@ extension View {
         }
     }
 
+    /// Blurs whatever scrolls up towards the clock and the buttons there, stronger the closer it gets.
+    func softTopEdge(height: CGFloat, isVisible: Bool = true) -> some View {
+        overlay(alignment: .top) {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .mask {
+                    LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                }
+                .ignoresSafeArea(edges: .top)
+                .frame(height: height)
+                .opacity(isVisible ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: isVisible)
+                .allowsHitTesting(false)
+        }
+    }
+
     private func frosted<S: Shape>(in shape: S) -> some View {
         background(.regularMaterial, in: shape)
             .overlay { shape.stroke(.white.opacity(0.25), lineWidth: 0.5) }

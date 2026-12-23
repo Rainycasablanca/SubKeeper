@@ -30,10 +30,17 @@ struct DetailView: View {
     /// Where the object rests on this page. Taken on arrival and again just before leaving.
     @State private var rest: CGRect?
     @State private var live = LiveFrame()
+    @State private var isScrolled = false
     @State private var isEditing = false
     @State private var isConfirmingDelete = false
 
     private final class LiveFrame { var value: CGRect = .zero }
+
+    /// The space the object has to itself.
+    private enum Stage {
+        static let top: CGFloat = 40
+        static let height: CGFloat = 292
+    }
 
     #if DEBUG
     nonisolated static let closeForDemo = Notification.Name("closeForDemo")
@@ -61,7 +68,7 @@ struct DetailView: View {
             ambience
             ScrollView {
                 VStack(spacing: 0) {
-                    object.frame(height: 292).frame(maxWidth: .infinity).padding(.top, 40).zIndex(1)
+                    object.frame(height: Stage.height).frame(maxWidth: .infinity).padding(.top, Stage.top).zIndex(1)
                     VStack(alignment: .leading, spacing: 0) {
                         title.rises(0, isOpen)
                         facts.padding(.top, 20).rises(1, isOpen)
@@ -78,6 +85,7 @@ struct DetailView: View {
             .scrollClipDisabled()
             .screenshotAnchor()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .softTopEdge(height: 64, isVisible: isScrolled && isOpen)
             topBar
         }
         .simultaneousGesture(
@@ -113,6 +121,8 @@ struct DetailView: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { frame in
                 live.value = frame
                 if rest == nil { arrive(at: frame) }
+                let hasMoved = frame.minY < Stage.top + (Stage.height - size.height) / 2 - 12
+                if hasMoved != isScrolled { isScrolled = hasMoved }
             }
             .overlay {
                 if let rest {
