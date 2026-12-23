@@ -7,12 +7,21 @@ struct CalendarPage: View {
     let open: (Subscription, String) -> Void
 
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
-    @State private var month = Calendar.current.startOfMonth(for: .now)
-    @State private var selected = Calendar.current.startOfDay(for: .now)
+    @State private var month: Date
+    @State private var selected: Date
     @State private var isForward = true
     @Namespace private var namespace
 
     private let calendar = Calendar.current
+    init(subscriptions: [Subscription], width: CGFloat, open: @escaping (Subscription, String) -> Void) {
+        self.subscriptions = subscriptions
+        self.width = width
+        self.open = open
+        let month = Calendar.current.startOfMonth(for: .now)
+        _month = State(initialValue: month)
+        _selected = State(initialValue: Self.firstDay(in: month, subscriptions: subscriptions))
+    }
+
     /// Monday first in Chinese, the region's own habit otherwise.
     private var firstWeekday: Int { L10n.isEnglish ? calendar.firstWeekday : 2 }
 
@@ -64,7 +73,7 @@ struct CalendarPage: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                 .tile()
                 .padding(.top, 18)
-                .gesture(DragGesture(minimumDistance: 24).onEnded { value in
+                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
                     guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
                     step(value.translation.width < 0 ? 1 : -1)
                 })
@@ -77,7 +86,6 @@ struct CalendarPage: View {
             .padding(.horizontal, 20)
         }
         .sensoryFeedback(.selection, trigger: selected)
-        .onAppear { selected = firstDay(in: month) }
     }
 
     private func total(_ charges: [Charge]) -> String {
@@ -211,12 +219,13 @@ struct CalendarPage: View {
         isForward = next > month
         withAnimation(Theme.Motion.calm) {
             month = next
-            selected = firstDay(in: next)
+            selected = Self.firstDay(in: next, subscriptions: subscriptions)
         }
     }
 
     /// The first day worth looking at: the next payment in that month, otherwise its first day.
-    private func firstDay(in month: Date) -> Date {
+    private static func firstDay(in month: Date, subscriptions: [Subscription]) -> Date {
+        let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
         let days = Charges.charges(subscriptions, in: calendar.monthInterval(containing: month)).map { calendar.startOfDay(for: $0.date) }
         if let next = days.first(where: { $0 >= today }) { return next }

@@ -97,26 +97,31 @@ struct OpeningView: View {
         stage = 2
         onReveal()
         try? await Task.sleep(for: .milliseconds(pieces.isEmpty ? 100 : 1250))
-        deck.hidden = []
+        deck.hidden.subtract(pieces.map(\.key))
         onFinish()
     }
 
     /// The next payments form the inner circle; a few of the others drift around them.
     private func makePieces() {
-        let near = Charges.near(subscriptions) + Charges.later(subscriptions)
         var seen = Set<UUID>()
-        let ordered = near.map(\.subscription).filter { seen.insert($0.id).inserted }
-        let inner = Array(ordered.prefix(4)), outer = Array(ordered.dropFirst(4).prefix(7))
-        pieces = inner.enumerated().map { index, item in
-            Piece(id: item.id, icon: item.icon, colorHex: item.colorHex, size: 76,
-                  angle: Double(index) / Double(max(inner.count, 1)) * 2 * .pi + 0.4,
-                  radius: inner.count > 1 ? 74 : 0, key: HomeTab.overview.key(item.id))
-        } + outer.enumerated().map { index, item in
-            Piece(id: item.id, icon: item.icon, colorHex: item.colorHex, size: 54,
-                  angle: Double(index) / Double(max(outer.count, 1)) * 2 * .pi,
-                  radius: 164, key: HomeTab.overview.key(item.id))
+        var ordered: [Subscription] = []
+        for charge in Charges.near(subscriptions) + Charges.later(subscriptions) where seen.insert(charge.subscription.id).inserted {
+            ordered.append(charge.subscription)
         }
+        let inner = Array(ordered.prefix(4))
+        let outer = Array(ordered.dropFirst(4).prefix(7))
+        var pieces = circle(of: inner, size: 76, radius: inner.count > 1 ? 74 : 0, turn: 0.4)
+        pieces += circle(of: outer, size: 54, radius: 164, turn: 0)
+        self.pieces = pieces
         deck.hidden = Set(pieces.map(\.key))
+    }
+
+    private func circle(of items: [Subscription], size: CGFloat, radius: CGFloat, turn: Double) -> [Piece] {
+        let slice: Double = 2 * Double.pi / Double(max(items.count, 1))
+        return items.enumerated().map { index, item in
+            Piece(id: item.id, icon: item.icon, colorHex: item.colorHex, size: size,
+                  angle: Double(index) * slice + turn, radius: radius, key: HomeTab.overview.key(item.id))
+        }
     }
 
     private struct PieceView: View {

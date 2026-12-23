@@ -32,6 +32,8 @@ struct HomeView: View {
                 page(width: min(proxy.size.width, Self.maxWidth))
                 if !subscriptions.isEmpty {
                     bar(bounds: bounds)
+                        // Sits as low as the system's own tab bar, inside the home indicator's margin.
+                        .padding(.bottom, proxy.safeAreaInsets.bottom > 0 ? -10 : Theme.Space.m)
                         .modifier(Shift(y: deck.isRevealed ? 0 : 140))
                         .animation(Theme.Motion.pop, value: deck.isRevealed)
                 }
@@ -121,12 +123,13 @@ struct HomeView: View {
     private func go(to next: HomeTab, bounds: CGRect) {
         guard next != tab else { return }
         guard !reduceMotion else { return tab = next }
-        let origins = deck.prepare(from: tab, to: next, subscriptions: subscriptions, bounds: bounds)
+        let old = tab
+        let origins = deck.prepare(from: old, to: next, subscriptions: subscriptions, bounds: bounds)
         withAnimation(.easeIn(duration: 0.2)) { tab = next }
         Task {
             // One layout pass, so the new page knows where its icons are.
             try? await Task.sleep(for: .milliseconds(34))
-            deck.launch(origins, to: next, subscriptions: subscriptions, bounds: bounds)
+            deck.launch(origins, from: old, to: next, subscriptions: subscriptions, bounds: bounds)
         }
     }
 
@@ -308,7 +311,8 @@ private struct TabStrip: View {
                 .onEnded { value in
                     let target = HomeTab(rawValue: Int((position(of: value.location.x) / Self.item.width).rounded())) ?? tab
                     drag = nil
-                    select(target)
+                    // Letting go well above or below the bar means "never mind".
+                    if (-60...130).contains(value.location.y) { select(target) }
                 }
         )
     }

@@ -282,10 +282,11 @@ struct PageScroll<Content: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 92) }
         .overlay(alignment: .top) {
             // Content fades out under the clock.
-            LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 8)
-                .background(alignment: .bottom) { Theme.page.padding(.bottom, 8).ignoresSafeArea(edges: .top) }
-                .allowsHitTesting(false)
+            ZStack(alignment: .top) {
+                Theme.page.ignoresSafeArea(edges: .top).frame(height: 0)
+                LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10)
+            }
+            .allowsHitTesting(false)
         }
     }
 }

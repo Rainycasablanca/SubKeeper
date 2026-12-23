@@ -97,7 +97,7 @@ struct OverviewPage: View {
         guard !names.isEmpty else { return (lead, opening + L10n.t("。", ".")) }
         let listed = names.prefix(3).joined(separator: L10n.t("、", ", "))
         let more = names.count > 3 ? L10n.t("等", " and more") : ""
-        return (lead, opening + L10n.t("，月底前还有 \(listed)\(more)。", ", then \(listed)\(more) by the end of the month."))
+        return (lead, opening + L10n.t("，\n月底前还有 \(listed)\(more)。", ", then \(listed)\(more) by the end of the month."))
     }
 
     // MARK: - Year
@@ -251,11 +251,18 @@ private struct YearBars: View {
     let currency: String
 
     @Environment(Deck.self) private var deck
-    @State private var selected = 0
+    @State private var selected: Int
     @State private var finger: CGFloat?
     @State private var hasGrown = false
 
     private let height: CGFloat = 92
+
+    /// Starts on the most expensive month: that is the one worth knowing about.
+    init(plan: YearPlan, currency: String) {
+        self.plan = plan
+        self.currency = currency
+        _selected = State(initialValue: plan.months.indices.max { plan.months[$0].total < plan.months[$1].total } ?? 0)
+    }
 
     var body: some View {
         let widest = max(plan.months.map(\.total).max() ?? 0, 1)
@@ -309,7 +316,6 @@ private struct YearBars: View {
             }
         }
         .sensoryFeedback(.selection, trigger: selected)
-        .onAppear { selected = plan.months.indices.max { plan.months[$0].total < plan.months[$1].total } ?? 0 }
         .onChange(of: deck.isRevealed, initial: true) { _, isRevealed in
             guard isRevealed, !hasGrown else { return }
             Task {

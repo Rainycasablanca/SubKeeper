@@ -133,6 +133,7 @@ struct DetailView: View {
         FloatingObject(isActive: isSettled, cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) {
             if isCard {
                 CardFlip(angle: angle, width: size.width) { CardArt(icon: subscription.icon, width: size.width) }
+                    .animation(.spring(response: 0.72, dampingFraction: 0.86), value: angle)
             } else {
                 IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: size.width)
             }
@@ -146,9 +147,7 @@ struct DetailView: View {
             // One frame at the starting point, exactly on top of the original.
             try? await Task.sleep(for: .milliseconds(20))
             isOpen = true
-            if isCard, !reduceMotion {
-                withAnimation(.spring(response: 0.72, dampingFraction: 0.86)) { angle = 360 }
-            }
+            if isCard, !reduceMotion { angle = 360 }
             try? await Task.sleep(for: .milliseconds(720))
             isSettled = isOpen
         }
@@ -246,28 +245,45 @@ struct DetailView: View {
         return L10n.t("\(day)扣费，\(when)。", " Next on \(day), \(when.lowercased()).")
     }
 
+    private struct Fact: Identifiable {
+        let title: String
+        let value: String
+        var url: URL?
+        var id: String { title }
+    }
+
+    private var factList: [Fact] {
+        var facts: [Fact] = []
+        if subscription.cycle != BillingCycle(unit: .month) || subscription.currencyCode != baseCurrency {
+            facts.append(Fact(title: L10n.t("折合每月", "Per month"), value: Money.format(subscription.monthlyCost(in: baseCurrency), code: baseCurrency)))
+        }
+        facts.append(Fact(title: L10n.t("折合每年", "Per year"), value: Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency)))
+        facts.append(Fact(title: L10n.t("累计已付", "Paid so far"), value: paidSoFar))
+        facts.append(Fact(title: L10n.t("开始于", "Since"), value: DateText.numeric(subscription.startDate)))
+        facts.append(Fact(title: L10n.t("类别", "Category"), value: subscription.category.title))
+        if !subscription.paymentMethod.isEmpty {
+            facts.append(Fact(title: L10n.t("付款方式", "Payment method"), value: subscription.paymentMethod))
+        }
+        facts.append(Fact(title: L10n.t("提醒", "Reminder"), value: subscription.reminderEnabled ? AppSettings.reminderDayTitle(subscription.reminderDaysBefore) : L10n.t("已关闭", "Off")))
+        if let url = subscription.url {
+            facts.append(Fact(title: L10n.t("管理订阅", "Manage"), value: url.host() ?? url.absoluteString, url: url))
+        }
+        return facts
+    }
+
     private var facts: some View {
-        VStack(spacing: 0) {
-            if subscription.cycle.unit != .month || subscription.cycle.count != 1 || subscription.currencyCode != baseCurrency {
-                fact(L10n.t("折合每月", "Per month"), Money.format(subscription.monthlyCost(in: baseCurrency), code: baseCurrency))
-            }
-            fact(L10n.t("折合每年", "Per year"), Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency))
-            fact(L10n.t("累计已付", "Paid so far"), paidSoFar)
-            fact(L10n.t("开始于", "Since"), DateText.numeric(subscription.startDate))
-            fact(L10n.t("类别", "Category"), subscription.category.title)
-            if !subscription.paymentMethod.isEmpty { fact(L10n.t("付款方式", "Payment method"), subscription.paymentMethod) }
-            fact(L10n.t("提醒", "Reminder"), subscription.reminderEnabled ? AppSettings.reminderDayTitle(subscription.reminderDaysBefore) : L10n.t("已关闭", "Off"))
-            if let url = subscription.url {
-                Button { openURL(url) } label: {
-                    fact(L10n.t("管理订阅", "Manage"), url.host() ?? url.absoluteString, isLink: true)
+        let list = factList
+        return VStack(spacing: 0) {
+            ForEach(list) { item in
+                if let url = item.url {
+                    Button { openURL(url) } label: { line(item.title, item.value, isLink: true, isFirst: item.id == list.first?.id) }
+                        .buttonStyle(.plain)
+                } else {
+                    line(item.title, item.value, isFirst: item.id == list.first?.id)
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 18)
-        // Hides the first row's line without having to know which row comes first.
-        .clipped()
-        .padding(.top, -0.5)
         .tile()
     }
 
@@ -278,7 +294,7 @@ struct DetailView: View {
         return L10n.t("\(amount)，共 \(count) 期", "\(amount) in \(count) payments")
     }
 
-    private func fact(_ title: String, _ value: String, isLink: Bool = false) -> some View {
+    private func line(_ title: String, _ value: String, isLink: Bool = false, isFirst: Bool = false) -> some View {
         HStack(spacing: Theme.Space.m) {
             Text(title).foregroundStyle(Theme.secondary)
             Spacer(minLength: Theme.Space.s)
@@ -286,7 +302,7 @@ struct DetailView: View {
         }
         .font(.body)
         .frame(minHeight: 52)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5).offset(y: -0.25) }
+        .overlay(alignment: .top) { if !isFirst { Rectangle().fill(Theme.hairline).frame(height: 0.5) } }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -295,7 +311,7 @@ struct DetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.t("接下来", "Coming up")).font(.headline).frame(height: 48)
             ForEach(subscription.upcomingPayments(count: 3), id: \.self) { date in
-                fact(DateText.numeric(date), DateText.relative(date))
+                line(DateText.numeric(date), DateText.relative(date))
             }
         }
         .padding(.horizontal, 18)

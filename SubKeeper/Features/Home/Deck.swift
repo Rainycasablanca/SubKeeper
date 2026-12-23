@@ -67,7 +67,7 @@ final class Deck {
     }
 
     /// Sends every icon that is visible on both pages to its new place.
-    func launch(_ origins: [UUID: CGRect], to tab: HomeTab, subscriptions: [Subscription], bounds: CGRect) {
+    func launch(_ origins: [UUID: CGRect], from old: HomeTab, to tab: HomeTab, subscriptions: [Subscription], bounds: CGRect) {
         var next: [Flight] = []
         for subscription in subscriptions {
             guard let from = origins[subscription.id], let to = frames[tab.key(subscription.id)],
@@ -78,11 +78,13 @@ final class Deck {
             ))
         }
         flights = next
-        hidden = Set(next.map { tab.key($0.id) })
+        // The page that is fading out keeps its gaps too, or every icon would be seen twice.
+        let travelling = Set(next.flatMap { [old.key($0.id), tab.key($0.id)] })
+        hidden = travelling
         landing = Task {
             try? await Task.sleep(for: .seconds(0.9 + Double(next.count) * 0.028))
             guard !Task.isCancelled else { return }
-            hidden = []
+            hidden.subtract(travelling)
             flights = []
         }
     }
