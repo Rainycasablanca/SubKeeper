@@ -127,27 +127,28 @@ jobs:
           ZH="-appLanguage zh-Hans"
           # The first launch after boot is the slowest, so it is thrown away.
           shot warmup $ZH; rm -f shots/warmup.png
-          for look in light dark; do
-            xcrun simctl ui "$UDID" appearance $look
-            for mode in month year all; do
-              shot "$look-$mode" $ZH -mode $mode
-            done
-            shot "$look-month-bottom" $ZH -anchorBottom YES
-            shot "$look-all-bottom" $ZH -mode all -anchorBottom YES
-            for screen in detail card add new settings; do
-              shot "$look-$screen" $ZH -openScreen $screen
-            done
-          done
           xcrun simctl ui "$UDID" appearance light
-          shot "light-card-bottom" $ZH -openScreen card -anchorBottom YES
-          shot "light-add-cards" $ZH -openScreen add -addCategory card
-          shot "light-edit" $ZH -openScreen edit
-          for color in 000000 E11D48; do
-            shot "$color-month" $ZH -themeColor "#$color"
-          done
-          for mode in month year all; do
-            shot "en-$mode" -appLanguage en -mode $mode
-          done
+          for mode in overview calendar subscriptions; do shot "light-$mode" $ZH -mode $mode; done
+          shot light-overview-bottom $ZH -anchorBottom YES
+          shot light-subscriptions-bottom $ZH -mode subscriptions -anchorBottom YES
+          for screen in detail card add new newapp edit settings; do shot "light-$screen" $ZH -openScreen $screen; done
+          shot light-card-bottom $ZH -openScreen card -anchorBottom YES
+          shot light-add-cards $ZH -openScreen add -addCategory card
+          shot black-overview $ZH -themeColor "#000000"
+          for mode in overview calendar subscriptions; do shot "en-$mode" -appLanguage en -mode $mode; done
+          xcrun simctl ui "$UDID" appearance dark
+          for mode in overview calendar subscriptions; do shot "dark-$mode" $ZH -mode $mode; done
+          for screen in detail card add new; do shot "dark-$screen" $ZH -openScreen $screen; done
+          shot dark-black-overview $ZH -themeColor "#000000"
+          xcrun simctl ui "$UDID" appearance light
+          # The opening and every journey between pages, as a video.
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force shots/demo.mp4 &
+          REC=$!
+          sleep 4
+          xcrun simctl launch "$UDID" com.subkeeper.app $SEED $ZH -openScreen demo
+          sleep 45
+          kill -INT $REC; wait $REC || true
+          xcrun simctl terminate "$UDID" com.subkeeper.app || true
           # A new user's first look.
           xcrun simctl uninstall "$UDID" com.subkeeper.app
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app

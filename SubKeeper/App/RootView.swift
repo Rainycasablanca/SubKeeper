@@ -9,24 +9,30 @@ struct RootView: View {
     @AppStorage(AppSettings.reminderMinutesKey) private var reminderMinutes = AppSettings.defaultReminderMinutes
     @AppStorage(AppSettings.languageKey) private var languageRaw = AppLanguage.system.rawValue
     @AppStorage(AppSettings.themeColorKey) private var themeHex = Theme.defaultAccentHex
-    @State private var mode = RootView.launchMode
-    @State private var hasArrived = false
+    @State private var tab = RootView.launchTab
+    /// Kept outside the identity below, so a theme change neither replays the opening nor loses a journey.
+    @State private var deck = Deck()
     @State private var showsSettings = false
 
-    /// Every launch opens on this month. Debug builds can pass `-mode year` etc. for screenshots.
-    nonisolated private static var launchMode: HomeMode {
+    /// Every launch opens on the overview. Debug builds can pass `-mode calendar` etc. for screenshots.
+    nonisolated private static var launchTab: HomeTab {
         #if DEBUG
-        HomeMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .month
+        switch UserDefaults.standard.string(forKey: "mode") {
+        case "calendar": .calendar
+        case "subscriptions": .subscriptions
+        default: .overview
+        }
         #else
-        .month
+        .overview
         #endif
     }
 
     var body: some View {
         ZStack {
-            RiverHome(mode: $mode, hasArrived: $hasArrived) { showsSettings = true }
+            HomeView(tab: $tab, isOpening: SubKeeperApp.startsWithSplash && !deck.isRevealed) { showsSettings = true }
                 .id(viewIdentity)
         }
+        .environment(deck)
         .tint(Theme.accent(hex: themeHex))
         // Outside the identity above, so picking a theme color doesn't close the sheet it is picked in.
         .sheet(isPresented: $showsSettings) {
@@ -52,7 +58,7 @@ struct RootView: View {
         }
     }
 
-    /// Rebuilds the river when the language or theme color changes, since it reads both outside the environment.
+    /// Rebuilds the pages when the language or theme color changes, since it reads both outside the environment.
     private var viewIdentity: String { "\(languageRaw)|\(themeHex)" }
 
     private var reminderSignature: String {

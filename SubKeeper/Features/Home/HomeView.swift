@@ -1,0 +1,400 @@
+import SwiftData
+import SwiftUI
+
+/// One screen with three pages, a glass bar below and everything that travels above them.
+struct HomeView: View {
+    static let maxWidth: CGFloat = 560
+
+    @Binding var tab: HomeTab
+    @State var isOpening: Bool
+    let openSettings: () -> Void
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(ExchangeRateStore.self) private var rates
+    @Environment(Deck.self) private var deck
+    @Query private var subscriptions: [Subscription]
+    @Namespace private var namespace
+
+    @State private var detail: DetailRequest?
+    @State private var isAdding = false
+    @State private var pendingDeletion: Subscription?
+    @State private var toast: IslandMessage?
+    #if DEBUG
+    @State private var debugSheet: DebugScreen?
+    #endif
+
+    var body: some View {
+        let _ = rates.revision
+        GeometryReader { proxy in
+            let bounds = CGRect(origin: .zero, size: proxy.size).insetBy(dx: 0, dy: -20)
+            ZStack(alignment: .bottom) {
+                page(width: min(proxy.size.width, Self.maxWidth))
+                if !subscriptions.isEmpty {
+                    bar(bounds: bounds)
+                        .modifier(Shift(y: deck.isRevealed ? 0 : 140))
+                        .animation(Theme.Motion.pop, value: deck.isRevealed)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .accessibilityHidden(detail != nil)
+            .overlay { FlightLayer() }
+            .overlay {
+                if let detail {
+                    DetailView(request: detail) { finishClosing(detail) }
+                        .id(detail.id)
+                }
+            }
+            .overlay {
+                if isOpening {
+                    OpeningView(subscriptions: subscriptions, bounds: bounds, onReveal: reveal) { isOpening = false }
+                }
+            }
+            .coordinateSpace(.named(Deck.space))
+            .overlay(alignment: .top) { IslandToast(message: $toast, topInset: proxy.safeAreaInsets.top, width: proxy.size.width) }
+        }
+        .background(Theme.page.ignoresSafeArea())
+        .statusBarHidden(toast != nil)
+        .sensoryFeedback(.selection, trigger: tab)
+        .sensoryFeedback(.success, trigger: toast) { _, new in new != nil }
+        .sheet(isPresented: $isAdding) {
+            AddSubscriptionFlow { added in didAdd(added) }
+                .zoomDestination(id: "add", in: namespace)
+        }
+        .confirmationDialog(
+            L10n.t("删除“\(pendingDeletion?.name ?? "")”？", "Delete “\(pendingDeletion?.name ?? "")”?"),
+            isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(L10n.t("删除", "Delete"), role: .destructive) {
+                if let pendingDeletion {
+                    withAnimation(Theme.Motion.calm) { context.delete(pendingDeletion) }
+                }
+                pendingDeletion = nil
+            }
+        } message: {
+            Text(L10n.t("删除后无法恢复。如果只是暂时不用，可以选择暂停。", "This can't be undone. Pause it instead if you might use it again."))
+        }
+        .onAppear { if !isOpening { deck.isRevealed = true } }
+        #if DEBUG
+        .sheet(item: $debugSheet) { DebugSheet(name: $0.id, card: firstCard) { debugSheet = nil } }
+        .task { await openDebugScreen() }
+        #endif
+    }
+
+    private func reveal() { deck.isRevealed = true }
+
+    // MARK: - Pages
+
+    @ViewBuilder
+    private func page(width: CGFloat) -> some View {
+        if subscriptions.isEmpty {
+            EmptyHome(openSettings: openSettings) { isAdding = true }
+        } else {
+            Group {
+                switch tab {
+                case .overview:
+                    OverviewPage(subscriptions: subscriptions, width: width, openSettings: openSettings, open: open)
+                case .calendar:
+                    CalendarPage(subscriptions: subscriptions, width: width, open: open)
+                case .subscriptions:
+                    SubscriptionsPage(subscriptions: subscriptions, width: width, open: open, openCard: openCard) { subscription in
+                        withAnimation(Theme.Motion.calm) { subscription.isPaused.toggle() }
+                    } onDelete: { pendingDeletion = $0 }
+                }
+            }
+            .id(tab)
+            .transition(Dissolve())
+        }
+    }
+
+    /// The old page steps back out of focus. The new one brings in its own blocks, one by one.
+    private struct Dissolve: Transition {
+        func body(content: Content, phase: TransitionPhase) -> some View {
+            content
+                .opacity(phase == .didDisappear ? 0 : 1)
+                .blur(radius: phase == .didDisappear ? 6 : 0)
+                .scaleEffect(phase == .didDisappear ? 0.97 : 1)
+        }
+    }
+
+    private func go(to next: HomeTab, bounds: CGRect) {
+        guard next != tab else { return }
+        guard !reduceMotion else { return tab = next }
+        let origins = deck.prepare(from: tab, to: next, subscriptions: subscriptions, bounds: bounds)
+        withAnimation(.easeIn(duration: 0.2)) { tab = next }
+        Task {
+            // One layout pass, so the new page knows where its icons are.
+            try? await Task.sleep(for: .milliseconds(34))
+            deck.launch(origins, to: next, subscriptions: subscriptions, bounds: bounds)
+        }
+    }
+
+    // MARK: - Detail
+
+    private func open(_ subscription: Subscription, key: String) {
+        guard detail == nil else { return }
+        detail = DetailRequest(subscription: subscription, sourceKey: key, lift: 0)
+    }
+
+    /// A card first slides up out of the wallet, then takes off from there.
+    private func openCard(_ subscription: Subscription, key: String) {
+        guard detail == nil, deck.lifted == nil else { return }
+        guard !reduceMotion else { return open(subscription, key: key) }
+        withAnimation(Theme.Motion.flow) { deck.lifted = subscription.id }
+        Task {
+            try? await Task.sleep(for: .milliseconds(210))
+            detail = DetailRequest(subscription: subscription, sourceKey: key, lift: WalletKeys.lift)
+        }
+    }
+
+    private func finishClosing(_ request: DetailRequest) {
+        deck.hidden.remove(request.sourceKey)
+        detail = nil
+        withAnimation(Theme.Motion.calm) { deck.lifted = nil }
+    }
+
+    // MARK: - Adding
+
+    private func didAdd(_ subscription: Subscription) {
+        isAdding = false
+        deck.justAdded = subscription.id
+        Task {
+            try? await Task.sleep(for: .milliseconds(420))
+            if tab != .overview { withAnimation(.easeIn(duration: 0.2)) { tab = .overview } }
+            toast = IslandMessage(icon: subscription.icon, colorHex: subscription.colorHex,
+                                  title: L10n.t("已添加", "Added"),
+                                  text: "\(subscription.name)  \(Money.format(subscription.price, code: subscription.currencyCode))")
+        }
+    }
+
+    // MARK: - Bar
+
+    private func bar(bounds: CGRect) -> some View {
+        HStack {
+            TabStrip(tab: tab) { go(to: $0, bounds: bounds) }
+            Spacer(minLength: Theme.Space.m)
+            Button { isAdding = true } label: {
+                Image(systemName: "plus")
+                    .font(.title2)
+                    .foregroundStyle(.primary)
+                    .frame(width: 62, height: 62)
+                    .contentShape(Circle())
+                    .floatingGlass(in: Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .zoomSource(id: "add", in: namespace)
+            .accessibilityLabel(L10n.t("添加订阅", "Add subscription"))
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: Self.maxWidth)
+        .frame(maxWidth: .infinity)
+        .dynamicTypeSize(.large)
+        .background(alignment: .bottom) {
+            LinearGradient(colors: [Theme.page.opacity(0), Theme.page.opacity(0.94)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 130)
+                .offset(y: 40)
+                .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: - Debug
+
+    #if DEBUG
+    private var firstCard: Subscription? {
+        subscriptions.filter { !$0.isPaused && BrandLogo.cardImage(for: $0.icon) != nil }
+            .min { ($0.nextPaymentDate() ?? .distantFuture) < ($1.nextPaymentDate() ?? .distantFuture) }
+    }
+
+    /// CI photographs deeper screens with `-openScreen add|detail|card|settings|edit|new|icons|converter|demo`.
+    private func openDebugScreen() async {
+        try? await Task.sleep(for: .seconds(2))
+        switch UserDefaults.standard.string(forKey: "openScreen") {
+        case "add": isAdding = true
+        case "detail": if let first = Charges.near(subscriptions).first?.subscription { open(first, key: tab.key(first.id)) }
+        case "card": if let firstCard { open(firstCard, key: tab.key(firstCard.id)) }
+        case "settings": openSettings()
+        case "demo": await demo()
+        case let name? where !name.isEmpty: debugSheet = DebugScreen(id: name)
+        default: break
+        }
+        // Tells the screenshot script that this screen is up.
+        try? await Task.sleep(for: .seconds(2.5))
+        try? Data().write(to: FileManager.default.temporaryDirectory.appending(path: "ready"))
+    }
+
+    /// Walks through every journey an icon can make, for the CI video.
+    private func demo() async {
+        func rest(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        let bounds = CGRect(x: 0, y: 0, width: 440, height: 860)
+        await rest(2)
+        go(to: .calendar, bounds: bounds)
+        await rest(2.5)
+        go(to: .subscriptions, bounds: bounds)
+        await rest(2.5)
+        if let firstCard { openCard(firstCard, key: WalletKeys.key(firstCard.id)) }
+        await rest(4)
+        NotificationCenter.default.post(name: DetailView.closeForDemo, object: nil)
+        await rest(2)
+        go(to: .overview, bounds: bounds)
+        await rest(2)
+        if let template = ServiceTemplate.all.first(where: { $0.name == "Disney+" }) {
+            let added = SubscriptionDraft(template: template).makeSubscription()
+            added.startDate = Calendar.current.date(byAdding: .day, value: 4, to: .now) ?? .now
+            context.insert(added)
+            didAdd(added)
+        }
+        await rest(4)
+    }
+    #endif
+}
+
+// MARK: - Tab strip
+
+/// The capsule can be tapped or dragged. The selection follows the finger and stretches as it travels.
+private struct TabStrip: View {
+    let tab: HomeTab
+    let select: (HomeTab) -> Void
+
+    private static let item = CGSize(width: 84, height: 54)
+    @State private var drag: CGFloat?
+
+    private var rest: CGFloat { CGFloat(tab.rawValue) * Self.item.width }
+    private var highlighted: HomeTab {
+        guard let drag else { return tab }
+        return HomeTab(rawValue: Int((drag / Self.item.width).rounded())) ?? tab
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(HomeTab.allCases) { item in
+                VStack(spacing: 3) {
+                    Image(systemName: item.symbol).font(.system(size: 20, weight: .semibold)).frame(height: 24)
+                    Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(item == highlighted ? Theme.accent : Color.primary)
+                .animation(.easeOut(duration: 0.2), value: highlighted)
+                .frame(width: Self.item.width, height: Self.item.height)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(item == tab ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { select(item) }
+            }
+        }
+        .background(alignment: .leading) {
+            Capsule()
+                .fill(Color.primary.opacity(0.085))
+                .frame(width: Self.item.width, height: Self.item.height)
+                .keyframeAnimator(initialValue: CGFloat(0), trigger: tab) { content, stretch in
+                    content.scaleEffect(x: 1 + stretch * 0.22, y: 1 - stretch * 0.13)
+                } keyframes: { _ in
+                    KeyframeTrack(\.self) {
+                        CubicKeyframe(1, duration: 0.12)
+                        SpringKeyframe(0, duration: 0.5, spring: .init(response: 0.4, dampingRatio: 0.7))
+                    }
+                }
+                .scaleEffect(drag == nil ? 1 : 1.1)
+                .offset(x: drag ?? rest)
+                .animation(Theme.Motion.selection, value: drag)
+                .animation(Theme.Motion.selection, value: tab)
+        }
+        .padding(4)
+        .floatingGlass(in: Capsule())
+        .contentShape(Capsule())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { drag = position(of: $0.location.x) }
+                .onEnded { value in
+                    let target = HomeTab(rawValue: Int((position(of: value.location.x) / Self.item.width).rounded())) ?? tab
+                    drag = nil
+                    select(target)
+                }
+        )
+    }
+
+    private func position(of x: CGFloat) -> CGFloat {
+        min(max(x - 4 - Self.item.width / 2, 0), Self.item.width * CGFloat(HomeTab.allCases.count - 1))
+    }
+}
+
+// MARK: - Empty
+
+private struct EmptyHome: View {
+    let openSettings: () -> Void
+    let add: () -> Void
+
+    private static let logos: [(icon: String, angle: Double, radius: CGFloat, size: CGFloat)] = [
+        ("logo:netflix", 0.5, 74, 76), ("logo:icloud", 2.1, 74, 76), ("logo:spotify", 3.7, 74, 76), ("logo:chatgpt", 5.3, 74, 76),
+        ("logo:youtube", 0.0, 156, 54), ("logo:disneyplus", 1.05, 156, 54), ("logo:bilibili", 2.1, 156, 54),
+        ("logo:applemusic", 3.15, 156, 54), ("logo:notion", 4.2, 156, 54), ("logo:claude", 5.25, 156, 54),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                CircleButton(symbol: "gearshape", label: L10n.t("设置", "Settings"), action: openSettings)
+            }
+            .padding(.horizontal, 20)
+            Spacer(minLength: 0)
+            ZStack {
+                ForEach(Self.logos, id: \.icon) { logo in
+                    IconTile(icon: logo.icon, colorHex: "#8E8E93", size: logo.size)
+                        .offset(x: CGFloat(cos(logo.angle)) * logo.radius * 0.94, y: CGFloat(sin(logo.angle)) * logo.radius)
+                }
+            }
+            .frame(height: 380)
+            .entrance(0)
+            Text(L10n.t("所有订阅，一眼看清", "Every subscription, at a glance"))
+                .font(.title.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .entrance(2)
+            Text(L10n.t("添加第一个，就能看到这个月还要付多少、哪天扣费。", "Add your first one to see what's still due this month, and when."))
+                .font(.body)
+                .foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, Theme.Space.s)
+                .entrance(3)
+            Spacer(minLength: Theme.Space.l)
+            PrimaryButton(title: L10n.t("添加订阅", "Add subscription"), action: add)
+                .entrance(4)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, Theme.Space.s)
+        .frame(maxWidth: HomeView.maxWidth)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - Debug screens
+
+#if DEBUG
+private struct DebugScreen: Identifiable {
+    let id: String
+}
+
+private struct DebugSheet: View {
+    let name: String
+    let card: Subscription?
+    let close: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            switch name {
+            case "edit": if let card { SubscriptionEditorView(editing: card) { _ in close() } }
+            case "new":
+                if let template = ServiceTemplate.all.last(where: { $0.category == .card && $0.currencyCode == "CNY" }) {
+                    SubscriptionEditorView(draft: SubscriptionDraft(template: template)) { _ in close() }
+                }
+            case "newapp":
+                if let template = ServiceTemplate.all.first {
+                    SubscriptionEditorView(draft: SubscriptionDraft(template: template)) { _ in close() }
+                }
+            case "icons": IconPickerView(icon: .constant(IconPickerView.brandIcons[0]), colorHex: Theme.defaultAccentHex)
+            default: CurrencyConverterView()
+            }
+        }
+    }
+}
+#endif

@@ -25,20 +25,20 @@ struct IconTile: View {
                 .accessibilityHidden(true)
         } else {
             let showsLogo = BrandLogo.assetName(for: icon).flatMap { UIImage(named: $0) } != nil
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+            RoundedRectangle(cornerRadius: size * 0.226, style: .continuous)
                 .fill(showsLogo ? Color.clear : color)
                 .overlay {
                     if showsLogo {
                         IconGlyph(icon: icon, size: size)
                     } else {
-                        RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                        RoundedRectangle(cornerRadius: size * 0.226, style: .continuous)
                             .fill(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom))
                         IconGlyph(icon: icon, size: size)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.226, style: .continuous))
                 .frame(width: size, height: size)
-                .shadow(color: .black.opacity(0.10), radius: size * 0.08, y: size * 0.04)
+                .shadow(color: .black.opacity(0.13), radius: size * 0.11, y: size * 0.07)
                 .accessibilityHidden(true)
         }
     }
@@ -73,23 +73,6 @@ struct IconGlyph: View {
     }
 }
 
-/// An icon afloat on the river: round, with a rim in the page color so it reads on any water.
-struct RiverBadge: View {
-    let icon: String
-    let colorHex: String
-    let size: CGFloat
-
-    var body: some View {
-        IconGlyph(icon: icon, size: size)
-            .frame(width: size, height: size)
-            .background(Color(hex: colorHex))
-            .clipShape(Circle())
-            .padding(3)
-            .background(Theme.page, in: Circle())
-            .accessibilityHidden(true)
-    }
-}
-
 enum BrandLogo {
     static func assetName(for icon: String) -> String? {
         guard icon.hasPrefix("logo:") else { return nil }
@@ -110,11 +93,11 @@ struct FilterChip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Theme.buttonText : Color.primary)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
                 .padding(.horizontal, 14)
                 .frame(height: 38)
-                .background(isSelected ? Theme.button : Theme.surface, in: Capsule())
+                .background(isSelected ? Theme.accent : Theme.surface, in: Capsule())
                 .padding(.vertical, 3)
                 .contentShape(Capsule())
         }
@@ -143,6 +126,81 @@ struct AmountText: View {
             .contentTransition(.numericText(value: amount))
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+    }
+}
+
+/// The one figure a page is about: large whole units, a small currency sign, quiet cents.
+struct AmountDisplay: View {
+    let amount: Double
+    let code: String
+    var size: CGFloat = 70
+
+    struct Parts: Equatable {
+        var symbol: String
+        var whole: String
+        var cents: String
+
+        init(_ amount: Double, code: String) {
+            let text = Money.format(amount, code: code)
+            let digits = text.firstIndex { $0.isNumber } ?? text.startIndex
+            let point = text.lastIndex(of: ".") ?? text.endIndex
+            symbol = String(text[..<digits])
+            whole = String(text[digits..<point])
+            cents = String(text[point...])
+        }
+    }
+
+    var body: some View {
+        let parts = Parts(amount, code: code)
+        // Long amounts step down as a whole, so the three sizes keep their proportions.
+        let size = self.size * (parts.whole.count > 7 ? 0.74 : parts.whole.count > 5 ? 0.88 : 1)
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(parts.symbol)
+                .font(.system(size: size * 0.56, weight: .semibold))
+                .padding(.trailing, size * 0.03)
+            Text(parts.whole)
+                .font(.system(size: size, weight: .semibold))
+                .tracking(-size * 0.03)
+                .contentTransition(.numericText(value: amount))
+            Text(parts.cents)
+                .font(.system(size: size * 0.56, weight: .semibold))
+                .foregroundStyle(Theme.tertiary)
+                .contentTransition(.numericText(value: amount))
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Money.format(amount, code: code))
+    }
+}
+
+/// A card face that always fills the given width, for the wallet and the detail page.
+struct CardArt: View {
+    let icon: String
+    let width: CGFloat
+
+    static func height(for width: CGFloat) -> CGFloat { width / 1.586 }
+
+    /// Some issuers only publish a small picture, which is shown smaller instead of being blown up into a blur.
+    static func displayWidth(for icon: String) -> CGFloat {
+        guard let image = BrandLogo.cardImage(for: icon) else { return 0 }
+        return min(max(image.size.width * image.scale / 1.45, 250), 320)
+    }
+
+    var body: some View {
+        if let image = BrandLogo.cardImage(for: icon) {
+            let shape = RoundedRectangle(cornerRadius: width * 0.046, style: .continuous)
+            Image(uiImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
+                // An upright design shows its upper part.
+                .frame(width: width, height: Self.height(for: width), alignment: .top)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(.white.opacity(0.28), lineWidth: 0.7) }
+                .contentShape(shape)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -184,8 +242,8 @@ struct PressableStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
             .animation(Theme.Motion.press, value: configuration.isPressed)
     }
 }
@@ -202,5 +260,91 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+// MARK: - Page building blocks
+
+/// A page of the home screen: scrolls under the clock and the bar at the bottom.
+struct PageScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .padding(.top, 5)
+                .frame(maxWidth: HomeView.maxWidth)
+                .frame(maxWidth: .infinity)
+        }
+        .screenshotAnchor()
+        .scrollDismissesKeyboard(.immediately)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 92) }
+        .overlay(alignment: .top) {
+            // Content fades out under the clock.
+            LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 8)
+                .background(alignment: .bottom) { Theme.page.padding(.bottom, 8).ignoresSafeArea(edges: .top) }
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+/// A round glass button.
+struct CircleButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { CircleLabel(symbol: symbol) }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(label)
+    }
+}
+
+struct CircleLabel: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 17, weight: .medium))
+            .foregroundStyle(.primary)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
+            .floatingGlass(in: Circle())
+    }
+}
+
+/// The one thing to do on a page.
+struct PrimaryButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(Theme.accent, in: Capsule())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+extension View {
+    func pageCaption() -> some View {
+        font(.subheadline.weight(.semibold)).foregroundStyle(Theme.secondary).monospacedDigit().lineLimit(1).frame(minHeight: 44)
+    }
+
+    func pageTitle() -> some View {
+        font(.system(size: 38, weight: .semibold)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+    }
+
+    func pageLead() -> some View {
+        font(.headline).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
     }
 }

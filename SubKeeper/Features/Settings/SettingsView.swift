@@ -236,7 +236,7 @@ private struct ThemeColorView: View {
                     }
                 }
             } footer: {
-                Text(L10n.t("整条河都会换成这个颜色。", "The whole river takes this color."))
+                Text(L10n.t("按钮、图表和选中的项目都用这个颜色。", "Buttons, charts and selections use this color."))
             }
         }
         .scrollContentBackground(.hidden)

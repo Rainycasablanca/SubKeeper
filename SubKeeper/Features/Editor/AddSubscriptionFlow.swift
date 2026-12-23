@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Find a service or a card, then confirm price and date. Cards are chosen by their real faces.
 struct AddSubscriptionFlow: View {
+    let onAdded: (Subscription) -> Void
+
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
     @AppStorage(AppSettings.defaultReminderDaysKey) private var defaultReminderDays = AppSettings.defaultReminderDays
@@ -55,28 +57,29 @@ struct AddSubscriptionFlow: View {
         return ServiceTemplate.all.filter { $0.category == category && !$0.group.isEmpty && seen.insert($0.group).inserted }.map(\.group)
     }
 
-    private let iconColumns = [GridItem(.adaptive(minimum: 76), spacing: Theme.Space.m, alignment: .top)]
-    private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.l, alignment: .top)]
+    private let iconColumns = [GridItem(.adaptive(minimum: 100), spacing: Theme.Space.m, alignment: .top)]
+    private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.m, alignment: .top)]
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { scroller in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                    LazyVStack(alignment: .leading, spacing: 28) {
                         Color.clear.frame(height: 0).id("top")
                         ForEach(sections) { section in
-                            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                            VStack(alignment: .leading, spacing: Theme.Space.m) {
                                 Text(title(of: section))
-                                    .font(.headline)
+                                    .font(.title3.weight(.semibold))
+                                    .padding(.horizontal, 4)
                                     .accessibilityAddTraits(.isHeader)
                                 if section.category == .card {
-                                    LazyVGrid(columns: cardColumns, spacing: Theme.Space.xl) {
+                                    LazyVGrid(columns: cardColumns, spacing: Theme.Space.m) {
                                         ForEach(section.templates) { template in
                                             link(to: template) { CardTemplateTile(template: template) }
                                         }
                                     }
                                 } else {
-                                    LazyVGrid(columns: iconColumns, spacing: Theme.Space.xl) {
+                                    LazyVGrid(columns: iconColumns, spacing: Theme.Space.m) {
                                         ForEach(section.templates) { template in
                                             link(to: template) { ServiceTemplateTile(template: template) }
                                         }
@@ -86,7 +89,7 @@ struct AddSubscriptionFlow: View {
                         }
                         custom
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 20)
                     .padding(.bottom, Theme.Space.xxl)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
@@ -126,8 +129,8 @@ struct AddSubscriptionFlow: View {
                             issuer = issuer == item ? nil : item
                         } label: {
                             Text(groupTitle(item))
-                                .font(.subheadline.weight(issuer == item ? .semibold : .regular))
-                                .foregroundStyle(issuer == nil || issuer == item ? .primary : .secondary)
+                                .font(.subheadline.weight(issuer == item ? .semibold : .medium))
+                                .foregroundStyle(issuer == item ? Theme.accent : issuer == nil ? .primary : Theme.secondary)
                                 .padding(.horizontal, 8)
                                 .frame(height: 44)
                                 .contentShape(Rectangle())
@@ -145,7 +148,7 @@ struct AddSubscriptionFlow: View {
     private func rail(@ViewBuilder content: () -> some View) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.Space.s) { content() }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
         }
     }
 
@@ -208,7 +211,9 @@ struct AddSubscriptionFlow: View {
     }
 
     private func editor(for draft: SubscriptionDraft) -> some View {
-        SubscriptionEditorView(draft: draft) { dismiss() }
+        SubscriptionEditorView(draft: draft) { added in
+            if let added { onAdded(added) } else { dismiss() }
+        }
     }
 }
 
@@ -223,15 +228,18 @@ private struct CardTemplateTile: View {
             .aspectRatio(1.586, contentMode: .fit)
             VStack(alignment: .leading, spacing: 2) {
                 Text(template.name)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(2)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2, reservesSpace: true)
                     .multilineTextAlignment(.leading)
                 Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
                     .font(.footnote)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondary)
             }
         }
+        .foregroundStyle(.primary)
+        .padding(14)
+        .templateTile()
         .accessibilityElement(children: .combine)
     }
 }
@@ -240,22 +248,33 @@ private struct ServiceTemplateTile: View {
     let template: ServiceTemplate
 
     var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            IconTile(icon: template.icon, colorHex: template.colorHex, size: 58)
-            VStack(spacing: 1) {
+        VStack(spacing: Theme.Space.m) {
+            IconTile(icon: template.icon, colorHex: template.colorHex, size: 60)
+            VStack(spacing: 2) {
                 Text(template.name)
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(2)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(2, reservesSpace: true)
                     .multilineTextAlignment(.center)
                 Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
-                    .font(.caption)
+                    .font(.footnote)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
         }
+        .foregroundStyle(.primary)
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, 6)
+        .padding(.top, 20)
+        .padding(.bottom, 14)
+        .templateTile()
         .accessibilityElement(children: .combine)
+    }
+}
+
+private extension View {
+    func templateTile() -> some View {
+        background(Theme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

@@ -63,6 +63,28 @@ enum DateText {
         date.formatted(.dateTime.month(.defaultDigits).day().locale(L10n.locale))
     }
 
+    /// 12月24日 / Dec 24
+    static func monthDayLong(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).day().locale(L10n.locale))
+    }
+
+    /// 12月23日 星期三 / Wednesday, Dec 23
+    static var today: String {
+        let day = Date.now.formatted(.dateTime.month(.abbreviated).day().locale(L10n.locale))
+        let weekday = Date.now.formatted(.dateTime.weekday(.wide).locale(L10n.locale))
+        return L10n.isEnglish ? "\(weekday), \(day)" : "\(day) \(weekday)"
+    }
+
+    /// Close days are named, further ones are dated: whichever is quicker to grasp.
+    static func near(_ date: Date, from now: Date = .now) -> String {
+        switch Calendar.current.daysBetween(now, date) {
+        case 0, 1: relative(date, from: now)
+        case 2 where !L10n.isEnglish: relative(date, from: now)
+        case 2...6: weekday(date)
+        default: monthDayLong(date)
+        }
+    }
+
     /// 周六 / Sat
     static func weekday(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale))

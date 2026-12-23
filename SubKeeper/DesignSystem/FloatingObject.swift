@@ -1,0 +1,170 @@
+import CoreMotion
+import SwiftUI
+
+/// Something you could pick up: it leans with the phone and with a finger, and light runs across it.
+struct FloatingObject<Content: View>: View {
+    let isActive: Bool
+    let cornerRadius: CGFloat
+    /// How strongly light plays on it. A metal card more than a plastic icon.
+    let gloss: Double
+    @ViewBuilder let content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var source = TiltSource()
+    @State private var drag: CGSize = .zero
+    @State private var strength: Double = 0
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !isActive || reduceMotion)) { timeline in
+            let lean = source.lean(at: timeline.date)
+            content
+                .overlay {
+                    Sheen(x: lean.x * strength + drag.width, y: lean.y * strength + drag.height, gloss: gloss * strength)
+                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                        .allowsHitTesting(false)
+                }
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.24), radius: 26, x: -lean.x * strength * 0.5, y: 20)
+                .modifier(Lean(x: lean.x, y: lean.y, strength: strength))
+        }
+        .rotation3DEffect(.degrees(drag.width), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+        .rotation3DEffect(.degrees(-drag.height), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { value in
+                    guard isActive, !reduceMotion else { return }
+                    withAnimation(.interactiveSpring(response: 0.25, dampingFraction: 0.8)) {
+                        drag = CGSize(width: limit(value.translation.width / 6, 28), height: limit(value.translation.height / 7, 18))
+                    }
+                }
+                .onEnded { _ in withAnimation(.spring(response: 0.75, dampingFraction: 0.52)) { drag = .zero } }
+        )
+        .onChange(of: isActive, initial: true) { _, isActive in
+            if isActive { source.start() } else { source.stop() }
+            withAnimation(.easeInOut(duration: isActive ? 1.2 : 0.2)) { strength = isActive && !reduceMotion ? 1 : 0 }
+        }
+        .onDisappear { source.stop() }
+    }
+
+    private func limit(_ value: CGFloat, _ bound: CGFloat) -> CGFloat { min(max(value, -bound), bound) }
+
+    /// The rotation fades in and out with `strength`, so stopping never jumps.
+    private struct Lean: ViewModifier, Animatable {
+        var x: Double
+        var y: Double
+        var strength: Double
+
+        nonisolated var animatableData: Double {
+            get { strength }
+            set { strength = newValue }
+        }
+
+        func body(content: Content) -> some View {
+            content
+                .rotation3DEffect(.degrees(x * strength), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                .rotation3DEffect(.degrees(-y * strength), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+        }
+    }
+
+    private struct Sheen: View {
+        let x: Double
+        let y: Double
+        let gloss: Double
+
+        var body: some View {
+            GeometryReader { proxy in
+                let size = proxy.size
+                ZStack {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.36),
+                            .init(color: Color(red: 1, green: 0.35, blue: 0.62).opacity(0.38), location: 0.43),
+                            .init(color: Color(red: 1, green: 0.86, blue: 0.38).opacity(0.38), location: 0.48),
+                            .init(color: Color(red: 0.38, green: 1, blue: 0.75).opacity(0.38), location: 0.53),
+                            .init(color: Color(red: 0.34, green: 0.6, blue: 1).opacity(0.4), location: 0.58),
+                            .init(color: .clear, location: 0.66),
+                        ],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                    .frame(width: size.width * 2.2, height: size.height * 2.2)
+                    .offset(x: size.width * x * 0.05, y: size.height * y * 0.03)
+                    .blendMode(.colorDodge)
+                    .opacity(gloss * (0.12 + min(abs(x) / 40, 0.34)))
+                    RadialGradient(colors: [.white.opacity(0.75), .white.opacity(0)], center: .center, startRadius: 0, endRadius: size.width * 0.55)
+                        .frame(width: size.width * 1.6, height: size.width * 1.6)
+                        .offset(x: -size.width * x * 0.035 - size.width * 0.12, y: size.height * y * 0.045 - size.height * 0.2)
+                        .blendMode(.softLight)
+                        .opacity(gloss)
+                }
+                .position(x: size.width / 2, y: size.height / 2)
+            }
+        }
+    }
+}
+
+/// How the phone is held, relative to how it was held a moment ago. Without a sensor it sways gently instead.
+@MainActor
+private final class TiltSource {
+    private let manager = CMMotionManager()
+    private var began = Date.now
+    private var rest: (x: Double, y: Double)?
+
+    func start() {
+        began = .now
+        rest = nil
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        manager.deviceMotionUpdateInterval = 1.0 / 60
+        manager.startDeviceMotionUpdates()
+    }
+
+    func stop() { manager.stopDeviceMotionUpdates() }
+
+    /// Degrees around the vertical and the horizontal axis.
+    func lean(at date: Date) -> (x: Double, y: Double) {
+        guard let gravity = manager.deviceMotion?.gravity else {
+            let time = date.timeIntervalSince(began)
+            return (sin(time * 0.9) * 11, sin(time * 0.63) * 6)
+        }
+        var rest = self.rest ?? (x: gravity.x, y: gravity.y)
+        // The resting position follows slowly, so any way of holding the phone becomes level again.
+        rest.x += (gravity.x - rest.x) * 0.012
+        rest.y += (gravity.y - rest.y) * 0.012
+        self.rest = rest
+        return (min(max((gravity.x - rest.x) * 62, -20), 20), min(max((gravity.y - rest.y) * 48, -14), 14))
+    }
+}
+
+/// A card turning over in the air. Its back is a plain magnetic stripe.
+struct CardFlip<Front: View>: View, Animatable {
+    var angle: Double
+    let width: CGFloat
+    @ViewBuilder let front: Front
+
+    nonisolated var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+
+    var body: some View {
+        let turn = (angle.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+        let showsBack = turn > 90 && turn < 270
+        ZStack {
+            front.opacity(showsBack ? 0 : 1)
+            back.scaleEffect(x: -1).opacity(showsBack ? 1 : 0)
+        }
+        .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+    }
+
+    private var back: some View {
+        RoundedRectangle(cornerRadius: width * 0.046, style: .continuous)
+            .fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.96), Color(white: 0.79)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(alignment: .top) {
+                VStack(alignment: .leading, spacing: 18) {
+                    Color(white: 0.15).frame(height: 40)
+                    RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.85)).frame(width: width * 0.62, height: 28).padding(.leading, 18)
+                }
+                .padding(.top, 24)
+            }
+            .frame(width: width, height: CardArt.height(for: width))
+    }
+}

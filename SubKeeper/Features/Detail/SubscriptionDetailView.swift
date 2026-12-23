@@ -1,201 +1,262 @@
 import SwiftData
 import SwiftUI
 
-/// One subscription up close: a real card shows its face, an app its icon, and the coming payments flow out below.
-struct SubscriptionDetailView: View {
-    @Bindable var subscription: Subscription
+struct DetailRequest: Identifiable {
+    let id = UUID()
+    let subscription: Subscription
+    /// The icon or card on the page below that this one grows out of.
+    let sourceKey: String
+    /// How far that card had already been pulled up.
+    let lift: CGFloat
+}
+
+/// One subscription up close. The icon or card flies in from where it was tapped, and back again.
+struct DetailView: View {
+    let request: DetailRequest
+    let onClosed: () -> Void
+    @Bindable private var subscription: Subscription
 
     @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ExchangeRateStore.self) private var rates
+    @Environment(Deck.self) private var deck
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
-    @ScaledMetric(relativeTo: .callout) private var textScale: CGFloat = 1
+
+    @State private var isOpen = false
+    @State private var isSettled = false
+    @State private var angle: Double = 0
+    /// Where the object rests on this page. Taken on arrival and again just before leaving.
+    @State private var rest: CGRect?
+    @State private var live = LiveFrame()
     @State private var isEditing = false
     @State private var isConfirmingDelete = false
 
-    private var scale: CGFloat { min(max(textScale, 1), 1.3) }
-    private var isCard: Bool { BrandLogo.cardImage(for: subscription.icon) != nil }
+    private final class LiveFrame { var value: CGRect = .zero }
 
-    /// Fixed heights, because the water behind has to know where everything is.
-    private var heroHeight: CGFloat { isCard ? 226 : 124 }
-    /// Open water between the card and its name.
-    private let funnelHeight: CGFloat = 64
-    private var titleHeight: CGFloat { 146 * scale }
-    private var stepHeight: CGFloat { 62 * scale }
+    #if DEBUG
+    nonisolated static let closeForDemo = Notification.Name("closeForDemo")
+    #endif
+
+    init(request: DetailRequest, onClosed: @escaping () -> Void) {
+        self.request = request
+        self.onClosed = onClosed
+        _subscription = Bindable(request.subscription)
+    }
+
+    private var isCard: Bool { BrandLogo.cardImage(for: subscription.icon) != nil }
+    private var objectSize: CGSize {
+        guard isCard else { return CGSize(width: 148, height: 148) }
+        let width = CardArt.displayWidth(for: subscription.icon)
+        return CGSize(width: width, height: CardArt.height(for: width))
+    }
 
     var body: some View {
         let _ = rates.revision
-        let upcoming = subscription.upcomingPayments(count: 4)
-        GeometryReader { proxy in
-            let width = min(proxy.size.width, RiverHome.maxWidth)
+        ZStack(alignment: .top) {
+            Theme.page.ignoresSafeArea()
+                .opacity(isOpen ? 1 : 0)
+                .animation(.easeOut(duration: 0.3), value: isOpen)
+            ambience
             ScrollView {
                 VStack(spacing: 0) {
-                    ZStack(alignment: .top) {
-                        river(width: width, steps: upcoming.count)
-                        VStack(spacing: 0) {
-                            hero
-                            Color.clear.frame(height: funnelHeight)
-                            title
-                            ForEach(Array(upcoming.enumerated()), id: \.element) { index, date in
-                                step(date, isNext: index == 0, width: width)
-                            }
-                        }
+                    object.frame(height: 292).frame(maxWidth: .infinity).padding(.top, 40).zIndex(1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        title.rises(0, isOpen)
+                        facts.padding(.top, 20).rises(1, isOpen)
+                        if !subscription.isPaused { upcoming.padding(.top, 14).rises(2, isOpen) }
+                        if !subscription.notes.isEmpty { notes.padding(.top, 14).rises(3, isOpen) }
+                        actions.padding(.top, Theme.Space.l).rises(4, isOpen)
                     }
-                    facts
-                    if !subscription.notes.isEmpty { notes }
-                    actions
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, Theme.Space.xl)
                 }
-                .frame(width: width)
+                .frame(maxWidth: HomeView.maxWidth)
                 .frame(maxWidth: .infinity)
             }
+            .scrollClipDisabled()
             .screenshotAnchor()
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            topBar
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .background(Theme.page.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Button(L10n.t("编辑", "Edit")) { isEditing = true }
-        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded { value in
+                if value.startLocation.x < 34, value.translation.width > 70 { close() }
+            }
+        )
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { close() }
         .sheet(isPresented: $isEditing) {
             NavigationStack {
-                SubscriptionEditorView(editing: subscription) { isEditing = false }
+                SubscriptionEditorView(editing: subscription) { _ in isEditing = false }
             }
         }
         .confirmationDialog(L10n.t("删除“\(subscription.name)”？", "Delete “\(subscription.name)”?"), isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button(L10n.t("删除", "Delete"), role: .destructive) {
-                context.delete(subscription)
-                dismiss()
-            }
+            Button(L10n.t("删除", "Delete"), role: .destructive) { delete() }
         } message: {
             Text(L10n.t("删除后无法恢复。", "This can't be undone."))
         }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: Self.closeForDemo)) { _ in close() }
+        #endif
     }
 
-    // MARK: - Water
+    // MARK: - The object
 
-    private func river(width: CGFloat, steps: Int) -> some View {
-        let center = width / 2
-        let thin: CGFloat = 13
-        let wide: CGFloat = subscription.isPaused ? thin : (isCard ? 112 : 38)
-        let height = heroHeight + funnelHeight + titleHeight + CGFloat(steps) * stepHeight + 50
-        let stops = [
-            RiverStop(y: heroHeight / 2, half: wide, center: center),
-            RiverStop(y: heroHeight + funnelHeight * 0.7, half: thin, center: center),
-            RiverStop(y: height, half: thin, center: center),
-        ]
-        return RiverWater(profile: RiverProfile(stops: stops, height: height), isStill: subscription.isPaused)
-            // Starts behind the card or icon, never above it.
-            .mask { Rectangle().padding(.top, heroHeight / 2) }
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: 70)
+    private var object: some View {
+        let size = objectSize
+        return Color.clear
+            .frame(width: size.width, height: size.height)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { frame in
+                live.value = frame
+                if rest == nil { arrive(at: frame) }
             }
-            .saturation(subscription.isPaused ? 0 : 1)
-            .opacity(subscription.isPaused ? 0.35 : 1)
-            .padding(.bottom, -50)
-            .animation(Theme.Motion.calm, value: subscription.isPaused)
+            .overlay {
+                if let rest {
+                    let source = deck.frames[request.sourceKey]?.offsetBy(dx: 0, dy: -request.lift)
+                    let start = source ?? rest.insetBy(dx: rest.width * 0.15, dy: rest.height * 0.15)
+                    face(size)
+                        .saturation(subscription.isPaused ? 0 : 1)
+                        .opacity(source == nil && !isOpen ? 0 : 1)
+                        .scaleEffect(isOpen ? 1 : start.width / max(rest.width, 1))
+                        .offset(y: isOpen ? 0 : start.midY - rest.midY)
+                        .animation(isOpen && !isCard ? Theme.Motion.flyY : Theme.Motion.calm, value: isOpen)
+                        .offset(x: isOpen ? 0 : start.midX - rest.midX)
+                        .animation(Theme.Motion.flyX, value: isOpen)
+                }
+            }
+            .accessibilityHidden(true)
     }
 
-    private var hero: some View {
-        Group {
+    @ViewBuilder
+    private func face(_ size: CGSize) -> some View {
+        FloatingObject(isActive: isSettled, cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) {
             if isCard {
-                CardFace(icon: subscription.icon, width: 330)
+                CardFlip(angle: angle, width: size.width) { CardArt(icon: subscription.icon, width: size.width) }
             } else {
-                IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 100)
+                IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: size.width)
             }
         }
-        .saturation(subscription.isPaused ? 0 : 1)
-        .frame(height: heroHeight)
     }
 
-    /// The water dips under the page here, so the price stands on plain ground.
-    private var title: some View {
-        VStack(spacing: 0) {
-            Text(subscription.name)
-                .font(.headline.weight(.medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                AmountText(amount: subscription.price, code: subscription.currencyCode, size: 50)
-                Text(subscription.cycle.suffix)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+    private func arrive(at frame: CGRect) {
+        rest = frame
+        deck.hidden.insert(request.sourceKey)
+        Task {
+            // One frame at the starting point, exactly on top of the original.
+            try? await Task.sleep(for: .milliseconds(20))
+            isOpen = true
+            if isCard, !reduceMotion {
+                withAnimation(.spring(response: 0.72, dampingFraction: 0.86)) { angle = 360 }
             }
-            Text(status)
-                .font(.subheadline)
-                .foregroundStyle(subscription.isTrialActive() ? AnyShapeStyle(Tone.soon) : AnyShapeStyle(.secondary))
-        }
-        .padding(.horizontal, 24)
-        .frame(maxWidth: .infinity)
-        .frame(height: titleHeight)
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: Theme.page.opacity(0), location: 0),
-                    .init(color: Theme.page, location: 0.10),
-                    .init(color: Theme.page, location: 0.90),
-                    .init(color: Theme.page.opacity(0), location: 1),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
+            try? await Task.sleep(for: .milliseconds(720))
+            isSettled = isOpen
         }
     }
+
+    private func close(then finish: (() -> Void)? = nil) {
+        guard isOpen else { return }
+        rest = live.value
+        isSettled = false
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { angle = 0 }
+        Task {
+            try? await Task.sleep(for: .milliseconds(20))
+            isOpen = false
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : 620))
+            onClosed()
+            finish?()
+        }
+    }
+
+    private func delete() {
+        let doomed = subscription
+        deck.frames[request.sourceKey] = nil
+        close { withAnimation(Theme.Motion.calm) { context.delete(doomed) } }
+    }
+
+    /// The page takes on a breath of the object's own color, like album art does.
+    private var ambience: some View {
+        GeometryReader { proxy in
+            Group {
+                if let image = BrandLogo.cardImage(for: subscription.icon) ?? BrandLogo.assetName(for: subscription.icon).flatMap({ UIImage(named: $0) }) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    subscription.color
+                }
+            }
+            .frame(width: proxy.size.width * 1.4, height: 560)
+            .clipped()
+            .blur(radius: 70)
+            .saturation(subscription.isPaused ? 0 : 1.5)
+            .mask { LinearGradient(stops: [.init(color: .black, location: 0.4), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+            .offset(x: -proxy.size.width * 0.2, y: -200)
+        }
+        .ignoresSafeArea()
+        .opacity(isOpen ? 0.5 : 0)
+        .animation(.easeOut(duration: isOpen ? 0.8 : 0.3), value: isOpen)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: - Content
+
+    private var topBar: some View {
+        HStack {
+            CircleButton(symbol: "chevron.left", label: L10n.t("返回", "Back")) { close() }
+            Spacer()
+            Button { isEditing = true } label: {
+                Text(L10n.t("编辑", "Edit"))
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 18)
+                    .frame(height: 44)
+                    .contentShape(Capsule())
+                    .floatingGlass(in: Capsule())
+            }
+            .buttonStyle(PressableStyle())
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 5)
+        .frame(maxWidth: HomeView.maxWidth)
+        .opacity(isOpen ? 1 : 0)
+        .animation(.easeOut(duration: 0.25), value: isOpen)
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(subscription.name)
+                .font(.system(size: 32, weight: .semibold))
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
+            Text("\(Text(L10n.t("\(subscription.cycle.title) \(price)。", "\(price) \(subscription.cycle.title.lowercased()).")).foregroundStyle(.primary))\(Text(status).foregroundStyle(subscription.isTrialActive() ? Tone.soon : Theme.secondary))")
+                .pageLead()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var price: String { Money.format(subscription.price, code: subscription.currencyCode) }
 
     private var status: String {
-        guard let next = subscription.nextPaymentDate() else { return L10n.t("已暂停，不再计入支出", "Paused, left out of totals") }
-        if subscription.isTrialActive() {
-            return L10n.t("免费试用，\(DateText.relative(next))开始扣费", "Free trial, billing starts \(DateText.relative(next).lowercased())")
-        }
-        return L10n.t("\(DateText.relative(next))扣费", "Billed \(DateText.relative(next).lowercased())")
+        guard let next = subscription.nextPaymentDate() else { return L10n.t("已暂停，不再计入支出。", " Paused and left out of totals.") }
+        let day = DateText.monthDayLong(next), when = DateText.relative(next)
+        if subscription.isTrialActive() { return L10n.t("免费试用到 \(day)，\(when)开始扣费。", " Free until \(day), \(when.lowercased()).") }
+        return L10n.t("\(day)扣费，\(when)。", " Next on \(day), \(when.lowercased()).")
     }
-
-    private func step(_ date: Date, isNext: Bool, width: CGFloat) -> some View {
-        split(width: width, inset: 26) {
-            pair(DateText.monthDay(date), isNext ? DateText.weekday(date) : DateText.yearNumber(date), trailing: true)
-        } right: {
-            pair(Money.format(subscription.price, code: subscription.currencyCode), DateText.relative(date), trailing: false)
-        }
-        .overlay {
-            Circle()
-                .fill(Theme.page)
-                .frame(width: isNext ? 14 : 8, height: isNext ? 14 : 8)
-        }
-        .frame(height: stepHeight)
-    }
-
-    /// Two columns with the stream running between them.
-    private func split(width: CGFloat, inset: CGFloat, @ViewBuilder left: () -> some View, @ViewBuilder right: () -> some View) -> some View {
-        HStack(spacing: 0) {
-            left().frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, inset)
-            right().frame(maxWidth: .infinity, alignment: .leading).padding(.leading, inset)
-        }
-        .frame(width: width)
-    }
-
-    private func pair(_ value: String, _ detail: String, trailing: Bool) -> some View {
-        VStack(alignment: trailing ? .trailing : .leading, spacing: 1) {
-            Text(value).font(.callout.weight(.medium)).monospacedDigit()
-            Text(detail).font(.footnote).foregroundStyle(.secondary)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: - Facts
 
     private var facts: some View {
         VStack(spacing: 0) {
-            fact(L10n.t("每月折合", "Per month"), Money.format(subscription.monthlyCost(in: baseCurrency), code: baseCurrency))
-            fact(L10n.t("每年折合", "Per year"), Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency))
+            if subscription.cycle.unit != .month || subscription.cycle.count != 1 || subscription.currencyCode != baseCurrency {
+                fact(L10n.t("折合每月", "Per month"), Money.format(subscription.monthlyCost(in: baseCurrency), code: baseCurrency))
+            }
+            fact(L10n.t("折合每年", "Per year"), Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency))
             fact(L10n.t("累计已付", "Paid so far"), paidSoFar)
             fact(L10n.t("开始于", "Since"), DateText.numeric(subscription.startDate))
-            fact(L10n.t("账单周期", "Billing cycle"), subscription.cycle.title)
             fact(L10n.t("类别", "Category"), subscription.category.title)
-            if !subscription.paymentMethod.isEmpty {
-                fact(L10n.t("付款方式", "Payment method"), subscription.paymentMethod)
-            }
-            fact(L10n.t("扣费提醒", "Reminder"), subscription.reminderEnabled ? AppSettings.reminderDayTitle(subscription.reminderDaysBefore) : L10n.t("已关闭", "Off"))
+            if !subscription.paymentMethod.isEmpty { fact(L10n.t("付款方式", "Payment method"), subscription.paymentMethod) }
+            fact(L10n.t("提醒", "Reminder"), subscription.reminderEnabled ? AppSettings.reminderDayTitle(subscription.reminderDaysBefore) : L10n.t("已关闭", "Off"))
             if let url = subscription.url {
                 Button { openURL(url) } label: {
                     fact(L10n.t("管理订阅", "Manage"), url.host() ?? url.absoluteString, isLink: true)
@@ -203,8 +264,11 @@ struct SubscriptionDetailView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, Theme.Space.xxl)
+        .padding(.horizontal, 18)
+        // Hides the first row's line without having to know which row comes first.
+        .clipped()
+        .padding(.top, -0.5)
+        .tile()
     }
 
     private var paidSoFar: String {
@@ -216,57 +280,66 @@ struct SubscriptionDetailView: View {
 
     private func fact(_ title: String, _ value: String, isLink: Bool = false) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Text(title).foregroundStyle(.secondary)
+            Text(title).foregroundStyle(Theme.secondary)
             Spacer(minLength: Theme.Space.s)
-            Text(value).monospacedDigit().lineLimit(1)
-            if isLink {
-                Image(systemName: "arrow.up.right").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-            }
+            Text(value).fontWeight(.medium).monospacedDigit().lineLimit(1).foregroundStyle(isLink ? Theme.accent : Color.primary)
         }
-        .font(.callout)
-        .padding(.vertical, 14)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        .font(.body)
+        .frame(minHeight: 52)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5).offset(y: -0.25) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
+    private var upcoming: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L10n.t("接下来", "Coming up")).font(.headline).frame(height: 48)
+            ForEach(subscription.upcomingPayments(count: 3), id: \.self) { date in
+                fact(DateText.numeric(date), DateText.relative(date))
+            }
+        }
+        .padding(.horizontal, 18)
+        .tile()
+    }
+
     private var notes: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.t("备注", "Notes")).foregroundStyle(.secondary)
+            Text(L10n.t("备注", "Notes")).font(.headline)
             Text(subscription.notes).lineSpacing(3)
         }
-        .font(.callout)
-        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
-        .padding(.horizontal, 24)
+        .padding(18)
+        .tile()
     }
 
     private var actions: some View {
-        VStack(spacing: Theme.Space.xs) {
-            Button {
+        HStack(spacing: Theme.Space.m) {
+            action(subscription.isPaused ? L10n.t("恢复", "Resume") : L10n.t("暂停", "Pause"), color: .primary) {
                 withAnimation(Theme.Motion.calm) { subscription.isPaused.toggle() }
-            } label: {
-                Text(subscription.isPaused ? L10n.t("恢复订阅", "Resume") : L10n.t("暂停订阅", "Pause"))
-                    .font(.callout.weight(.medium))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(Theme.surface, in: Capsule())
             }
-            Button(role: .destructive) {
-                isConfirmingDelete = true
-            } label: {
-                Text(L10n.t("删除订阅", "Delete"))
-                    .font(.callout)
-                    .foregroundStyle(Tone.urgent)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .contentShape(Capsule())
-            }
+            action(L10n.t("删除", "Delete"), color: .red) { isConfirmingDelete = true }
         }
-        .foregroundStyle(.primary)
+    }
+
+    private func action(_ title: String, color: Color, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(Theme.surface, in: Capsule())
+        }
         .buttonStyle(PressableStyle())
-        .padding(.horizontal, 24)
-        .padding(.vertical, Theme.Space.xl)
+    }
+}
+
+private extension View {
+    /// Text and tiles come up one after the other, and leave together.
+    func rises(_ index: Int, _ isOpen: Bool) -> some View {
+        opacity(isOpen ? 1 : 0)
+            .blur(radius: isOpen ? 0 : 6)
+            .offset(y: isOpen ? 0 : 24)
+            .animation(isOpen ? Theme.Motion.calm.delay(0.12 + Double(index) * 0.045) : .easeOut(duration: 0.2), value: isOpen)
     }
 }

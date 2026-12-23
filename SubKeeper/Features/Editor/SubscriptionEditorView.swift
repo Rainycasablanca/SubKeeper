@@ -3,7 +3,8 @@ import SwiftUI
 
 struct SubscriptionEditorView: View {
     private let existing: Subscription?
-    private let onFinish: () -> Void
+    /// Passes the new or edited subscription, or nothing when cancelled.
+    private let onFinish: (Subscription?) -> Void
 
     @Environment(\.modelContext) private var context
     @State private var draft: SubscriptionDraft
@@ -11,13 +12,13 @@ struct SubscriptionEditorView: View {
 
     private enum Field { case name, price }
 
-    init(draft: SubscriptionDraft, onFinish: @escaping () -> Void) {
+    init(draft: SubscriptionDraft, onFinish: @escaping (Subscription?) -> Void) {
         existing = nil
         _draft = State(initialValue: draft)
         self.onFinish = onFinish
     }
 
-    init(editing subscription: Subscription, onFinish: @escaping () -> Void) {
+    init(editing subscription: Subscription, onFinish: @escaping (Subscription?) -> Void) {
         existing = subscription
         _draft = State(initialValue: SubscriptionDraft(subscription: subscription))
         self.onFinish = onFinish
@@ -154,7 +155,7 @@ struct SubscriptionEditorView: View {
         .toolbar {
             if existing != nil {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.t("取消", "Cancel"), action: onFinish)
+                    Button(L10n.t("取消", "Cancel")) { onFinish(nil) }
                 }
             }
             if existing != nil {
@@ -171,15 +172,7 @@ struct SubscriptionEditorView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if existing == nil && focusedField == nil {
-                Button(action: save) {
-                    Text(L10n.t("添加", "Add"))
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.buttonText)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 56)
-                        .background(Theme.button, in: Capsule())
-                }
-                .buttonStyle(PressableStyle())
+                PrimaryButton(title: L10n.t("添加", "Add"), action: save)
                 .disabled(!draft.isValid)
                 .opacity(draft.isValid ? 1 : 0.4)
                 .padding(.horizontal, 24)
@@ -194,50 +187,27 @@ struct SubscriptionEditorView: View {
         }
     }
 
-    /// The stretch of river this subscription will make. It widens as the price goes up.
+    /// The thing itself, its name and what it costs, updated while typing.
     private var preview: some View {
-        let isCard = BrandLogo.cardImage(for: draft.icon) != nil
-        let height: CGFloat = isCard ? 172 : 128
-        // Thinner than on the main page, so the card or icon always stands clear of the water.
-        let half = 0.6 * RiverScale.half(cny: CurrencyConverter.convert(draft.price ?? 0, from: draft.currencyCode, to: "CNY"))
-        return VStack(spacing: Theme.Space.xs) {
-            GeometryReader { proxy in
-                // Drawn like every river, top to bottom, then laid on its side to run behind the icon.
-                let length = proxy.size.width
-                RiverWater(profile: RiverProfile(stops: [
-                    RiverStop(y: 0, half: half, center: height / 2 + 9),
-                    RiverStop(y: length * 0.5, half: half, center: height / 2),
-                    RiverStop(y: length, half: half, center: height / 2 - 9),
-                ], height: length))
-                .frame(width: height)
-                .rotationEffect(.degrees(-90))
-                .frame(width: length, height: height)
-                .animation(Theme.Motion.calm, value: half)
-            }
-            .mask {
-                LinearGradient(
-                    stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22), .init(color: .black, location: 0.78), .init(color: .clear, location: 1)],
-                    startPoint: .leading, endPoint: .trailing
-                )
-            }
-            .overlay {
-                if isCard {
-                    CardFace(icon: draft.icon, width: 216)
+        VStack(spacing: Theme.Space.xs) {
+            Group {
+                if BrandLogo.cardImage(for: draft.icon) != nil {
+                    CardArt(icon: draft.icon, width: min(CardArt.displayWidth(for: draft.icon), 264))
+                        .shadow(color: .black.opacity(0.2), radius: 18, y: 12)
                 } else {
-                    RiverBadge(icon: draft.icon, colorHex: draft.colorHex, size: 72)
+                    IconTile(icon: draft.icon, colorHex: draft.colorHex, size: 104)
                 }
             }
-            .frame(height: height)
+            .padding(.vertical, Theme.Space.xl)
             Text(draft.trimmedName.isEmpty ? L10n.t("订阅名称", "Subscription name") : draft.trimmedName)
-                .font(.headline.weight(.medium))
-                .foregroundStyle(draft.trimmedName.isEmpty ? .secondary : .primary)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(draft.trimmedName.isEmpty ? Theme.tertiary : .primary)
                 .multilineTextAlignment(.center)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                AmountText(amount: draft.price ?? 0, code: draft.currencyCode, size: 40)
-                Text(draft.cycle.suffix)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                AmountDisplay(amount: draft.price ?? 0, code: draft.currencyCode, size: 46)
+                Text(draft.cycle.suffix).font(.title3.weight(.medium)).foregroundStyle(Theme.secondary)
             }
+            .animation(Theme.Motion.count, value: draft.price)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -251,15 +221,12 @@ struct SubscriptionEditorView: View {
     }
 
     private func save() {
-        if let existing {
-            draft.apply(to: existing)
-        } else {
-            context.insert(draft.makeSubscription())
-        }
+        let saved = existing ?? draft.makeSubscription()
+        if existing == nil { context.insert(saved) } else { draft.apply(to: saved) }
         try? context.save()
         if draft.reminderEnabled && !draft.isPaused {
             Task { await NotificationScheduler.requestAuthorization() }
         }
-        onFinish()
+        onFinish(saved)
     }
 }
