@@ -161,7 +161,7 @@ struct AllContents {
                         title: category.title,
                         share: (amount / overall).formatted(.percent.precision(.fractionLength(0))),
                         amount: amount,
-                        items: items.sorted { $0.monthlyCost(in: currency) > $1.monthlyCost(in: currency) }
+                        items: items.sorted { Self.isBefore($0, $1, sort: .price, currency: currency) }
                     )
                 }
                 .sorted { ($0.amount ?? 0, $1.title) > ($1.amount ?? 0, $0.title) }
@@ -177,12 +177,20 @@ struct AllContents {
         self.groups = groups
     }
 
+    /// Ties are settled by name, so two subscriptions at the same price never trade places.
     private static func isBefore(_ lhs: Subscription, _ rhs: Subscription, sort: AllSort, currency: String) -> Bool {
         switch sort {
-        case .nextPayment: (lhs.nextPaymentDate() ?? .distantFuture) < (rhs.nextPaymentDate() ?? .distantFuture)
-        case .category, .price: lhs.monthlyCost(in: currency) > rhs.monthlyCost(in: currency)
-        case .name: lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-        case .recent: lhs.createdAt > rhs.createdAt
+        case .nextPayment:
+            let (left, right) = (lhs.nextPaymentDate() ?? .distantFuture, rhs.nextPaymentDate() ?? .distantFuture)
+            if left != right { return left < right }
+        case .category, .price:
+            let (left, right) = (lhs.monthlyCost(in: currency), rhs.monthlyCost(in: currency))
+            if left != right { return left > right }
+        case .name:
+            break
+        case .recent:
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt > rhs.createdAt }
         }
+        return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
     }
 }

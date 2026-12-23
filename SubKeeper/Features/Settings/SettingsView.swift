@@ -22,94 +22,97 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { about }
+                Group {
+                    Section { about }
 
-                Section {
-                    // Menu pickers keep the tint they were created with, so rebuild them when the theme changes.
-                    Picker(selection: $languageRaw) {
-                        ForEach(AppLanguage.allCases) { language in
-                            Text(language.title).tag(language.rawValue)
-                        }
-                    } label: {
-                        SettingLabel(L10n.t("语言", "Language"), symbol: "globe", color: .blue)
-                    }
-                    .id("language-\(themeHex)")
-                    Picker(selection: $baseCurrency) {
-                        ForEach(CurrencyCatalog.currencies) { currency in
-                            Text(currency.code).tag(currency.code)
-                        }
-                    } label: {
-                        SettingLabel(L10n.t("统计币种", "Currency"), symbol: "banknote.fill", color: .green)
-                    }
-                    .id("currency-\(themeHex)")
-                    NavigationLink {
-                        CurrencyConverterView()
-                    } label: {
-                        SettingLabel(L10n.t("汇率换算", "Converter"), symbol: "arrow.left.arrow.right", color: .orange)
-                    }
-                    NavigationLink {
-                        ThemeColorView(themeHex: $themeHex)
-                    } label: {
-                        LabeledContent {
-                            Circle().fill(Color(hex: themeHex)).frame(width: 18, height: 18)
-                                .accessibilityLabel(ThemeColorView.name(for: themeHex))
+                    Section {
+                        // Menu pickers keep the tint they were created with, so rebuild them when the theme changes.
+                        Picker(selection: $languageRaw) {
+                            ForEach(AppLanguage.allCases) { language in
+                                Text(language.title).tag(language.rawValue)
+                            }
                         } label: {
-                            SettingLabel(L10n.t("主题色", "Theme color"), symbol: "paintpalette.fill", color: .purple)
+                            SettingLabel(L10n.t("语言", "Language"), symbol: "globe", color: .blue)
                         }
+                        .id("language-\(themeHex)")
+                        Picker(selection: $baseCurrency) {
+                            ForEach(CurrencyCatalog.currencies) { currency in
+                                Text(currency.code).tag(currency.code)
+                            }
+                        } label: {
+                            SettingLabel(L10n.t("统计币种", "Currency"), symbol: "banknote.fill", color: .green)
+                        }
+                        .id("currency-\(themeHex)")
+                        NavigationLink {
+                            CurrencyConverterView()
+                        } label: {
+                            SettingLabel(L10n.t("汇率换算", "Converter"), symbol: "arrow.left.arrow.right", color: .orange)
+                        }
+                        NavigationLink {
+                            ThemeColorView(themeHex: $themeHex)
+                        } label: {
+                            LabeledContent {
+                                Circle().fill(Color(hex: themeHex)).frame(width: 18, height: 18)
+                                    .accessibilityLabel(ThemeColorView.name(for: themeHex))
+                            } label: {
+                                SettingLabel(L10n.t("主题色", "Theme color"), symbol: "paintpalette.fill", color: .purple)
+                            }
+                        }
+                    } footer: {
+                        Text(L10n.t(
+                            "合计金额按欧洲央行每个工作日公布的参考汇率折算。",
+                            "Totals are converted with the ECB reference rates published each working day."
+                        ))
                     }
-                } footer: {
-                    Text(L10n.t(
-                        "合计金额按欧洲央行每个工作日公布的参考汇率折算。",
-                        "Totals are converted with the ECB reference rates published each working day."
-                    ))
-                }
 
-                Section {
-                    LabeledContent {
-                        notificationStatusView
-                    } label: {
-                        SettingLabel(L10n.t("通知", "Notifications"), symbol: "bell.badge.fill", color: .red)
-                    }
-                    DatePicker(selection: reminderTime, displayedComponents: .hourAndMinute) {
-                        SettingLabel(L10n.t("提醒时间", "Reminder time"), symbol: "clock.fill", color: .indigo)
-                    }
-                    Picker(selection: $defaultReminderDays) {
-                        ForEach(AppSettings.reminderDayOptions, id: \.self) { days in
-                            Text(AppSettings.reminderDayTitle(days)).tag(days)
+                    Section {
+                        LabeledContent {
+                            notificationStatusView
+                        } label: {
+                            SettingLabel(L10n.t("通知", "Notifications"), symbol: "bell.badge.fill", color: .red)
                         }
-                    } label: {
-                        SettingLabel(L10n.t("默认提前", "Default lead"), symbol: "calendar.badge.clock", color: .teal)
+                        DatePicker(selection: reminderTime, displayedComponents: .hourAndMinute) {
+                            SettingLabel(L10n.t("提醒时间", "Reminder time"), symbol: "clock.fill", color: .indigo)
+                        }
+                        Picker(selection: $defaultReminderDays) {
+                            ForEach(AppSettings.reminderDayOptions, id: \.self) { days in
+                                Text(AppSettings.reminderDayTitle(days)).tag(days)
+                            }
+                        } label: {
+                            SettingLabel(L10n.t("默认提前", "Default lead"), symbol: "calendar.badge.clock", color: .teal)
+                        }
+                        .id("reminder-\(themeHex)")
+                    } footer: {
+                        Text(L10n.t(
+                            "每个订阅都可以单独设置要不要提醒、提前几天。",
+                            "Each subscription can have its own reminder."
+                        ))
                     }
-                    .id("reminder-\(themeHex)")
-                } footer: {
-                    Text(L10n.t(
-                        "每个订阅都可以单独设置要不要提醒、提前几天。",
-                        "Each subscription can have its own reminder."
-                    ))
-                }
 
-                Section {
-                    ShareLink(item: CSVExport(subscriptions: subscriptions, baseCurrency: baseCurrency), preview: SharePreview(L10n.t("订阅清单.csv", "subscriptions.csv"))) {
-                        SettingLabel(L10n.t("导出为 CSV", "Export CSV"), symbol: "square.and.arrow.up", color: .gray)
-                    }
-                    .disabled(subscriptions.isEmpty)
-                    Button {
-                        if subscriptions.isEmpty {
-                            SampleData.insert(into: context)
-                        } else {
-                            isConfirmingSample = true
+                    Section {
+                        ShareLink(item: CSVExport(subscriptions: subscriptions, baseCurrency: baseCurrency), preview: SharePreview(L10n.t("订阅清单.csv", "subscriptions.csv"))) {
+                            SettingLabel(L10n.t("导出为 CSV", "Export CSV"), symbol: "square.and.arrow.up", color: .gray)
                         }
-                    } label: {
-                        SettingLabel(L10n.t("载入示例数据", "Load sample data"), symbol: "sparkles", color: .cyan)
+                        .disabled(subscriptions.isEmpty)
+                        Button {
+                            if subscriptions.isEmpty {
+                                SampleData.insert(into: context)
+                            } else {
+                                isConfirmingSample = true
+                            }
+                        } label: {
+                            SettingLabel(L10n.t("载入示例数据", "Load sample data"), symbol: "sparkles", color: .cyan)
+                        }
+                        Button(role: .destructive) {
+                            isConfirmingClear = true
+                        } label: {
+                            Text(L10n.t("清空所有数据", "Delete all data")).foregroundStyle(subscriptions.isEmpty ? Theme.tertiary : .red)
+                        }
+                        .disabled(subscriptions.isEmpty)
                     }
-                    Button(role: .destructive) {
-                        isConfirmingClear = true
-                    } label: {
-                        Text(L10n.t("清空所有数据", "Delete all data")).foregroundStyle(subscriptions.isEmpty ? Theme.tertiary : .red)
-                    }
-                    .disabled(subscriptions.isEmpty)
+                    .foregroundStyle(.primary)
                 }
-                .foregroundStyle(.primary)
+                .listRowBackground(Theme.surface)
             }
             .scrollContentBackground(.hidden)
             .canvasBackground()
@@ -228,7 +231,7 @@ private struct SettingLabel: View {
 }
 
 /// Theme color picker, one level below Settings so it doesn't crowd the main list.
-private struct ThemeColorView: View {
+struct ThemeColorView: View {
     @Binding var themeHex: String
 
     static func name(for hex: String) -> String {
@@ -240,32 +243,35 @@ private struct ThemeColorView: View {
 
     var body: some View {
         Form {
-            Section {
-                ForEach(Theme.accentPresets, id: \.hex) { preset in
-                    Button {
-                        withAnimation(Theme.Motion.calm) { themeHex = preset.hex }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Circle().fill(Color(hex: preset.hex)).frame(width: 22, height: 22)
-                            Text(L10n.t(preset.zh, preset.en)).foregroundStyle(.primary)
-                            Spacer()
-                            if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
-                                Image(systemName: "checkmark").fontWeight(.semibold)
+            Group {
+                Section {
+                    ForEach(Theme.accentPresets, id: \.hex) { preset in
+                        Button {
+                            withAnimation(Theme.Motion.calm) { themeHex = preset.hex }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Circle().fill(Color(hex: preset.hex)).frame(width: 22, height: 22)
+                                Text(L10n.t(preset.zh, preset.en)).foregroundStyle(.primary)
+                                Spacer()
+                                if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
+                                    Image(systemName: "checkmark").fontWeight(.semibold)
+                                }
                             }
                         }
                     }
                 }
-            }
-            Section {
-                ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: colorBinding, supportsOpacity: false)
-                if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
-                    Button(L10n.t("恢复默认颜色", "Restore default color")) {
-                        withAnimation(Theme.Motion.calm) { themeHex = Theme.defaultAccentHex }
+                Section {
+                    ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: colorBinding, supportsOpacity: false)
+                    if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
+                        Button(L10n.t("恢复默认颜色", "Restore default color")) {
+                            withAnimation(Theme.Motion.calm) { themeHex = Theme.defaultAccentHex }
+                        }
                     }
+                } footer: {
+                    Text(L10n.t("按钮、图表和选中的项目都用这个颜色。", "Buttons, charts and selections use this color."))
                 }
-            } footer: {
-                Text(L10n.t("按钮、图表和选中的项目都用这个颜色。", "Buttons, charts and selections use this color."))
             }
+            .listRowBackground(Theme.surface)
         }
         .scrollContentBackground(.hidden)
         .canvasBackground()

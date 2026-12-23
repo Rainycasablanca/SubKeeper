@@ -211,7 +211,7 @@ struct HomeView: View {
             .min { ($0.nextPaymentDate() ?? .distantFuture) < ($1.nextPaymentDate() ?? .distantFuture) }
     }
 
-    /// CI photographs deeper screens with `-openScreen add|detail|card|settings|edit|new|icons|converter|demo`.
+    /// CI photographs deeper screens with `-openScreen add|detail|card|settings|edit|new|newapp|theme|icons|converter|demo`.
     private func openDebugScreen() async {
         await Theme.pause(2)
         switch UserDefaults.standard.string(forKey: "openScreen") {
@@ -347,7 +347,9 @@ private struct EmptyHome: View {
                 Spacer()
                 CircleButton(symbol: "gearshape", label: L10n.t("设置", "Settings"), action: openSettings)
             }
-            .padding(.horizontal, 20)
+            // Exactly where it sits once there is something to show.
+            .padding(.horizontal, -4)
+            .padding(.top, 5)
             Spacer(minLength: 0)
             ZStack {
                 ForEach(Self.logos, id: \.icon) { logo in
@@ -402,6 +404,7 @@ private struct DebugSheet: View {
                 if let template = ServiceTemplate.all.first {
                     SubscriptionEditorView(draft: SubscriptionDraft(template: template)) { _ in close() }
                 }
+            case "theme": ThemeColorView(themeHex: .constant(Theme.defaultAccentHex))
             case "icons": IconPickerView(icon: .constant(IconPickerView.brandIcons[0]), colorHex: Theme.defaultAccentHex)
             default: CurrencyConverterView()
             }
