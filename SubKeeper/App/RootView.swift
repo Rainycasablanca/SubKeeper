@@ -9,46 +9,31 @@ struct RootView: View {
     @AppStorage(AppSettings.reminderMinutesKey) private var reminderMinutes = AppSettings.defaultReminderMinutes
     @AppStorage(AppSettings.languageKey) private var languageRaw = AppLanguage.system.rawValue
     @AppStorage(AppSettings.themeColorKey) private var themeHex = Theme.defaultAccentHex
-    @State private var selection: AppTab = RootView.launchTab
+    @State private var mode = RootView.launchMode
+    @State private var hasArrived = false
+    @State private var showsSettings = false
 
-    /// Every launch opens on Overview. Debug builds can pass `-initialTab stats` etc. for screenshots.
-    nonisolated private static var launchTab: AppTab {
+    /// Every launch opens on the next few weeks. Debug builds can pass `-mode year` etc. for screenshots.
+    nonisolated private static var launchMode: HomeMode {
         #if DEBUG
-        AppTab(rawValue: UserDefaults.standard.string(forKey: "initialTab") ?? "") ?? .dashboard
+        HomeMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .near
         #else
-        .dashboard
+        .near
         #endif
     }
 
     var body: some View {
-        TabView(selection: $selection) {
-            DashboardView(selectedTab: $selection)
+        ZStack {
+            RiverHome(mode: $mode, hasArrived: $hasArrived) { showsSettings = true }
                 .id(viewIdentity)
-                .tint(themeColor)
-                .tabItem { Label(L10n.t("总览", "Overview"), systemImage: "square.grid.2x2.fill") }
-                .tag(AppTab.dashboard)
-            SubscriptionListView()
-                .id(viewIdentity)
-                .tint(themeColor)
-                .tabItem { Label(L10n.t("订阅", "Subscriptions"), systemImage: "rectangle.stack.fill") }
-                .tag(AppTab.subscriptions)
-            PaymentCalendarView()
-                .id(viewIdentity)
-                .tint(themeColor)
-                .tabItem { Label(L10n.t("日历", "Calendar"), systemImage: "calendar") }
-                .tag(AppTab.calendar)
-            StatsView()
-                .id(viewIdentity)
-                .tint(themeColor)
-                .tabItem { Label(L10n.t("统计", "Stats"), systemImage: "chart.pie.fill") }
-                .tag(AppTab.stats)
+        }
+        .tint(Theme.accent(hex: themeHex))
+        // Outside the identity above, so picking a theme color doesn't close the sheet it is picked in.
+        .sheet(isPresented: $showsSettings) {
             SettingsView()
                 .id(languageRaw)
-                .tint(themeColor)
-                .tabItem { Label(L10n.t("设置", "Settings"), systemImage: "gearshape.fill") }
-                .tag(AppTab.settings)
+                .tint(Theme.accent(hex: themeHex))
         }
-        .tint(themeColor) // tab bar
         .environment(\.locale, L10n.locale)
         .environment(\.languageRevision, languageRaw.hashValue &+ rates.revision)
         .task {
@@ -67,10 +52,7 @@ struct RootView: View {
         }
     }
 
-    /// Applied to each tab's content as well as the TabView: on newer iOS the TabView's tint only reaches the tab bar.
-    private var themeColor: Color { Color(hex: themeHex) }
-
-    /// Rebuilds the tabs when the language or theme color changes, since they read both outside the environment.
+    /// Rebuilds the river when the language or theme color changes, since it reads both outside the environment.
     private var viewIdentity: String { "\(languageRaw)|\(themeHex)" }
 
     private var reminderSignature: String {

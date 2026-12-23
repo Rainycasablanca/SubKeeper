@@ -24,6 +24,11 @@ enum Money {
         )
         return (amount < -0.005 ? "-" : "") + symbol(for: code) + number
     }
+
+    /// For overviews where cents would only be noise.
+    static func whole(_ amount: Double, code: String) -> String {
+        format(amount.rounded(), code: code)
+    }
 }
 
 extension Calendar {
@@ -56,6 +61,28 @@ enum DateText {
 
     static func monthDay(_ date: Date) -> String {
         date.formatted(.dateTime.month(.defaultDigits).day().locale(L10n.locale))
+    }
+
+    /// 周六 / Sat
+    static func weekday(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale))
+    }
+
+    /// 2月 / Feb
+    static func monthName(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).locale(L10n.locale))
+    }
+
+    static func yearNumber(_ date: Date) -> String {
+        String(Calendar.current.component(.year, from: date))
+    }
+
+    static func yearMonth(_ date: Date) -> String {
+        date.formatted(.dateTime.year().month(.defaultDigits).locale(L10n.locale))
+    }
+
+    static func numeric(_ date: Date) -> String {
+        date.formatted(.dateTime.year().month(.defaultDigits).day().locale(L10n.locale))
     }
 
     static func full(_ date: Date) -> String {

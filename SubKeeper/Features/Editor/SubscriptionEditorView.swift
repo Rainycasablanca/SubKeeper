@@ -30,13 +30,21 @@ struct SubscriptionEditorView: View {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
 
-            Section(L10n.t("基本信息", "Details")) {
-                TextField(L10n.t("名称，例如 Netflix", "Name, e.g. Netflix"), text: $draft.name)
-                    .focused($focusedField, equals: .name)
-                TextField(L10n.t("价格", "Price"), text: $draft.priceText)
-                    .keyboardType(.decimalPad)
-                    .focused($focusedField, equals: .price)
+            Section {
+                LabeledContent(L10n.t("名称", "Name")) {
+                    TextField(L10n.t("例如 Netflix", "e.g. Netflix"), text: $draft.name)
+                        .multilineTextAlignment(.trailing)
+                        .focused($focusedField, equals: .name)
+                }
+                LabeledContent(L10n.t("价格", "Price")) {
+                    TextField("0", text: $draft.priceText)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .keyboardType(.decimalPad)
+                        .focused($focusedField, equals: .price)
+                }
                 Picker(L10n.t("币种", "Currency"), selection: $draft.currencyCode) {
                     ForEach(CurrencyConverter.currencies) { currency in
                         Text("\(currency.code) · \(currency.name)").tag(currency.code)
@@ -61,11 +69,20 @@ struct SubscriptionEditorView: View {
                 }
                 Toggle(L10n.t("免费试用中", "Free trial"), isOn: $draft.isTrial.animation())
                 DatePicker(draft.isTrial ? L10n.t("试用结束日", "Trial ends") : L10n.t("首次扣费日", "First payment"), selection: $draft.startDate, displayedComponents: .date)
-            } header: {
-                Text(L10n.t("账单周期", "Billing cycle"))
             } footer: {
                 if !draft.isPaused {
                     Text(L10n.t("下次扣费：\(DateText.full(draft.nextPaymentDate))（\(DateText.relative(draft.nextPaymentDate))）", "Next payment: \(DateText.full(draft.nextPaymentDate)) (\(DateText.relative(draft.nextPaymentDate)))"))
+                }
+            }
+
+            Section {
+                Toggle(L10n.t("扣费前提醒我", "Remind me before billing"), isOn: $draft.reminderEnabled.animation())
+                if draft.reminderEnabled {
+                    Picker(L10n.t("提醒时间", "When"), selection: $draft.reminderDaysBefore) {
+                        ForEach(AppSettings.reminderDayOptions, id: \.self) { days in
+                            Text(AppSettings.reminderDayTitle(days)).tag(days)
+                        }
+                    }
                 }
             }
 
@@ -101,17 +118,6 @@ struct SubscriptionEditorView: View {
                 ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: colorBinding, supportsOpacity: false)
             }
 
-            Section(L10n.t("提醒", "Reminder")) {
-                Toggle(L10n.t("扣费前提醒我", "Remind me before billing"), isOn: $draft.reminderEnabled.animation())
-                if draft.reminderEnabled {
-                    Picker(L10n.t("提醒时间", "When"), selection: $draft.reminderDaysBefore) {
-                        ForEach(AppSettings.reminderDayOptions, id: \.self) { days in
-                            Text(AppSettings.reminderDayTitle(days)).tag(days)
-                        }
-                    }
-                }
-            }
-
             Section(L10n.t("更多", "More")) {
                 HStack {
                     TextField(L10n.t("付款方式", "Payment method"), text: $draft.paymentMethod)
@@ -143,7 +149,7 @@ struct SubscriptionEditorView: View {
         }
         .scrollContentBackground(.hidden)
         .canvasBackground()
-        .navigationTitle(existing == nil ? L10n.t("新增订阅", "New subscription") : L10n.t("编辑订阅", "Edit subscription"))
+        .navigationTitle(existing == nil ? L10n.t("添加订阅", "New subscription") : L10n.t("编辑订阅", "Edit subscription"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if existing != nil {
@@ -151,14 +157,34 @@ struct SubscriptionEditorView: View {
                     Button(L10n.t("取消", "Cancel"), action: onFinish)
                 }
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.t("保存", "Save"), action: save)
-                    .fontWeight(.semibold)
-                    .disabled(!draft.isValid)
+            if existing != nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.t("保存", "Save"), action: save)
+                        .fontWeight(.semibold)
+                        .disabled(!draft.isValid)
+                }
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button(L10n.t("完成", "Done")) { focusedField = nil }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if existing == nil && focusedField == nil {
+                Button(action: save) {
+                    Text(L10n.t("添加", "Add"))
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.page)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 56)
+                        .background(Theme.button, in: Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                .disabled(!draft.isValid)
+                .opacity(draft.isValid ? 1 : 0.4)
+                .padding(.horizontal, 24)
+                .padding(.vertical, Theme.Space.s)
+                .frame(maxWidth: 560)
             }
         }
         .onAppear {
@@ -166,32 +192,48 @@ struct SubscriptionEditorView: View {
         }
     }
 
+    /// The stretch of river this subscription will make. It widens as the price goes up.
     private var preview: some View {
-        HStack(spacing: 14) {
-            if BrandLogo.cardImage(for: draft.icon) != nil {
-                CardFace(icon: draft.icon, width: 104)
-            } else {
-                IconTile(icon: draft.icon, colorHex: draft.colorHex, size: 56)
+        let isCard = BrandLogo.cardImage(for: draft.icon) != nil
+        let height: CGFloat = isCard ? 208 : 164
+        let half = RiverScale.half(cny: CurrencyConverter.convert(draft.price ?? 0, from: draft.currencyCode, to: "CNY"))
+        return VStack(spacing: Theme.Space.xs) {
+            GeometryReader { proxy in
+                let center = proxy.size.width / 2
+                RiverWater(profile: RiverProfile(stops: [
+                    RiverStop(y: 0, half: 8, center: center),
+                    RiverStop(y: height * 0.5, half: isCard ? half * 1.35 : half * 1.2 + 14, center: center),
+                    RiverStop(y: height, half: 8, center: center),
+                ], height: height), isStill: true)
+                .animation(Theme.Motion.calm, value: half)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(draft.trimmedName.isEmpty ? L10n.t("订阅名称", "Subscription name") : draft.trimmedName)
-                    .font(.headline)
-                    .foregroundStyle(draft.trimmedName.isEmpty ? .secondary : .primary)
-                HStack(alignment: .firstTextBaseline, spacing: 1) {
-                    AmountText(amount: draft.price ?? 0, code: draft.currencyCode, size: 26)
-                    Text(draft.cycle.suffix)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            .mask {
+                LinearGradient(
+                    stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16), .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+            .overlay {
+                if isCard {
+                    CardFace(icon: draft.icon, width: 216)
+                } else {
+                    RiverBadge(icon: draft.icon, colorHex: draft.colorHex, size: 72)
                 }
             }
-            Spacer()
+            .frame(height: height)
+            Text(draft.trimmedName.isEmpty ? L10n.t("订阅名称", "Subscription name") : draft.trimmedName)
+                .font(.headline.weight(.medium))
+                .foregroundStyle(draft.trimmedName.isEmpty ? .secondary : .primary)
+                .multilineTextAlignment(.center)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                AmountText(amount: draft.price ?? 0, code: draft.currencyCode, size: 40)
+                Text(draft.cycle.suffix)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(16)
-        .background(
-            LinearGradient(colors: [Color(hex: draft.colorHex).opacity(0.18), Theme.surface], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-        )
-        .animation(Theme.Motion.calm, value: draft.colorHex)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private var colorBinding: Binding<Color> {

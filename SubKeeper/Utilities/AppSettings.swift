@@ -23,7 +23,3 @@ enum AppSettings {
         return L10n.t("提前 \(days) 天", days == 1 ? "1 day before" : "\(days) days before")
     }
 }
-
-enum AppTab: String, Hashable {
-    case dashboard, subscriptions, calendar, stats, settings
-}

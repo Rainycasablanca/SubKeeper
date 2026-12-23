@@ -5,6 +5,7 @@ import UserNotifications
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ExchangeRateStore.self) private var rates
     @Query private var subscriptions: [Subscription]
@@ -51,8 +52,8 @@ struct SettingsView: View {
                     Text(L10n.t("通用", "General"))
                 } footer: {
                     Text(L10n.t(
-                        "总览和统计中的合计金额会按最新汇率折算为该币种。",
-                        "Totals on Overview and Stats are converted into this currency with the latest rates."
+                        "所有合计金额会按最新汇率折算为该币种。",
+                        "All totals are converted into this currency with the latest rates."
                     ))
                 }
 
@@ -150,8 +151,14 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .canvasBackground()
-            .tint(Color(hex: themeHex))
+            .tint(Theme.accent(hex: themeHex))
             .navigationTitle(L10n.t("设置", "Settings"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.t("完成", "Done")) { dismiss() }
+                }
+            }
             .task(id: scenePhase) {
                 notificationStatus = await NotificationScheduler.authorizationStatus()
             }
@@ -229,12 +236,12 @@ private struct ThemeColorView: View {
                     }
                 }
             } footer: {
-                Text(L10n.t("按钮、总览卡片、日历和图表都会使用这个颜色。", "Used for buttons, the Overview card, the calendar and charts."))
+                Text(L10n.t("整条河都会换成这个颜色。", "The whole river takes this color."))
             }
         }
         .scrollContentBackground(.hidden)
         .canvasBackground()
-        .tint(Color(hex: themeHex))
+        .tint(Theme.accent(hex: themeHex))
         .navigationTitle(L10n.t("主题色", "Theme color"))
         .navigationBarTitleDisplayMode(.inline)
     }

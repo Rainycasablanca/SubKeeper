@@ -1,134 +1,196 @@
 import SwiftUI
 
-/// Sheet that starts from a list of common services and pushes the editor.
+/// Find a service or a card, then confirm price and date. Cards are chosen by their real faces.
 struct AddSubscriptionFlow: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
     @AppStorage(AppSettings.defaultReminderDaysKey) private var defaultReminderDays = AppSettings.defaultReminderDays
-    @State private var searchText = Self.initialSearch
+    @State private var searchText = Self.debugValue("addSearch")
+    @State private var category = SubscriptionCategory(rawValue: Self.debugValue("addCategory"))
+    @State private var issuer: String?
 
-    /// Debug builds can pass `-addSearch 白金` to photograph a filtered catalog.
-    private static var initialSearch: String {
+    /// Debug builds can pass `-addSearch 白金` or `-addCategory card` to photograph a filtered catalog.
+    private static func debugValue(_ key: String) -> String {
         #if DEBUG
-        UserDefaults.standard.string(forKey: "addSearch") ?? ""
+        UserDefaults.standard.string(forKey: key) ?? ""
         #else
         ""
         #endif
     }
 
-    private var matches: [ServiceTemplate] {
-        guard !searchText.isEmpty else { return ServiceTemplate.all }
-        return ServiceTemplate.all.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+    private struct Section: Identifiable {
+        let category: SubscriptionCategory
+        let group: String
+        var templates: [ServiceTemplate]
+        var id: String { category.rawValue + "|" + group }
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
-    /// Cards are chosen by their face, so they get room to be recognised.
-    private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
+    private var matches: [ServiceTemplate] {
+        ServiceTemplate.all.filter { template in
+            if !searchText.isEmpty {
+                return template.name.localizedCaseInsensitiveContains(searchText) || template.group.localizedCaseInsensitiveContains(searchText)
+            }
+            return (category == nil || template.category == category) && (issuer == nil || template.group == issuer)
+        }
+    }
+
+    /// Sections in catalog order; cards are split by issuer.
+    private var sections: [Section] {
+        var result: [Section] = []
+        for category in SubscriptionCategory.allCases {
+            for template in matches where template.category == category {
+                if let index = result.firstIndex(where: { $0.category == category && $0.group == template.group }) {
+                    result[index].templates.append(template)
+                } else {
+                    result.append(Section(category: category, group: template.group, templates: [template]))
+                }
+            }
+        }
+        return result
+    }
+
+    private var issuers: [String] {
+        guard let category else { return [] }
+        var seen = Set<String>()
+        return ServiceTemplate.all.filter { $0.category == category && !$0.group.isEmpty && seen.insert($0.group).inserted }.map(\.group)
+    }
+
+    private let iconColumns = [GridItem(.adaptive(minimum: 76), spacing: Theme.Space.m, alignment: .top)]
+    private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.l, alignment: .top)]
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.xxl) {
-                    NavigationLink {
-                        editor(for: customDraft)
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: "square.and.pencil")
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 48, height: 48)
-                                .background(Theme.inkSolid, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(L10n.t("自定义订阅", "Custom subscription"))
+            ScrollViewReader { scroller in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                        Color.clear.frame(height: 0).id("top")
+                        ForEach(sections) { section in
+                            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                                Text(title(of: section))
                                     .font(.headline)
-                                Text(L10n.t("房租、话费、信用卡年费……任何定期支出", "Rent, phone bills, card annual fees, or any recurring cost"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .card(padding: 14)
-                    }
-                    .buttonStyle(.plain)
-
-                    ForEach(SubscriptionCategory.allCases) { category in
-                        let templates = matches.filter { $0.category == category }
-                        if !templates.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text(category.title)
-                                    .font(.title3.weight(.semibold))
-                                    .padding(.horizontal, 4)
-                                ForEach(groups(of: templates), id: \.key) { group in
-                                    if !group.key.isEmpty {
-                                        Text(groupTitle(group.key))
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                            .padding(.horizontal, 4)
-                                            .padding(.top, Theme.Space.m)
+                                    .accessibilityAddTraits(.isHeader)
+                                if section.category == .card {
+                                    LazyVGrid(columns: cardColumns, spacing: Theme.Space.xl) {
+                                        ForEach(section.templates) { template in
+                                            link(to: template) { CardTemplateTile(template: template) }
+                                        }
                                     }
-                                    LazyVGrid(columns: category == .card ? cardColumns : columns, spacing: category == .card ? Theme.Space.xl : Theme.Space.m) {
-                                        ForEach(group.templates) { template in
-                                            NavigationLink {
-                                                editor(for: draft(from: template))
-                                            } label: {
-                                                if category == .card {
-                                                    CardTemplateTile(template: template)
-                                                } else {
-                                                    TemplateTile(template: template)
-                                                }
-                                            }
-                                            .buttonStyle(PressableStyle())
+                                } else {
+                                    LazyVGrid(columns: iconColumns, spacing: Theme.Space.xl) {
+                                        ForEach(section.templates) { template in
+                                            link(to: template) { ServiceTemplateTile(template: template) }
                                         }
                                     }
                                 }
                             }
                         }
+                        custom
                     }
-
-                    if matches.isEmpty {
-                        ContentUnavailableView(
-                            L10n.t("没有找到“\(searchText)”", "No results for “\(searchText)”"),
-                            systemImage: "magnifyingglass",
-                            description: Text(L10n.t("可以点击上方“自定义订阅”手动添加", "Use Custom subscription above to add it yourself"))
-                        )
-                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, Theme.Space.xxl)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding()
+                .scrollDismissesKeyboard(.immediately)
+                .onChange(of: category) { scroller.scrollTo("top", anchor: .top) }
+                .onChange(of: issuer) { scroller.scrollTo("top", anchor: .top) }
             }
+            .safeAreaInset(edge: .top, spacing: 0) { if searchText.isEmpty { filters } }
             .canvasBackground()
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.t("搜索 Netflix、爱奇艺、ChatGPT…", "Search Netflix, ChatGPT…"))
-            .navigationTitle(L10n.t("添加订阅", "Add subscription"))
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.t("搜索服务、银行或卡名", "Search services, banks or cards"))
+            .navigationTitle(L10n.t("添加", "Add"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.t("取消", "Cancel")) { dismiss() }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink(L10n.t("自定义", "Custom")) { editor(for: customDraft) }
+                }
             }
         }
     }
 
-    /// Splits templates into sub-groups (card issuers), keeping the catalog order.
-    private func groups(of templates: [ServiceTemplate]) -> [(key: String, templates: [ServiceTemplate])] {
-        var result: [(key: String, templates: [ServiceTemplate])] = []
-        for template in templates {
-            if let index = result.firstIndex(where: { $0.key == template.group }) {
-                result[index].templates.append(template)
-            } else {
-                result.append((key: template.group, templates: [template]))
+    private var filters: some View {
+        VStack(spacing: Theme.Space.xs) {
+            rail {
+                FilterChip(title: L10n.t("全部", "All"), isSelected: category == nil) { select(nil) }
+                ForEach(SubscriptionCategory.allCases.filter { $0 != .other }) { item in
+                    FilterChip(title: item.title, isSelected: category == item) { select(category == item ? nil : item) }
+                }
+            }
+            if issuers.count > 1 {
+                rail {
+                    ForEach(issuers, id: \.self) { item in
+                        Button {
+                            issuer = issuer == item ? nil : item
+                        } label: {
+                            Text(groupTitle(item))
+                                .font(.subheadline.weight(issuer == item ? .semibold : .regular))
+                                .foregroundStyle(issuer == nil || issuer == item ? .primary : .secondary)
+                                .padding(.horizontal, 8)
+                                .frame(height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(issuer == item ? .isSelected : [])
+                    }
+                }
             }
         }
-        return result
+        .padding(.bottom, Theme.Space.s)
+        .background(Theme.canvas)
+    }
+
+    private func rail(@ViewBuilder content: () -> some View) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Space.s) { content() }
+                .padding(.horizontal, 24)
+        }
+    }
+
+    private func select(_ newValue: SubscriptionCategory?) {
+        category = newValue
+        issuer = nil
+    }
+
+    private var custom: some View {
+        NavigationLink {
+            editor(for: customDraft)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(sections.isEmpty ? L10n.t("没有找到“\(searchText)”", "No results for “\(searchText)”") : L10n.t("没有你要的？", "Can't find it?"))
+                    .font(.headline)
+                Text(L10n.t("自己填一个：房租、话费、任何定期支出都可以", "Enter your own: rent, phone bills, any recurring cost"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+            }
+            .card(padding: 20)
+        }
+        .buttonStyle(PressableStyle())
+        .padding(.top, sections.isEmpty ? Theme.Space.xl : 0)
+    }
+
+    private func link(to template: ServiceTemplate, @ViewBuilder label: () -> some View) -> some View {
+        NavigationLink {
+            editor(for: draft(from: template))
+        } label: {
+            label()
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    private func title(of section: Section) -> String {
+        section.group.isEmpty ? section.category.title : groupTitle(section.group)
     }
 
     private func groupTitle(_ key: String) -> String {
         switch key {
         case ServiceTemplate.chinaGroup: L10n.t("国内", "China")
         case ServiceTemplate.usGroup: L10n.t("美国", "United States")
-        case ServiceTemplate.usAutoGroup: L10n.t("美国 · 车险 / 房屋险", "US · Auto & Home")
-        case ServiceTemplate.usHealthGroup: L10n.t("美国 · 医疗险", "US · Health")
+        case ServiceTemplate.usAutoGroup: L10n.t("美国车险与房屋险", "US auto and home")
+        case ServiceTemplate.usHealthGroup: L10n.t("美国医疗险", "US health")
         default: key
         }
     }
@@ -161,7 +223,7 @@ private struct CardTemplateTile: View {
             .aspectRatio(1.586, contentMode: .fit)
             VStack(alignment: .leading, spacing: 2) {
                 Text(template.name)
-                    .font(.footnote.weight(.medium))
+                    .font(.subheadline.weight(.medium))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
@@ -170,29 +232,30 @@ private struct CardTemplateTile: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
-private struct TemplateTile: View {
+private struct ServiceTemplateTile: View {
     let template: ServiceTemplate
 
     var body: some View {
-        VStack(spacing: 8) {
-            IconTile(icon: template.icon, colorHex: template.colorHex, size: 50)
-            VStack(spacing: 2) {
+        VStack(spacing: Theme.Space.s) {
+            IconTile(icon: template.icon, colorHex: template.colorHex, size: 58)
+            VStack(spacing: 1) {
                 Text(template.name)
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .font(.footnote.weight(.medium))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                 Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
-                    .font(.caption2)
+                    .font(.caption)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .padding(.horizontal, 6)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }

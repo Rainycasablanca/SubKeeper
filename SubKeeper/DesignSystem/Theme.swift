@@ -25,10 +25,10 @@ enum Theme {
 
     // MARK: - Accent (user-selectable in Settings)
 
-    /// Teal from the app icon.
-    static let defaultAccentHex = "#0E8A9E"
+    static let defaultAccentHex = "#0F7DBE"
 
     static let accentPresets: [(zh: String, en: String, hex: String)] = [
+        ("河水蓝", "River", "#0F7DBE"),
         ("湖水青", "Teal", "#0E8A9E"),
         ("天空蓝", "Blue", "#007AFF"),
         ("靛蓝", "Indigo", "#4F46E5"),
@@ -43,11 +43,52 @@ enum Theme {
         UserDefaults.standard.string(forKey: AppSettings.themeColorKey) ?? defaultAccentHex
     }
 
-    static var accent: Color { Color(hex: accentHex) }
+    static var accent: Color { accent(hex: accentHex) }
+
+    /// The chosen color, lifted in dark mode so that black or deep blue text stays readable there.
+    static func accent(hex: String) -> Color {
+        shade(of: UIColor(Color(hex: hex)), light: { ($0, $1, $2) }, dark: { ($0, $1 * 0.72, max($2, 0.86)) })
+    }
+
+    // MARK: - Water
+
+    /// The river's gradient, from the present into the distance: deep, clear, pale.
+    /// Everything comes from the chosen color, so black gives ink and rose gives rose.
+    static var water: [Color] {
+        let base = UIColor(Color(hex: accentHex))
+        return [
+            shade(of: base, light: { ($0 + 0.009, $1, $2 * 0.96) }, dark: { ($0 + 0.004, $1 * 0.92, max($2, 0.66)) }),
+            shade(of: base, light: { ($0 - 0.011, $1 * 0.94, $2 + (1 - $2) * 0.17) }, dark: { ($0 - 0.006, $1 * 0.92, max($2, 0.66) * 0.80) }),
+            shade(of: base, light: { ($0 - 0.020, $1 * 0.46, $2 + (1 - $2) * 0.52) }, dark: { ($0 - 0.010, $1 * 0.88, max($2, 0.66) * 0.46) }),
+        ]
+    }
+
+    private typealias HSB = @Sendable (CGFloat, CGFloat, CGFloat) -> (CGFloat, CGFloat, CGFloat)
+
+    private static func shade(of color: UIColor, light: @escaping HSB, dark: @escaping HSB) -> Color {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        let base = (h, s, b)
+        return Color(uiColor: UIColor { traits in
+            let (hue, saturation, brightness) = (traits.userInterfaceStyle == .dark ? dark : light)(base.0, base.1, base.2)
+            return UIColor(
+                hue: (hue + 1).truncatingRemainder(dividingBy: 1),
+                saturation: min(max(saturation, 0), 1),
+                brightness: min(max(brightness, 0), 1),
+                alpha: 1
+            )
+        })
+    }
 
     // MARK: - Surfaces
 
-    /// Page background: a neutral that leans slightly toward the accent, so the whole app shares one temperature.
+    /// The banks of the river: plain white, or near-black at night.
+    static let page = Color(light: "#FFFFFF", dark: "#0A0E12")
+
+    /// Solid controls that must not compete with the water.
+    static let button = Color(light: "#101820", dark: "#EDF2F6")
+
+    /// Background of forms and sheets: a neutral that leans slightly toward the accent, so the whole app shares one temperature.
     static var canvas: Color { tinted(light: 0.957, dark: 0.045, amount: 0.022) }
 
     /// Cards and list groups.
@@ -64,20 +105,6 @@ enum Theme {
             func mix(_ channel: CGFloat) -> CGFloat { min(1, base * (1 - amount) + channel * amount + (base == 1 ? amount : 0)) }
             return UIColor(red: mix(r), green: mix(g), blue: mix(b), alpha: 1)
         })
-    }
-
-    /// Deep ink made from the accent: the one saturated-dark surface in the app, kept for the statement card.
-    static var ink: LinearGradient {
-        LinearGradient(colors: [inkShade(0.36), inkShade(0.24), inkShade(0.17)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    static var inkSolid: Color { inkShade(0.30) }
-
-    private static func inkShade(_ brightness: CGFloat) -> Color {
-        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(accent).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        // Black stays black, and pale accents still give a dark card.
-        return Color(hue: Double(h), saturation: Double(min(s, 0.82)), brightness: Double(min(brightness, max(b, 0.12))))
     }
 
     static let swatches = [
@@ -116,15 +143,34 @@ struct CardBackground: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                Theme.surface,
-                in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-            )
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
     }
 }
 
 extension View {
     func card(padding: CGFloat = 16) -> some View {
         modifier(CardBackground(padding: padding))
+    }
+
+    /// Liquid Glass where the system has it, a plain material before that.
+    @ViewBuilder
+    func floatingGlass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+        }
+    }
+
+    /// What floats on the river grows into its own page, where the system supports it.
+    @ViewBuilder
+    func zoomSource(id: String, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) { matchedTransitionSource(id: id, in: namespace) } else { self }
+    }
+
+    @ViewBuilder
+    func zoomDestination(id: String, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) { navigationTransition(.zoom(sourceID: id, in: namespace)) } else { self }
     }
 }

@@ -124,3 +124,71 @@ struct BillingCycleTests {
         }
     }
 }
+
+@MainActor
+struct RiverTests {
+    let samples = SampleData.make()
+    var active: [Subscription] { samples.filter { !$0.isPaused } }
+
+    /// The home river must never lose anything: due soon or due next year, each active subscription is on it.
+    @Test func homeRiverShowsEveryActiveSubscriptionInDateOrder() {
+        let near = Charges.near(samples), later = Charges.later(samples)
+        #expect(Set((near + later).map(\.subscription.id)) == Set(active.map(\.id)))
+        #expect(Set(near.map(\.subscription.id)).isDisjoint(with: later.map(\.subscription.id)))
+        let dates = (near + later).map(\.date)
+        #expect(dates == dates.sorted())
+    }
+
+    @Test func pausedSubscriptionsKeepPastPaymentsButGetNoNewOnes() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let paused = samples.filter(\.isPaused)
+        let year = DateInterval(start: calendar.date(byAdding: .year, value: -1, to: today)!, end: calendar.date(byAdding: .year, value: 1, to: today)!)
+        let charges = Charges.charges(paused, in: year)
+        #expect(!charges.isEmpty)
+        #expect(charges.allSatisfy { $0.date < today })
+    }
+
+    @Test func flowRowsFillTheLayoutAndStayOnScreen() {
+        let layout = FlowLayout(near: Charges.near(samples), later: Charges.later(samples), width: 393)
+        let used = layout.rows.reduce(0) { $0 + $1.gap + $1.height }
+        #expect(abs(layout.height - used - 40) < 0.01)
+        #expect(layout.rows.allSatisfy { $0.center - $0.half > 60 && $0.textX(in: 393) < 300 })
+        #expect(layout.rows.filter(\.startsLater).count == 1)
+    }
+
+    @Test func yearAddsUpItsMonths() {
+        let layout = YearLayout(subscriptions: samples, page: 0, currency: "CNY", width: 393)
+        #expect(layout.rows.count == 12)
+        let start = layout.rows[0].month
+        let end = Calendar.current.date(byAdding: .year, value: 1, to: start)!
+        let expected = Charges.total(Charges.charges(samples, in: DateInterval(start: start, end: end)), in: "CNY")
+        #expect(abs(layout.total - expected) < 0.01)
+        #expect(layout.rows.allSatisfy { $0.half <= 88.01 })
+    }
+
+    @Test func streamsAddUpToTheRiver() {
+        let layout = AllLayout(subscriptions: samples, sort: .category, search: "", currency: "CNY")
+        #expect(layout.rows.filter { $0.stream > 0 }.count == active.count)
+        let streams = layout.rows.reduce(0) { $0 + $1.stream }
+        #expect(abs((layout.stops.last?.half ?? 0) * 2 - streams - 5) < 0.01)
+        #expect(abs(layout.height - 24 - layout.rows.reduce(0) { $0 + $1.height }) < 0.01)
+        #expect(AllLayout(subscriptions: samples, sort: .name, search: "netflix", currency: "CNY").rows.count == 1)
+        #expect(AllLayout(subscriptions: samples, sort: .name, search: "没有这个", currency: "CNY").isEmpty)
+    }
+
+    @Test func anyRiverCanFlowIntoAnyOther() {
+        let short = RiverProfile(stops: [RiverStop(y: 0, half: 4, center: 100), RiverStop(y: 50, half: 40, center: 120)], height: 100)
+        let empty = RiverProfile(stops: [], height: 0)
+        #expect(short.samples.values.count == empty.samples.values.count)
+        #expect(short.samples.values.first == 4)
+        #expect(short.samples.values.suffix(2) == [40, 120])
+        #expect((short.samples - short.samples).magnitudeSquared == 0)
+    }
+
+    @Test func moreMoneyMeansAWiderRiverThatStillFits() {
+        let widths = [0, 21, 134, 299, 3600, 20000].map { RiverScale.half(cny: $0) }
+        #expect(widths == widths.sorted())
+        #expect(widths.last! < 92)
+    }
+}

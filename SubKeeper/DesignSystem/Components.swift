@@ -29,11 +29,11 @@ struct IconTile: View {
                 .fill(showsLogo ? Color.clear : color)
                 .overlay {
                     if showsLogo {
-                        glyph
+                        IconGlyph(icon: icon, size: size)
                     } else {
                         RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                             .fill(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom))
-                        glyph
+                        IconGlyph(icon: icon, size: size)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
@@ -43,13 +43,22 @@ struct IconTile: View {
         }
     }
 
-    @ViewBuilder
-    private var glyph: some View {
+    static func isSymbol(_ name: String) -> Bool {
+        !name.hasPrefix("logo:") && !name.hasPrefix("card:") && name.count > 2 && UIImage(systemName: name) != nil
+    }
+}
+
+/// What is drawn inside an icon: a brand logo, a symbol or one or two letters.
+struct IconGlyph: View {
+    let icon: String
+    let size: CGFloat
+
+    var body: some View {
         if let asset = BrandLogo.assetName(for: icon), UIImage(named: asset) != nil {
             Image(asset)
                 .resizable()
                 .scaledToFill()
-        } else if Self.isSymbol(icon) {
+        } else if IconTile.isSymbol(icon) {
             Image(systemName: icon)
                 .font(.system(size: size * 0.44, weight: .semibold))
                 .foregroundStyle(.white)
@@ -62,9 +71,22 @@ struct IconTile: View {
                 .padding(size * 0.1)
         }
     }
+}
 
-    static func isSymbol(_ name: String) -> Bool {
-        !name.hasPrefix("logo:") && !name.hasPrefix("card:") && name.count > 2 && UIImage(systemName: name) != nil
+/// An icon afloat on the river: round, with a rim in the page color so it reads on any water.
+struct RiverBadge: View {
+    let icon: String
+    let colorHex: String
+    let size: CGFloat
+
+    var body: some View {
+        IconGlyph(icon: icon, size: size)
+            .frame(width: size, height: size)
+            .background(Color(hex: colorHex))
+            .clipShape(Circle())
+            .padding(3)
+            .background(Theme.page, in: Circle())
+            .accessibilityHidden(true)
     }
 }
 
@@ -80,94 +102,24 @@ enum BrandLogo {
     }
 }
 
-struct SectionHeader<Trailing: View>: View {
-    let title: String
-    var subtitle: String?
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.title3.weight(.semibold))
-            if let subtitle {
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            trailing
-        }
-        .padding(.horizontal, 4)
-    }
-}
-
-extension SectionHeader where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil) {
-        self.title = title
-        self.subtitle = subtitle
-        self.trailing = EmptyView()
-    }
-}
-
-struct Badge: View {
-    let text: String
-    var color: Color = Theme.accent
-    var systemImage: String?
-
-    var body: some View {
-        HStack(spacing: 3) {
-            if let systemImage {
-                Image(systemName: systemImage)
-            }
-            Text(text)
-        }
-        .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .foregroundStyle(color)
-        .background(color.opacity(0.10), in: Capsule())
-    }
-}
-
 struct FilterChip: View {
     let title: String
-    var systemImage: String?
-    var color: Color = Theme.accent
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.caption)
-                        .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
-                }
-                Text(title)
-                    .font(.subheadline.weight(isSelected ? .semibold : .regular))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .foregroundStyle(isSelected ? .white : .primary)
-            .background {
-                Capsule().fill(isSelected ? color : Theme.surface)
-            }
+            Text(title)
+                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? Theme.page : Color.primary)
+                .padding(.horizontal, 14)
+                .frame(height: 38)
+                .background(isSelected ? Theme.button : Theme.surface, in: Capsule())
+                .padding(.vertical, 3)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .animation(Theme.Motion.selection, value: isSelected)
-    }
-}
-
-/// Days-until label. Only the next three days get a color; everything else stays quiet.
-struct DueLabel: View {
-    let date: Date
-
-    var body: some View {
-        let days = Calendar.current.daysBetween(.now, date)
-        Text(DateText.relative(date))
-            .font(.caption.weight(days <= 3 ? .semibold : .regular))
-            .foregroundStyle(days <= 1 ? AnyShapeStyle(Tone.urgent) : (days <= 3 ? AnyShapeStyle(Tone.soon) : AnyShapeStyle(.secondary)))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -177,55 +129,20 @@ enum Tone {
     static let soon = Color(light: "#A66A1B", dark: "#DDA75B")
 }
 
-/// An amount set like print: serif figures, with a smaller symbol and cents.
+/// A headline amount in heavy, tightly set figures.
 struct AmountText: View {
     let amount: Double
     let code: String
-    var size: CGFloat = 40
+    var size: CGFloat = 42
 
     var body: some View {
-        let text = Money.format(amount, code: code)
-        let symbol = Money.symbol(for: code)
-        let negative = text.hasPrefix("-")
-        let digits = text.dropFirst((negative ? 1 : 0) + symbol.count)
-        let parts = digits.split(separator: ".", maxSplits: 1)
-        let small = Font.system(size: size * 0.52, weight: .regular, design: .serif)
-        let lift = size * 0.02
-        (
-            Text((negative ? "-" : "") + symbol + "\u{2009}").font(small).baselineOffset(lift)
-                + Text(String(parts.first ?? "")).font(.system(size: size, weight: .regular, design: .serif))
-                + Text(parts.count > 1 ? "." + parts[1] : "").font(small).baselineOffset(lift)
-        )
-        .contentTransition(.numericText())
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .accessibilityLabel(text)
-    }
-}
-
-/// Fine interlaced waves, like the engraving on a banknote. Drawn once, very faintly, on the statement card.
-struct EngravedPattern: View {
-    var body: some View {
-        Canvas { context, size in
-            let lines = 26
-            for i in 0..<lines {
-                let t = Double(i) / Double(lines - 1)
-                var path = Path()
-                var x = 0.0
-                while x <= size.width {
-                    let u = x / size.width
-                    let envelope = sin(.pi * u) * 0.5 + 0.5
-                    let y = size.height * (0.5 + (t - 0.5) * 1.5 * envelope)
-                        + sin(u * .pi * 3 + t * .pi * 2) * size.height * 0.13
-                        + sin(u * .pi * 7 - t * .pi) * size.height * 0.025
-                    if x == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
-                    x += 4
-                }
-                context.stroke(path, with: .color(.white.opacity(0.10)), lineWidth: 0.6)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        Text(Money.format(amount, code: code))
+            .font(.system(size: size, weight: .semibold))
+            .tracking(-size * 0.034)
+            .monospacedDigit()
+            .contentTransition(.numericText(value: amount))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
     }
 }
 
