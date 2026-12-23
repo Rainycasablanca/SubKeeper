@@ -9,10 +9,17 @@ struct CalendarPage: View {
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
     @State private var month: Date
     @State private var selected: Date
-    @State private var isForward = true
+    /// How far a finger has pulled the months sideways.
+    @State private var drag: CGFloat = 0
+    @GestureState private var grip = Grip.undecided
     @Namespace private var namespace
 
+    /// The first few points of a drag decide whether it turns the page or scrolls it.
+    private enum Grip { case undecided, sideways, other }
+
     private let calendar = Calendar.current
+    private static let rowHeight: CGFloat = 60
+
     init(subscriptions: [Subscription], width: CGFloat, open: @escaping (Subscription, String) -> Void) {
         self.subscriptions = subscriptions
         self.width = width
@@ -27,7 +34,6 @@ struct CalendarPage: View {
 
     var body: some View {
         let charges = Charges.charges(subscriptions, in: calendar.monthInterval(containing: month))
-        let byDay = Dictionary(grouping: charges) { calendar.startOfDay(for: $0.date) }
         let today = calendar.startOfDay(for: .now)
         let paid = Charges.total(charges.filter { $0.date < today }, in: baseCurrency)
 
@@ -51,7 +57,7 @@ struct CalendarPage: View {
                 .entrance(0)
                 Text(DateText.monthName(month))
                     .pageTitle()
-                    .contentTransition(.opacity)
+                    .contentTransition(.numericText(value: month.timeIntervalSinceReferenceDate))
                     .entrance(1)
                 Text("\(Text(total(charges)).foregroundStyle(.primary))\(Text(settled(paid)).foregroundStyle(Theme.secondary))")
                     .pageLead()
@@ -64,22 +70,22 @@ struct CalendarPage: View {
                         }
                     }
                     .accessibilityHidden(true)
-                    grid(byDay: byDay, today: today)
-                        .id(month)
-                        .transition(.push(from: isForward ? .trailing : .leading))
+                    months(today: today)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 14)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                 .tile()
+                .contentShape(Rectangle())
+                .simultaneousGesture(turning)
+                .onChange(of: grip) { _, grip in
+                    // Interrupted by the system before the finger was lifted.
+                    if grip == .undecided, drag != 0 { withAnimation(Theme.Motion.flow) { drag = 0 } }
+                }
                 .padding(.top, 18)
-                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                    guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
-                    step(value.translation.width < 0 ? 1 : -1)
-                })
                 .entrance(3)
 
-                dayPanel(byDay[selected] ?? [], today: today)
+                dayPanel(charges.filter { calendar.isDate($0.date, inSameDayAs: selected) }, today: today)
                     .padding(.top, Theme.Space.xl)
                     .entrance(4)
             }
@@ -104,15 +110,55 @@ struct CalendarPage: View {
         return (0..<7).map { symbols[($0 + firstWeekday - 1) % 7] }
     }
 
-    private func grid(byDay: [Date: [Charge]], today: Date) -> some View {
-        VStack(spacing: 0) {
+    /// This month with its neighbors left and right, so a finger can pull them in.
+    private func months(today: Date) -> some View {
+        let pageWidth = width - 40
+        let near = (-1...1).compactMap { calendar.date(byAdding: .month, value: $0, to: month) }
+        let rows = MonthGrid(month: month, firstWeekday: firstWeekday).weeks.count
+        return ZStack(alignment: .topLeading) {
+            ForEach(near, id: \.self) { item in
+                let distance = calendar.dateComponents([.month], from: month, to: item).month ?? 0
+                grid(of: item, today: today)
+                    .frame(width: pageWidth - 20)
+                    .offset(x: CGFloat(distance) * pageWidth + drag)
+                    .accessibilityHidden(distance != 0)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: pageWidth - 20, height: CGFloat(rows) * Self.rowHeight, alignment: .topLeading)
+    }
+
+    private var turning: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($grip) { value, grip, _ in
+                guard grip == .undecided else { return }
+                grip = abs(value.translation.width) > abs(value.translation.height) ? .sideways : .other
+            }
+            .onChanged { value in
+                if grip == .sideways { drag = value.translation.width }
+            }
+            .onEnded { value in
+                guard drag != 0 else { return }
+                let goal = value.predictedEndTranslation.width
+                if abs(goal) > width / 3 {
+                    step(goal < 0 ? 1 : -1)
+                } else {
+                    withAnimation(Theme.Motion.flow) { drag = 0 }
+                }
+            }
+    }
+
+    private func grid(of month: Date, today: Date) -> some View {
+        let charges = Charges.charges(subscriptions, in: calendar.monthInterval(containing: month))
+        let byDay = Dictionary(grouping: charges) { calendar.startOfDay(for: $0.date) }
+        return VStack(spacing: 0) {
             ForEach(Array(MonthGrid(month: month, firstWeekday: firstWeekday).weeks.enumerated()), id: \.offset) { _, week in
                 HStack(spacing: 0) {
                     ForEach(Array(week.enumerated()), id: \.offset) { _, day in
                         if let day {
                             cell(day, charges: byDay[day] ?? [], today: today)
                         } else {
-                            Color.clear.frame(maxWidth: .infinity).frame(height: 60)
+                            Color.clear.frame(maxWidth: .infinity).frame(height: Self.rowHeight)
                         }
                     }
                 }
@@ -122,8 +168,10 @@ struct CalendarPage: View {
 
     private func cell(_ day: Date, charges: [Charge], today: Date) -> some View {
         let isPast = day < today
+        // Not true for the neighboring months that wait left and right.
+        let isShown = calendar.isDate(day, equalTo: month, toGranularity: .month)
         return Button {
-            withAnimation(Theme.Motion.selection) { selected = day }
+            if isShown { withAnimation(Theme.Motion.selection) { selected = day } }
         } label: {
             VStack(spacing: 4) {
                 Text("\(calendar.component(.day, from: day))")
@@ -134,7 +182,7 @@ struct CalendarPage: View {
                     .background { if day == today { Capsule().fill(Theme.accent) } }
                 if let first = charges.first {
                     // Only the next payment of a subscription is the icon that travels between pages.
-                    let isNext = !isPast && first.subscription.nextPaymentDate().map { calendar.isDate($0, inSameDayAs: day) } == true
+                    let isNext = isShown && !isPast && first.subscription.nextPaymentDate().map { calendar.isDate($0, inSameDayAs: day) } == true
                     TrackedIcon(subscription: first.subscription, key: isNext ? HomeTab.calendar.key(first.subscription.id) : "cell|\(first.id)", size: 26)
                         .saturation(isPast ? 0 : 1)
                         .opacity(isPast ? 0.4 : 1)
@@ -152,7 +200,7 @@ struct CalendarPage: View {
                 Spacer(minLength: 0)
             }
             .padding(.top, 7)
-            .frame(height: 60)
+            .frame(height: Self.rowHeight)
             .frame(maxWidth: .infinity)
             .background {
                 if day == selected {
@@ -160,7 +208,7 @@ struct CalendarPage: View {
                         .fill(Color.primary.opacity(0.075))
                         .frame(maxWidth: 46)
                         .padding(.vertical, 1)
-                        .matchedGeometryEffect(id: "day", in: namespace)
+                        .matchedGeometryEffect(id: calendar.startOfMonth(for: day), in: namespace)
                 }
             }
             .contentShape(Rectangle())
@@ -216,9 +264,9 @@ struct CalendarPage: View {
     }
 
     private func show(_ next: Date) {
-        isForward = next > month
-        withAnimation(Theme.Motion.calm) {
+        withAnimation(Theme.Motion.flow) {
             month = next
+            drag = 0
             selected = Self.firstDay(in: next, subscriptions: subscriptions)
         }
     }
