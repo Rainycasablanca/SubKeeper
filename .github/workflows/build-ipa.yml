@@ -79,23 +79,33 @@ jobs:
 
   screenshots:
     if: ${{ startsWith(github.ref, 'refs/heads/design/') || github.event_name == 'workflow_dispatch' }}
+    # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
     runs-on: macos-15-intel
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [light, dark, motion]
     steps:
       - uses: actions/checkout@v4
 
       - name: Select newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
 
-      - name: Build for simulator, launch with a custom theme color and capture screens
+      - name: Build for simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")))')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" &
           xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
-          xcrun simctl boot "$UDID" || true
+          wait || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+
+      - name: Capture screens
+        run: |
           mkdir -p shots
           SEED="-seedSampleData YES"
           # shot <file name> <launch arguments…>
@@ -105,47 +115,59 @@ jobs:
             rm -f "$ready"
             xcrun simctl launch "$UDID" com.subkeeper.app $SEED -skipSplash YES "$@"
             # The app writes this file once the requested screen is up; a busy simulator can need a minute.
-            for _ in $(seq 60); do [ -e "$ready" ] && break; sleep 1.5; done
+            for _ in $(seq 60); do [ -e "$ready" ] && break; sleep 1; done
             [ -e "$ready" ] || echo "::warning::$name was not ready in time"
-            sleep 2
+            sleep 1
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
             xcrun simctl terminate "$UDID" com.subkeeper.app || true
           }
           ZH="-appLanguage zh-Hans"
-          # The first launch after boot is the slowest, so it is thrown away.
-          shot warmup $ZH; rm -f shots/warmup.png
-          xcrun simctl ui "$UDID" appearance light
-          for mode in overview calendar subscriptions; do shot "light-$mode" $ZH -mode $mode; done
-          shot light-overview-bottom $ZH -anchorBottom YES
-          shot light-subscriptions-bottom $ZH -mode subscriptions -anchorBottom YES
-          for screen in detail card add new newapp edit settings; do shot "light-$screen" $ZH -openScreen $screen; done
-          shot light-card-bottom $ZH -openScreen card -anchorBottom YES
-          shot light-add-cards $ZH -openScreen add -addCategory card
-          shot black-overview $ZH -themeColor "#000000"
-          for mode in overview calendar subscriptions; do shot "en-$mode" -appLanguage en -mode $mode; done
-          xcrun simctl ui "$UDID" appearance dark
-          for mode in overview calendar subscriptions; do shot "dark-$mode" $ZH -mode $mode; done
-          for screen in detail card add new; do shot "dark-$screen" $ZH -openScreen $screen; done
-          shot dark-black-overview $ZH -themeColor "#000000"
-          xcrun simctl ui "$UDID" appearance light
-          # The opening and every journey between pages, as a video.
-          xcrun simctl io "$UDID" recordVideo --codec h264 --force shots/demo.mp4 &
-          REC=$!
-          sleep 4
-          xcrun simctl launch "$UDID" com.subkeeper.app $SEED $ZH -openScreen demo
-          sleep 45
-          kill -INT $REC; wait $REC || true
-          xcrun simctl terminate "$UDID" com.subkeeper.app || true
-          # A new user's first look.
-          xcrun simctl uninstall "$UDID" com.subkeeper.app
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
-          SEED="" shot "light-empty" $ZH
+          case "${{ matrix.part }}" in
+          light)
+            xcrun simctl ui "$UDID" appearance light
+            # The first launch after boot is the slowest, so it is thrown away.
+            shot warmup $ZH; rm -f shots/warmup.png
+            for mode in overview calendar subscriptions; do shot "light-$mode" $ZH -mode $mode; done
+            shot light-overview-bottom $ZH -anchorBottom YES
+            shot light-subscriptions-bottom $ZH -mode subscriptions -anchorBottom YES
+            for screen in detail card add new newapp edit settings; do shot "light-$screen" $ZH -openScreen $screen; done
+            shot light-card-bottom $ZH -openScreen card -anchorBottom YES
+            shot light-add-cards $ZH -openScreen add -addCategory card
+            ;;
+          dark)
+            xcrun simctl ui "$UDID" appearance dark
+            shot warmup $ZH; rm -f shots/warmup.png
+            for mode in overview calendar subscriptions; do shot "dark-$mode" $ZH -mode $mode; done
+            for screen in detail card add new settings; do shot "dark-$screen" $ZH -openScreen $screen; done
+            shot dark-black-overview $ZH -themeColor "#000000"
+            xcrun simctl ui "$UDID" appearance light
+            shot black-overview $ZH -themeColor "#000000"
+            for mode in overview calendar subscriptions; do shot "en-$mode" -appLanguage en -mode $mode; done
+            ;;
+          motion)
+            xcrun simctl ui "$UDID" appearance light
+            shot warmup $ZH; rm -f shots/warmup.png
+            # The opening and every journey between pages, as a video.
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force shots/demo.mp4 &
+            REC=$!
+            sleep 4
+            xcrun simctl launch "$UDID" com.subkeeper.app $SEED $ZH -openScreen demo
+            sleep 45
+            kill -INT $REC; wait $REC || true
+            xcrun simctl terminate "$UDID" com.subkeeper.app || true
+            # A new user's first look, and the icon on the home screen.
+            xcrun simctl uninstall "$UDID" com.subkeeper.app
+            xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
+            SEED="" shot light-empty $ZH
+            sleep 2
+            xcrun simctl io "$UDID" screenshot shots/home-screen.png
+            ;;
+          esac
 
-      # main has its own test job; drafts are checked here, on the machine that is already running.
+      # main has its own test job; drafts are checked here, on a machine that is already running.
       - name: Unit tests
-        if: ${{ startsWith(github.ref, 'refs/heads/design/') }}
+        if: ${{ matrix.part == 'motion' }}
         run: |
-          UDID=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in d for x in d[k]))')
           xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper -destination "id=$UDID" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "Test (Case|Suite)|error:|\*\*" | tail -80
           exit ${PIPESTATUS[0]}
@@ -153,6 +175,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: shots
           retention-days: 14
