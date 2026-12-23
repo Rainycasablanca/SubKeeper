@@ -26,7 +26,7 @@ struct IconPickerView: View {
                             .frame(height: 44)
                             .background(Theme.fill, in: Capsule())
                             .submitLabel(.done)
-                            .onSubmit(useMonogram)
+                            .onSubmit { useMonogram() }
                             .onChange(of: monogram) { _, newValue in
                                 if newValue.count > 2 { monogram = String(newValue.prefix(2)) }
                             }
