@@ -89,8 +89,9 @@ jobs:
             test
 
   screenshots:
-    runs-on: macos-latest
-    timeout-minutes: 40
+    # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
+    runs-on: macos-15-intel
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
