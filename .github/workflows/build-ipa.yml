@@ -77,19 +77,38 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             test
 
+  # Finds compile errors in a few minutes, long before the screenshot builds are through.
+  check:
+    if: ${{ startsWith(github.ref, 'refs/heads/design/') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Type-check, also as prepared for filming
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          PLATFORM=$(xcrun --sdk iphonesimulator --show-sdk-platform-path)
+          check() {
+            xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 6 -D DEBUG -module-name SubKeeper \
+              -sdk "$SDK" -target x86_64-apple-ios17.0-simulator \
+              -external-plugin-path "$PLATFORM/Developer/usr/lib/swift/host/plugins#$PLATFORM/Developer/usr/bin/swift-plugin-server" \
+              $(find SubKeeper -name '*.swift')
+          }
+          time check
+          python3 .github/slowmo.py
+          time check
+
   screenshots:
     if: ${{ startsWith(github.ref, 'refs/heads/design/') || github.event_name == 'workflow_dispatch' }}
     # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
-    runs-on: ${{ matrix.os || 'macos-15-intel' }}
+    runs-on: macos-15-intel
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         part: [light, dark, motion]
-        include:
-          # Apple silicon has a graphics chip and can film at full speed.
-          - part: video
-            os: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -98,7 +117,7 @@ jobs:
 
       # Lets the app play its animations slowly and photograph every moment of them.
       - name: Prepare for filming
-        if: ${{ matrix.part == 'motion' || matrix.part == 'video' }}
+        if: ${{ matrix.part == 'motion' }}
         run: python3 .github/slowmo.py
 
       - name: Build for simulator
@@ -179,16 +198,6 @@ jobs:
             shot warmup $ZH; rm -f shots/warmup.png
             film 12 -recordFrames YES
             cp -R "$DATA/tmp/frames" shots/frames
-            ;;
-          video)
-            xcrun simctl ui "$UDID" appearance light
-            for speed in 1 5; do
-              shot warmup $ZH; rm -f shots/warmup.png
-              xcrun simctl io "$UDID" recordVideo --codec h264 --force "shots/speed-$speed.mp4" & REC=$!
-              sleep 3
-              film $speed
-              kill -INT $REC; wait $REC || true
-            done
             ;;
           esac
 

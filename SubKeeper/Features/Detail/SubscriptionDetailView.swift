@@ -62,7 +62,7 @@ struct DetailView: View {
     }
 
     /// 0 at rest, 1 when the page is as good as gone.
-    private var pulled: CGFloat { min(pull.width / 240, 1) }
+    private var pulled: Double { min(Double(pull.width) / 240, 1) }
 
     private var isCard: Bool { BrandLogo.cardImage(for: subscription.icon) != nil }
     private var objectSize: CGSize {
@@ -73,73 +73,87 @@ struct DetailView: View {
 
     var body: some View {
         let _ = rates.revision
-        ZStack(alignment: .top) {
+        page
+            .simultaneousGesture(swipeBack)
+            .onChange(of: grip) { _, grip in
+                // The finger let go, or the system took over.
+                if grip == .undecided, pull != .zero { withAnimation(Theme.Motion.flow) { pull = .zero } }
+            }
+            // The object lands with a soft tap.
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: isSettled) { _, hasLanded in hasLanded }
+            .sensoryFeedback(.impact(weight: .light), trigger: taps)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { close() }
+            .sheet(isPresented: $isEditing) {
+                NavigationStack {
+                    SubscriptionEditorView(editing: subscription) { _ in isEditing = false }
+                }
+            }
+            .confirmationDialog(L10n.t("删除“\(subscription.name)”？", "Delete “\(subscription.name)”?"), isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+                Button(L10n.t("删除", "Delete"), role: .destructive) { delete() }
+            } message: {
+                Text(L10n.t("删除后无法恢复。", "This can't be undone."))
+            }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: Self.closeForDemo)) { note in play(note.object as? String) }
+            #endif
+    }
+
+    #if DEBUG
+    private func play(_ step: String?) {
+        if step == "tap" { return tap() }
+        Task {
+            if step == "pull" {
+                withAnimation(.easeOut(duration: 0.5)) { pull = CGSize(width: 130, height: 46) }
+                await Theme.pause(0.55)
+                withAnimation(Theme.Motion.flow) { pull = .zero }
+            }
+            close()
+        }
+    }
+    #endif
+
+    private var page: some View {
+        // Only the object stays in hand; everything around it lets go.
+        let fade: Double = 1 - pulled
+        return ZStack(alignment: .top) {
             Theme.page.ignoresSafeArea()
                 .opacity(isOpen ? 1 : 0)
                 .animation(.easeOut(duration: 0.3), value: isOpen)
                 .opacity(1 - pulled * 0.8)
-            ambience.opacity(1 - pulled)
-            ScrollView {
-                VStack(spacing: 0) {
-                    object.frame(height: Stage.height).frame(maxWidth: .infinity).padding(.top, Stage.top).zIndex(1)
-                    VStack(alignment: .leading, spacing: 0) {
-                        title.rises(0, isOpen)
-                        facts.padding(.top, 20).rises(1, isOpen)
-                        if !subscription.isPaused { upcoming.padding(.top, 14).rises(2, isOpen) }
-                        if !subscription.notes.isEmpty { notes.padding(.top, 14).rises(3, isOpen) }
-                        actions.padding(.top, Theme.Space.l).rises(4, isOpen)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, Theme.Space.xl)
-                    // Only the object stays in hand; the words around it let go.
-                    .opacity(1 - pulled * 1.4)
-                    .blur(radius: pulled * 9)
-                    .offset(x: pull.width * 0.2)
-                }
-                .frame(maxWidth: HomeView.maxWidth)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollDisabled(grip == .back)
-            .scrollClipDisabled()
-            .screenshotAnchor()
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .softTopEdge(height: 64, isVisible: isScrolled && isOpen)
+            ambience.opacity(fade)
+            scroller
             topBar.opacity(1 - pulled * 2)
         }
-        .simultaneousGesture(swipeBack)
-        .onChange(of: grip) { _, grip in
-            // The finger let go, or the system took over.
-            if grip == .undecided, pull != .zero { withAnimation(Theme.Motion.flow) { pull = .zero } }
-        }
-        // The object lands with a soft tap.
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: isSettled) { _, hasLanded in hasLanded }
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { close() }
-        .sheet(isPresented: $isEditing) {
-            NavigationStack {
-                SubscriptionEditorView(editing: subscription) { _ in isEditing = false }
-            }
-        }
-        .confirmationDialog(L10n.t("删除“\(subscription.name)”？", "Delete “\(subscription.name)”?"), isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button(L10n.t("删除", "Delete"), role: .destructive) { delete() }
-        } message: {
-            Text(L10n.t("删除后无法恢复。", "This can't be undone."))
-        }
-        #if DEBUG
-        .onReceive(NotificationCenter.default.publisher(for: Self.closeForDemo)) { note in
-            let step = note.object as? String
-            Task {
-                if step == "tap" { return tap() }
-                if step == "pull" {
-                    withAnimation(.easeOut(duration: 0.5)) { pull = CGSize(width: 130, height: 46) }
-                    await Theme.pause(0.55)
-                    withAnimation(Theme.Motion.flow) { pull = .zero }
+    }
+
+    private var scroller: some View {
+        let words: Double = 1 - pulled * 1.4
+        let haze = CGFloat(pulled) * 9
+        return ScrollView {
+            VStack(spacing: 0) {
+                object.frame(height: Stage.height).frame(maxWidth: .infinity).padding(.top, Stage.top).zIndex(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    title.rises(0, isOpen)
+                    facts.padding(.top, 20).rises(1, isOpen)
+                    if !subscription.isPaused { upcoming.padding(.top, 14).rises(2, isOpen) }
+                    if !subscription.notes.isEmpty { notes.padding(.top, 14).rises(3, isOpen) }
+                    actions.padding(.top, Theme.Space.l).rises(4, isOpen)
                 }
-                close()
+                .padding(.horizontal, 20)
+                .padding(.bottom, Theme.Space.xl)
+                .opacity(words)
+                .blur(radius: haze)
+                .offset(x: pull.width * 0.2)
             }
+            .frame(maxWidth: HomeView.maxWidth)
+            .frame(maxWidth: .infinity)
         }
-        #endif
+        .scrollDisabled(grip == .back)
+        .scrollClipDisabled()
+        .screenshotAnchor()
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .softTopEdge(height: 64, isVisible: isScrolled && isOpen)
     }
 
     /// The way back everyone knows, only that the object itself comes along with the finger.
@@ -185,7 +199,7 @@ struct DetailView: View {
                         .animation(!isOpen ? Theme.Motion.homeY : isCard ? Theme.Motion.calm : Theme.Motion.flyY, value: isOpen)
                         .offset(x: isOpen ? 0 : start.midX - rest.midX)
                         .animation(isOpen ? Theme.Motion.flyX : Theme.Motion.homeX, value: isOpen)
-                        .scaleEffect(1 - 0.16 * pulled)
+                        .scaleEffect(1 - 0.16 * CGFloat(pulled))
                         .offset(x: pull.width * 0.7, y: pull.height * 0.7)
                 }
             }
