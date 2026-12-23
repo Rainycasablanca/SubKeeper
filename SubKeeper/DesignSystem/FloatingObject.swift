@@ -47,57 +47,58 @@ struct FloatingObject<Content: View>: View {
     }
 
     private func limit(_ value: CGFloat, _ bound: CGFloat) -> CGFloat { min(max(value, -bound), bound) }
+}
 
-    /// The rotation fades in and out with `strength`, so stopping never jumps.
-    private struct Lean: ViewModifier, Animatable {
-        var x: Double
-        var y: Double
-        var strength: Double
+/// The rotation fades in and out with `strength`, so stopping never jumps.
+private struct Lean: ViewModifier, Animatable {
+    var x: Double
+    var y: Double
+    var strength: Double
 
-        nonisolated var animatableData: Double {
-            get { strength }
-            set { strength = newValue }
-        }
-
-        func body(content: Content) -> some View {
-            content
-                .rotation3DEffect(.degrees(x * strength), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-                .rotation3DEffect(.degrees(-y * strength), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-        }
+    nonisolated var animatableData: Double {
+        get { strength }
+        set { strength = newValue }
     }
 
-    private struct Sheen: View {
-        let x: Double
-        let y: Double
-        let gloss: Double
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(.degrees(x * strength), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .rotation3DEffect(.degrees(-y * strength), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+    }
+}
 
-        var body: some View {
-            GeometryReader { proxy in
-                let size = proxy.size
-                ZStack {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.36),
-                            .init(color: Color(red: 1, green: 0.35, blue: 0.62).opacity(0.38), location: 0.43),
-                            .init(color: Color(red: 1, green: 0.86, blue: 0.38).opacity(0.38), location: 0.48),
-                            .init(color: Color(red: 0.38, green: 1, blue: 0.75).opacity(0.38), location: 0.53),
-                            .init(color: Color(red: 0.34, green: 0.6, blue: 1).opacity(0.4), location: 0.58),
-                            .init(color: .clear, location: 0.66),
-                        ],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
-                    .frame(width: size.width * 2.2, height: size.height * 2.2)
-                    .offset(x: size.width * x * 0.05, y: size.height * y * 0.03)
-                    .blendMode(.colorDodge)
-                    .opacity(gloss * (0.12 + min(abs(x) / 40, 0.34)))
-                    RadialGradient(colors: [.white.opacity(0.75), .white.opacity(0)], center: .center, startRadius: 0, endRadius: size.width * 0.55)
-                        .frame(width: size.width * 1.6, height: size.width * 1.6)
-                        .offset(x: -size.width * x * 0.035 - size.width * 0.12, y: size.height * y * 0.045 - size.height * 0.2)
-                        .blendMode(.softLight)
-                        .opacity(gloss)
-                }
-                .position(x: size.width / 2, y: size.height / 2)
+/// A faint rainbow and a soft highlight that slide as the object leans.
+private struct Sheen: View {
+    let x: Double
+    let y: Double
+    let gloss: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.36),
+                        .init(color: Color(red: 1, green: 0.35, blue: 0.62).opacity(0.38), location: 0.43),
+                        .init(color: Color(red: 1, green: 0.86, blue: 0.38).opacity(0.38), location: 0.48),
+                        .init(color: Color(red: 0.38, green: 1, blue: 0.75).opacity(0.38), location: 0.53),
+                        .init(color: Color(red: 0.34, green: 0.6, blue: 1).opacity(0.4), location: 0.58),
+                        .init(color: .clear, location: 0.66),
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(width: size.width * 2.2, height: size.height * 2.2)
+                .offset(x: size.width * x * 0.05, y: size.height * y * 0.03)
+                .blendMode(.colorDodge)
+                .opacity(gloss * (0.12 + min(abs(x) / 40, 0.34)))
+                RadialGradient(colors: [.white.opacity(0.75), .white.opacity(0)], center: .center, startRadius: 0, endRadius: size.width * 0.55)
+                    .frame(width: size.width * 1.6, height: size.width * 1.6)
+                    .offset(x: -size.width * x * 0.035 - size.width * 0.12, y: size.height * y * 0.045 - size.height * 0.2)
+                    .blendMode(.softLight)
+                    .opacity(gloss)
             }
+            .position(x: size.width / 2, y: size.height / 2)
         }
     }
 }
