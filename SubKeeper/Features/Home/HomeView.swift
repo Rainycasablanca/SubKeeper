@@ -129,7 +129,7 @@ struct HomeView: View {
         withAnimation(.easeIn(duration: 0.2)) { tab = next }
         Task {
             // One layout pass, so the new page knows where its icons are.
-            try? await Task.sleep(for: .milliseconds(34))
+            await Theme.pause(0.034)
             deck.launch(origins, from: old, to: next, subscriptions: subscriptions, bounds: bounds)
         }
     }
@@ -148,7 +148,7 @@ struct HomeView: View {
         guard !reduceMotion else { return open(subscription, key: key) }
         withAnimation(Theme.Motion.flow) { deck.lifted = subscription.id }
         Task {
-            try? await Task.sleep(for: .milliseconds(210))
+            await Theme.pause(0.21)
             detail = DetailRequest(subscription: subscription, sourceKey: key, lift: Wallet.lift, turn: turn)
         }
     }
@@ -165,7 +165,7 @@ struct HomeView: View {
         isAdding = false
         deck.justAdded = subscription.id
         Task {
-            try? await Task.sleep(for: .milliseconds(420))
+            await Theme.pause(0.42)
             if tab != .overview { withAnimation(.easeIn(duration: 0.2)) { tab = .overview } }
             toast = IslandMessage(icon: subscription.icon, colorHex: subscription.colorHex,
                                   title: L10n.t("已添加", "Added"),
@@ -213,7 +213,7 @@ struct HomeView: View {
 
     /// CI photographs deeper screens with `-openScreen add|detail|card|settings|edit|new|icons|converter|demo`.
     private func openDebugScreen() async {
-        try? await Task.sleep(for: .seconds(2))
+        await Theme.pause(2)
         switch UserDefaults.standard.string(forKey: "openScreen") {
         case "add": isAdding = true
         case "detail": if let first = Charges.near(subscriptions).first?.subscription { open(first, key: tab.key(first.id)) }
@@ -224,32 +224,31 @@ struct HomeView: View {
         default: break
         }
         // Tells the screenshot script that this screen is up.
-        try? await Task.sleep(for: .seconds(2.5))
+        await Theme.pause(2.5)
         try? Data().write(to: FileManager.default.temporaryDirectory.appending(path: "ready"))
     }
 
     /// Walks through every journey an icon can make, for the CI video.
     private func demo() async {
-        func rest(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
         let bounds = CGRect(x: 0, y: 0, width: 440, height: 860)
-        await rest(2)
+        await Theme.pause(1.2)
         go(to: .calendar, bounds: bounds)
-        await rest(2.5)
+        await Theme.pause(1.3)
         go(to: .subscriptions, bounds: bounds)
-        await rest(2.5)
-        if let firstCard { openCard(firstCard, turn: 0) }
-        await rest(4)
+        await Theme.pause(1.4)
+        if let firstCard { openCard(firstCard, turn: Wallet.turn(0, of: 2)) }
+        await Theme.pause(2)
         NotificationCenter.default.post(name: DetailView.closeForDemo, object: nil)
-        await rest(2)
+        await Theme.pause(1.5)
         go(to: .overview, bounds: bounds)
-        await rest(2)
+        await Theme.pause(1.2)
         if let template = ServiceTemplate.all.first(where: { $0.name == "Disney+" }) {
             let added = SubscriptionDraft(template: template).makeSubscription()
             added.startDate = Calendar.current.date(byAdding: .day, value: 4, to: .now) ?? .now
             context.insert(added)
             didAdd(added)
         }
-        await rest(4)
+        await Theme.pause(1.5)
     }
     #endif
 }
@@ -356,7 +355,7 @@ private struct EmptyHome: View {
                 .font(.title.weight(.semibold))
                 .multilineTextAlignment(.center)
                 .entrance(2)
-            Text(L10n.t("添加第一个，就能看到这个月还要付多少、哪天扣费。", "Add your first one to see what's still due this month, and when."))
+            Text(L10n.t("添加第一个，看看这个月还要付多少。", "Add your first one to see what's still due this month."))
                 .font(.body)
                 .foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center)

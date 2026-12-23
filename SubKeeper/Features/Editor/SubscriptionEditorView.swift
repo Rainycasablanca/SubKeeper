@@ -48,12 +48,12 @@ struct SubscriptionEditorView: View {
                 }
                 Picker(L10n.t("币种", "Currency"), selection: $draft.currencyCode) {
                     ForEach(CurrencyConverter.currencies) { currency in
-                        Text("\(currency.code) · \(currency.name)").tag(currency.code)
+                        Text(currency.name).tag(currency.code)
                     }
                 }
                 Picker(L10n.t("类别", "Category"), selection: $draft.category) {
                     ForEach(SubscriptionCategory.allCases) { category in
-                        Label(category.title, systemImage: category.symbol).tag(category)
+                        Text(category.title).tag(category)
                     }
                 }
             }

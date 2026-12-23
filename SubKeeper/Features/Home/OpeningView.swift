@@ -83,21 +83,21 @@ struct OpeningView: View {
         guard !reduceMotion else {
             onReveal()
             withAnimation(.easeOut(duration: 0.3)) { isReceiptGone = true }
-            try? await Task.sleep(for: .milliseconds(320))
+            await Theme.pause(0.32)
             return onFinish()
         }
-        try? await Task.sleep(for: .milliseconds(120))
+        await Theme.pause(0.12)
         makePieces()
         hop += 1
-        try? await Task.sleep(for: .milliseconds(340))
+        await Theme.pause(0.34)
         withAnimation(.easeOut(duration: 0.28)) { isReceiptGone = true }
         stage = 1
-        try? await Task.sleep(for: .milliseconds(pieces.isEmpty ? 120 : 1000))
+        await Theme.pause(pieces.isEmpty ? 0.12 : 1)
         for index in pieces.indices { pieces[index].slot = deck.frames[pieces[index].key].flatMap { bounds.contains(CGPoint(x: $0.midX, y: $0.midY)) ? $0 : nil } }
         deck.hidden = Set(pieces.filter { $0.slot != nil }.map(\.key))
         stage = 2
         onReveal()
-        try? await Task.sleep(for: .milliseconds(pieces.isEmpty ? 100 : 1250))
+        await Theme.pause(pieces.isEmpty ? 0.1 : 1.25)
         deck.hidden.subtract(pieces.map(\.key))
         onFinish()
     }

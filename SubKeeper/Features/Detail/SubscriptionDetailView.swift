@@ -149,10 +149,10 @@ struct DetailView: View {
         deck.hidden.insert(request.sourceKey)
         Task {
             // One frame at the starting point, exactly on top of the original.
-            try? await Task.sleep(for: .milliseconds(20))
+            await Theme.pause(0.02)
             isOpen = true
             if isCard, !reduceMotion { angle = 360 }
-            try? await Task.sleep(for: .milliseconds(720))
+            await Theme.pause(0.72)
             isSettled = isOpen
         }
     }
@@ -165,9 +165,9 @@ struct DetailView: View {
         still.disablesAnimations = true
         withTransaction(still) { angle = 0 }
         Task {
-            try? await Task.sleep(for: .milliseconds(20))
+            await Theme.pause(0.02)
             isOpen = false
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 300 : 620))
+            await Theme.pause(reduceMotion ? 0.3 : 0.62)
             onClosed()
             finish?()
         }

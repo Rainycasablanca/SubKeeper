@@ -25,7 +25,7 @@ struct SubscriptionsPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
                     if isSearching { searchField } else {
-                        Text(L10n.t("一年 \(Money.whole(monthly * 12, code: baseCurrency))", "\(Money.whole(monthly * 12, code: baseCurrency)) a year")).pageCaption()
+                        Text(L10n.t("一年约 \(Money.whole(monthly * 12, code: baseCurrency))", "About \(Money.whole(monthly * 12, code: baseCurrency)) a year")).pageCaption()
                         Spacer(minLength: 0)
                     }
                     CircleButton(symbol: isSearching ? "xmark" : "magnifyingglass", label: isSearching ? L10n.t("取消搜索", "Cancel search") : L10n.t("搜索", "Search")) {

@@ -226,21 +226,10 @@ private struct CardTemplateTile: View {
                 CardFace(icon: template.icon, width: proxy.size.width)
             }
             .aspectRatio(1.586, contentMode: .fit)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(template.name)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(2, reservesSpace: true)
-                    .multilineTextAlignment(.leading)
-                Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.secondary)
-            }
+            TemplateCaption(template: template, alignment: .leading)
         }
-        .foregroundStyle(.primary)
         .padding(14)
         .templateTile()
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -250,26 +239,43 @@ private struct ServiceTemplateTile: View {
     var body: some View {
         VStack(spacing: Theme.Space.m) {
             IconTile(icon: template.icon, colorHex: template.colorHex, size: 60)
-            VStack(spacing: 2) {
-                Text(template.name)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(2, reservesSpace: true)
-                    .multilineTextAlignment(.center)
-                Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+            TemplateCaption(template: template, alignment: .center)
         }
-        .foregroundStyle(.primary)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 6)
         .padding(.top, 20)
-        .padding(.bottom, 14)
+        .padding(.bottom, 12)
         .templateTile()
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Name and price. A short name leaves its spare line at the bottom, so the two always stay together.
+private struct TemplateCaption: View {
+    let template: ServiceTemplate
+    let alignment: HorizontalAlignment
+
+    var body: some View {
+        // Three invisible lines set the height; the text sits at their top.
+        Text(verbatim: " \n \n ")
+            .font(.footnote)
+            .frame(maxWidth: .infinity)
+            .hidden()
+            .overlay(alignment: Alignment(horizontal: alignment, vertical: .top)) {
+                VStack(alignment: alignment, spacing: 2) {
+                    Text(template.name)
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(2)
+                        .multilineTextAlignment(alignment == .leading ? .leading : .center)
+                        .foregroundStyle(Color.primary)
+                    Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .accessibilityElement(children: .combine)
     }
 }
 

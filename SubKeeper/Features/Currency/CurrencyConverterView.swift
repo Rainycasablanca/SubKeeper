@@ -87,7 +87,7 @@ struct CurrencyConverterView: View {
     private func currencyPicker(_ title: String, selection: Binding<String>) -> some View {
         Picker(title, selection: selection) {
             ForEach(CurrencyCatalog.currencies) { currency in
-                Text("\(currency.code) · \(currency.name)").tag(currency.code)
+                Text(currency.name).tag(currency.code)
             }
         }
     }

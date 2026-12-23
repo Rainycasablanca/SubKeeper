@@ -97,7 +97,7 @@ struct OverviewPage: View {
         guard !names.isEmpty else { return (lead, opening + L10n.t("。", ".")) }
         let listed = names.prefix(3).joined(separator: L10n.t("、", ", "))
         let more = names.count > 3 ? L10n.t("等", " and more") : ""
-        return (lead, opening + L10n.t("，\n月底前还有 \(listed)\(more)。", ", then \(listed)\(more) by the end of the month."))
+        return (lead, opening + L10n.t("，\n月底前还有 \(listed)\(more)。", ", then \(listed)\(more)."))
     }
 
     // MARK: - Year
@@ -140,7 +140,7 @@ struct OverviewPage: View {
         } label: {
             Text(baseCurrency)
                 .font(.callout.weight(.medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary)
                 .padding(.horizontal, Theme.Space.l)
                 .frame(height: 44)
                 .contentShape(Capsule())
@@ -191,12 +191,12 @@ private struct UpcomingShelf: View {
     private func show(_ id: UUID?, _ scroller: ScrollViewProxy) {
         guard let id else { return }
         Task {
-            try? await Task.sleep(for: .milliseconds(560))
+            await Theme.pause(0.56)
             if let charge = charges.first(where: { $0.subscription.id == id }) {
                 withAnimation(Theme.Motion.calm) { scroller.scrollTo(charge.id, anchor: .center) }
-                try? await Task.sleep(for: .milliseconds(320))
+                await Theme.pause(0.32)
                 withAnimation(Theme.Motion.pop) { popped = id }
-                try? await Task.sleep(for: .milliseconds(180))
+                await Theme.pause(0.18)
                 withAnimation(Theme.Motion.pop) { popped = nil }
             }
             deck.justAdded = nil
@@ -319,7 +319,7 @@ private struct YearBars: View {
         .onChange(of: deck.isRevealed, initial: true) { _, isRevealed in
             guard isRevealed, !hasGrown else { return }
             Task {
-                try? await Task.sleep(for: .milliseconds(260))
+                await Theme.pause(0.26)
                 hasGrown = true
             }
         }

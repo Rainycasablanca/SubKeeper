@@ -75,9 +75,9 @@ struct IslandToast: View {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.pop) { isOpen = true }
         withAnimation(.easeOut(duration: 0.45).delay(0.25)) { ring = 1 }
         withAnimation(.easeOut(duration: 0.22).delay(0.6)) { check = 1 }
-        try? await Task.sleep(for: .seconds(2.3))
+        await Theme.pause(2.3)
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.flow) { isOpen = false }
-        try? await Task.sleep(for: .seconds(0.4))
+        await Theme.pause(0.4)
         message = nil
     }
 }

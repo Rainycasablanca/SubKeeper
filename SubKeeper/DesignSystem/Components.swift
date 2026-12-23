@@ -310,7 +310,8 @@ struct CircleLabel: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(.primary)
+            // Not `.primary`: inside a menu that would mean the accent color.
+            .foregroundStyle(Color.primary)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: 44, height: 44)
             .contentShape(Circle())

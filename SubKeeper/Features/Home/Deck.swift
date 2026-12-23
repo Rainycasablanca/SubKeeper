@@ -82,7 +82,7 @@ final class Deck {
         let travelling = Set(next.flatMap { [old.key($0.id), tab.key($0.id)] })
         hidden = travelling
         landing = Task {
-            try? await Task.sleep(for: .seconds(0.9 + Double(next.count) * 0.028))
+            await Theme.pause(0.9 + Double(next.count) * 0.028)
             guard !Task.isCancelled else { return }
             hidden.subtract(travelling)
             flights = []

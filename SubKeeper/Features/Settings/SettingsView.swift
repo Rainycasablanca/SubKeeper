@@ -154,7 +154,7 @@ struct SettingsView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.t("订阅管家", "SubKeeper")).font(.title3.weight(.semibold))
-                Text(L10n.t("版本 \(version)，\(subscriptions.count) 个订阅", "Version \(version), \(subscriptions.count) subscriptions"))
+                Text(L10n.t("版本 \(version)，\(activeCount) 个订阅", "Version \(version), \(activeCount) subscriptions"))
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondary)
                 Text(L10n.t("所有数据只保存在这台设备上", "All data stays on this device"))
@@ -166,6 +166,7 @@ struct SettingsView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var activeCount: Int { subscriptions.filter { !$0.isPaused }.count }
     private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
 
     /// Says whether reminders can arrive, or offers the one step that turns them on.

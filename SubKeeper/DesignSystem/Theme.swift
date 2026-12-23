@@ -22,6 +22,11 @@ enum Theme {
         static let flyY = Animation.spring(response: 0.51, dampingFraction: 0.78)
     }
 
+    /// Waits between two steps of an animation.
+    static func pause(_ seconds: Double) async {
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+
     /// Spacing scale. Inside a group use the small steps, between groups the large ones.
     enum Space {
         static let xs: CGFloat = 4
