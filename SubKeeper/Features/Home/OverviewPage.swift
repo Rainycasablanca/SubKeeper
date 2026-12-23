@@ -44,7 +44,7 @@ struct OverviewPage: View {
             }
             .padding(.horizontal, 20)
 
-            UpcomingShelf(charges: shelf, open: open).padding(.top, 14).entrance(3)
+            UpcomingShelf(charges: shelf, width: width, open: open).padding(.top, 14).entrance(3)
 
             yearTile.padding(.horizontal, 20).entrance(4)
         }
@@ -155,18 +155,30 @@ struct OverviewPage: View {
 /// The next payments, each shown like a product: name and date above, the thing itself below.
 private struct UpcomingShelf: View {
     let charges: [Charge]
+    let width: CGFloat
     let open: (Subscription, String) -> Void
     @Environment(Deck.self) private var deck
     @State private var popped: UUID?
 
+    private static let gap: CGFloat = 14
+
+    /// One or two payments fill the row. With more, the edge of the third shows that there is something to swipe to.
+    private var tileWidth: CGFloat {
+        switch charges.count {
+        case ...1: width - 40
+        case 2: (width - 40 - Self.gap) / 2
+        default: min((width - 20 - Self.gap * 2 - 28) / 2, 184)
+        }
+    }
+
     var body: some View {
         ScrollViewReader { scroller in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
+                HStack(spacing: Self.gap) {
                     ForEach(Array(charges.enumerated()), id: \.element.id) { index, charge in
                         // A weekly payment appears several times; only the first one is the icon that travels.
                         let isFirst = charges.firstIndex { $0.subscription.id == charge.subscription.id } == index
-                        ShelfTile(charge: charge, key: isFirst ? HomeTab.overview.key(charge.subscription.id) : "shelf|\(charge.id)", open: open)
+                        ShelfTile(charge: charge, key: isFirst ? HomeTab.overview.key(charge.subscription.id) : "shelf|\(charge.id)", width: tileWidth, open: open)
                             .scaleEffect(popped == charge.subscription.id ? 1.05 : 1)
                             .id(charge.id)
                             .scrollTransition(.interactive, axis: .horizontal) { content, phase in
@@ -207,6 +219,7 @@ private struct UpcomingShelf: View {
 private struct ShelfTile: View {
     let charge: Charge
     let key: String
+    let width: CGFloat
     let open: (Subscription, String) -> Void
 
     var body: some View {
@@ -228,7 +241,7 @@ private struct ShelfTile: View {
             }
             .padding(18)
             .padding(.bottom, 4)
-            .frame(width: 172, height: 208, alignment: .topLeading)
+            .frame(width: width, height: 204, alignment: .topLeading)
             .tile()
         }
         .buttonStyle(PressableStyle())

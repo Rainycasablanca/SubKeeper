@@ -20,6 +20,13 @@ enum Theme {
         /// Travelling icons: sideways and downward ride different springs, which bends the path.
         static let flyX = Animation.spring(response: 0.48, dampingFraction: 0.92)
         static let flyY = Animation.spring(response: 0.51, dampingFraction: 0.78)
+        /// A card coming up out of the wallet. It stands still at the top, where it changes hands.
+        static let rise = Animation.timingCurve(0.16, 0.8, 0.3, 1, duration: riseTime)
+        static let riseTime = 0.28
+        /// The way back home. Unlike a spring it ends at a known moment, when the original takes over again.
+        static let homeX = Animation.timingCurve(0.45, 0, 0.2, 1, duration: homeTime)
+        static let homeY = Animation.timingCurve(0.32, 0, 0.16, 1, duration: homeTime)
+        static let homeTime = 0.46
     }
 
     /// Waits between two steps of an animation.

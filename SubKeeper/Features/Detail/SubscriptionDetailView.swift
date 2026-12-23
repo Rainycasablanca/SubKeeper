@@ -31,10 +31,19 @@ struct DetailView: View {
     @State private var rest: CGRect?
     @State private var live = LiveFrame()
     @State private var isScrolled = false
+    /// How far a finger from the left edge has dragged the page along.
+    @State private var pull: CGSize = .zero
+    @GestureState private var grip = Grip.undecided
+    /// Counts the taps on the object. Each one turns a card over once more.
+    @State private var taps = 0
+    @State private var isSquashed = false
     @State private var isEditing = false
     @State private var isConfirmingDelete = false
 
     private final class LiveFrame { var value: CGRect = .zero }
+
+    /// The first few points of a drag decide whether it goes back or just scrolls.
+    private enum Grip { case undecided, back, other }
 
     /// The space the object has to itself.
     private enum Stage {
@@ -52,6 +61,9 @@ struct DetailView: View {
         _subscription = Bindable(request.subscription)
     }
 
+    /// 0 at rest, 1 when the page is as good as gone.
+    private var pulled: CGFloat { min(pull.width / 240, 1) }
+
     private var isCard: Bool { BrandLogo.cardImage(for: subscription.icon) != nil }
     private var objectSize: CGSize {
         guard isCard else { return CGSize(width: 148, height: 148) }
@@ -65,7 +77,8 @@ struct DetailView: View {
             Theme.page.ignoresSafeArea()
                 .opacity(isOpen ? 1 : 0)
                 .animation(.easeOut(duration: 0.3), value: isOpen)
-            ambience
+                .opacity(1 - pulled * 0.8)
+            ambience.opacity(1 - pulled)
             ScrollView {
                 VStack(spacing: 0) {
                     object.frame(height: Stage.height).frame(maxWidth: .infinity).padding(.top, Stage.top).zIndex(1)
@@ -78,23 +91,29 @@ struct DetailView: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, Theme.Space.xl)
+                    // Only the object stays in hand; the words around it let go.
+                    .opacity(1 - pulled * 1.4)
+                    .blur(radius: pulled * 9)
+                    .offset(x: pull.width * 0.2)
                 }
                 .frame(maxWidth: HomeView.maxWidth)
                 .frame(maxWidth: .infinity)
             }
+            .scrollDisabled(grip == .back)
             .scrollClipDisabled()
             .screenshotAnchor()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .softTopEdge(height: 64, isVisible: isScrolled && isOpen)
-            topBar
+            topBar.opacity(1 - pulled * 2)
         }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded { value in
-                if value.startLocation.x < 34, value.translation.width > 70 { close() }
-            }
-        )
+        .simultaneousGesture(swipeBack)
+        .onChange(of: grip) { _, grip in
+            // The finger let go, or the system took over.
+            if grip == .undecided, pull != .zero { withAnimation(Theme.Motion.flow) { pull = .zero } }
+        }
         // The object lands with a soft tap.
         .sensoryFeedback(.impact(flexibility: .soft), trigger: isSettled) { _, hasLanded in hasLanded }
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { close() }
         .sheet(isPresented: $isEditing) {
@@ -108,8 +127,37 @@ struct DetailView: View {
             Text(L10n.t("删除后无法恢复。", "This can't be undone."))
         }
         #if DEBUG
-        .onReceive(NotificationCenter.default.publisher(for: Self.closeForDemo)) { _ in close() }
+        .onReceive(NotificationCenter.default.publisher(for: Self.closeForDemo)) { note in
+            let step = note.object as? String
+            Task {
+                if step == "tap" { return tap() }
+                if step == "pull" {
+                    withAnimation(.easeOut(duration: 0.5)) { pull = CGSize(width: 130, height: 46) }
+                    await Theme.pause(0.55)
+                    withAnimation(Theme.Motion.flow) { pull = .zero }
+                }
+                close()
+            }
+        }
         #endif
+    }
+
+    /// The way back everyone knows, only that the object itself comes along with the finger.
+    private var swipeBack: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($grip) { value, grip, _ in
+                guard grip == .undecided else { return }
+                let (across, along) = (value.translation.width, abs(value.translation.height))
+                grip = value.startLocation.x < 30 && across > along ? .back : .other
+            }
+            .onChanged { value in
+                guard grip == .back, isOpen, !reduceMotion else { return }
+                pull = CGSize(width: max(value.translation.width, 0), height: value.translation.height)
+            }
+            .onEnded { value in
+                guard value.startLocation.x < 30, reduceMotion || pull != .zero else { return }
+                if value.translation.width > 110 || value.predictedEndTranslation.width > 230 { close() }
+            }
     }
 
     // MARK: - The object
@@ -126,7 +174,7 @@ struct DetailView: View {
             }
             .overlay {
                 if let rest {
-                    let source = deck.frames[request.sourceKey]?.offsetBy(dx: 0, dy: -request.lift)
+                    let source = reduceMotion ? nil : deck.frames[request.sourceKey]?.offsetBy(dx: 0, dy: -request.lift)
                     let start = source ?? rest.insetBy(dx: rest.width * 0.15, dy: rest.height * 0.15)
                     face(size)
                         .saturation(subscription.isPaused ? 0 : 1)
@@ -134,9 +182,11 @@ struct DetailView: View {
                         .rotationEffect(.degrees(isOpen ? 0 : request.turn))
                         .scaleEffect(isOpen ? 1 : start.width / max(rest.width, 1))
                         .offset(y: isOpen ? 0 : start.midY - rest.midY)
-                        .animation(isOpen && !isCard ? Theme.Motion.flyY : Theme.Motion.calm, value: isOpen)
+                        .animation(!isOpen ? Theme.Motion.homeY : isCard ? Theme.Motion.calm : Theme.Motion.flyY, value: isOpen)
                         .offset(x: isOpen ? 0 : start.midX - rest.midX)
-                        .animation(Theme.Motion.flyX, value: isOpen)
+                        .animation(isOpen ? Theme.Motion.flyX : Theme.Motion.homeX, value: isOpen)
+                        .scaleEffect(1 - 0.16 * pulled)
+                        .offset(x: pull.width * 0.7, y: pull.height * 0.7)
                 }
             }
             .accessibilityHidden(true)
@@ -144,13 +194,28 @@ struct DetailView: View {
 
     @ViewBuilder
     private func face(_ size: CGSize) -> some View {
-        FloatingObject(isActive: isSettled, cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) {
+        FloatingObject(isActive: isSettled, isRaised: isOpen, groundShadow: isCard ? 0.18 : 0,
+                       cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) {
             if isCard {
                 CardFlip(angle: angle, width: size.width) { CardArt(icon: subscription.icon, width: size.width) }
                     .animation(.spring(response: 0.72, dampingFraction: 0.86), value: angle)
             } else {
                 IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: size.width)
+                    .scaleEffect(isSquashed ? 0.9 : 1)
             }
+        }
+        .onTapGesture { tap() }
+    }
+
+    /// Just for fun: a card turns over in the air, an app icon bounces.
+    private func tap() {
+        guard isSettled, !reduceMotion else { return }
+        taps += 1
+        guard !isCard else { return angle += 360 }
+        Task {
+            withAnimation(.easeOut(duration: 0.1)) { isSquashed = true }
+            await Theme.pause(0.1)
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.42)) { isSquashed = false }
         }
     }
 
@@ -171,13 +236,10 @@ struct DetailView: View {
         guard isOpen else { return }
         rest = live.value
         isSettled = false
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) { angle = 0 }
         Task {
             await Theme.pause(0.02)
             isOpen = false
-            await Theme.pause(reduceMotion ? 0.3 : 0.62)
+            await Theme.pause(reduceMotion ? 0.3 : Theme.Motion.homeTime)
             onClosed()
             finish?()
         }

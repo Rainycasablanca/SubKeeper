@@ -21,8 +21,8 @@ struct IslandToast: View {
 
     private var openWidth: CGFloat { min(width - 28, 372) }
     private var hasIsland: Bool { topInset >= 55 }
-    /// The island sits a little lower on the newer, taller status bars.
-    private var islandTop: CGFloat { topInset >= 61 ? 14 : 11 }
+    /// The island starts this far above the content, on every phone that has one.
+    private static let islandRise: CGFloat = 48
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -45,7 +45,7 @@ struct IslandToast: View {
                 .frame(width: isOpen ? openWidth : hasIsland ? 124 : 180, height: isOpen ? 80 : 36)
                 .background(.black, in: Capsule())
                 .clipShape(Capsule())
-                .offset(y: hasIsland ? islandTop - topInset : isOpen ? 6 : -140)
+                .offset(y: hasIsland ? -Self.islandRise : isOpen ? 6 : -140)
                 .environment(\.colorScheme, .dark)
                 .accessibilityElement(children: .combine)
                 .task(id: message.id) { await play() }

@@ -4,6 +4,10 @@ import SwiftUI
 /// Something you could pick up: it leans with the phone and with a finger, and light runs across it.
 struct FloatingObject<Content: View>: View {
     let isActive: Bool
+    /// Off while it still lies in its old place: the shadow there has to match the original.
+    let isRaised: Bool
+    /// Shadow in the old place. An app icon brings its own.
+    let groundShadow: Double
     let cornerRadius: CGFloat
     /// How strongly light plays on it. A metal card more than a plastic icon.
     let gloss: Double
@@ -24,7 +28,7 @@ struct FloatingObject<Content: View>: View {
                         .allowsHitTesting(false)
                 }
                 .compositingGroup()
-                .shadow(color: .black.opacity(0.24), radius: 26, x: -lean.x * strength * 0.5, y: 20)
+                .shadow(color: .black.opacity(isRaised ? 0.24 : groundShadow), radius: isRaised ? 26 : 9, x: -lean.x * strength * 0.5, y: isRaised ? 20 : 3)
                 .modifier(Lean(x: lean.x, y: lean.y, strength: strength))
         }
         .rotation3DEffect(.degrees(drag.width), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
@@ -106,33 +110,51 @@ private struct Sheen: View {
 /// How the phone is held, relative to how it was held a moment ago.
 @MainActor
 final class TiltSource {
-    private let manager = CMMotionManager()
+    /// Core Motion wants a single manager per app. It runs as long as anything on screen leans.
+    private static let manager = CMMotionManager()
+    private static var users = 0
+
+    private var isRunning = false
     private var began = Date.now
     private var rest: (x: Double, y: Double)?
+    private var last: (x: Double, y: Double) = (0, 0)
 
+    /// Starting again while running makes the current way of holding the phone the new level.
     func start() {
         began = .now
         rest = nil
-        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
-        manager.deviceMotionUpdateInterval = 1.0 / 60
-        manager.startDeviceMotionUpdates()
+        last = (0, 0)
+        guard !isRunning, Self.manager.isDeviceMotionAvailable else { return }
+        isRunning = true
+        Self.users += 1
+        guard !Self.manager.isDeviceMotionActive else { return }
+        Self.manager.deviceMotionUpdateInterval = 1.0 / 60
+        Self.manager.startDeviceMotionUpdates()
     }
 
-    func stop() { manager.stopDeviceMotionUpdates() }
+    func stop() {
+        guard isRunning else { return }
+        isRunning = false
+        Self.users -= 1
+        if Self.users == 0 { Self.manager.stopDeviceMotionUpdates() }
+    }
 
     /// Degrees around the vertical and the horizontal axis. Without a sensor the object sways gently, if asked to.
     func lean(at date: Date, swaysWithoutSensor: Bool = true) -> (x: Double, y: Double) {
-        guard let gravity = manager.deviceMotion?.gravity else {
+        guard Self.manager.isDeviceMotionAvailable else {
             guard swaysWithoutSensor else { return (0, 0) }
             let time = date.timeIntervalSince(began)
             return (sin(time * 0.9) * 11, sin(time * 0.63) * 6)
         }
+        // Before the first reading and after the last one, it stays as it is.
+        guard isRunning, let gravity = Self.manager.deviceMotion?.gravity else { return last }
         var rest = self.rest ?? (x: gravity.x, y: gravity.y)
         // The resting position follows slowly, so any way of holding the phone becomes level again.
         rest.x += (gravity.x - rest.x) * 0.012
         rest.y += (gravity.y - rest.y) * 0.012
         self.rest = rest
-        return (min(max((gravity.x - rest.x) * 62, -20), 20), min(max((gravity.y - rest.y) * 48, -14), 14))
+        last = (min(max((gravity.x - rest.x) * 62, -20), 20), min(max((gravity.y - rest.y) * 48, -14), 14))
+        return last
     }
 }
 

@@ -46,6 +46,8 @@ struct SubscriptionsPage: View {
 
                 if !contents.cards.isEmpty {
                     WalletView(cards: contents.cards, currency: baseCurrency, width: width - 40, openCard: openCard, menu: menu)
+                        // Fades in as one thing. Otherwise the cards would shine through the list in front of them.
+                        .compositingGroup()
                         .padding(.top, Theme.Space.l)
                         .entrance(3)
                 }
@@ -195,13 +197,18 @@ struct WalletView<MenuContent: View>: View {
             hasRisen = true
             if !reduceMotion { tilt.start() }
         }
+        .onChange(of: deck.lifted) { _, lifted in
+            // Begins level again, so the cards don't jump when the pulled one is back.
+            if lifted == nil, !reduceMotion { tilt.start() }
+        }
         .onDisappear { tilt.stop() }
     }
 
     private var fan: some View {
         // Tilting the phone lets the cards slide against each other, as they do in a real wallet.
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || deck.lifted != nil)) { timeline in
-            fanned(leaning: tilt.lean(at: timeline.date, swaysWithoutSensor: false))
+            // Level while a card is out: it takes off and lands exactly where it stands in the wallet.
+            fanned(leaning: deck.lifted == nil ? tilt.lean(at: timeline.date, swaysWithoutSensor: false) : (0, 0))
         }
         .frame(maxWidth: .infinity, alignment: .top)
     }
@@ -285,8 +292,8 @@ struct WalletView<MenuContent: View>: View {
 enum Wallet {
     /// Small enough that the issuers' own pictures stay sharp.
     static let cardWidth: CGFloat = 196
-    /// How far a card slides up before it leaves the wallet.
-    static let lift: CGFloat = 92
+    /// How far a card slides up before it leaves. Far enough to be clear of the cards in front of it.
+    static let lift: CGFloat = 146
 
     static func key(_ id: UUID) -> String { "wallet|\(id)" }
 

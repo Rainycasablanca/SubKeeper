@@ -39,8 +39,9 @@ struct AddSubscriptionFlow: View {
     /// Sections in catalog order; cards are split by issuer.
     private var sections: [Section] {
         var result: [Section] = []
+        let found = Dictionary(grouping: matches, by: \.category)
         for category in SubscriptionCategory.allCases {
-            for template in matches where template.category == category {
+            for template in found[category] ?? [] {
                 if let index = result.firstIndex(where: { $0.category == category && $0.group == template.group }) {
                     result[index].templates.append(template)
                 } else {
@@ -61,6 +62,7 @@ struct AddSubscriptionFlow: View {
     private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.m, alignment: .top)]
 
     var body: some View {
+        let sections = self.sections
         NavigationStack {
             ScrollViewReader { scroller in
                 ScrollView {
@@ -87,7 +89,7 @@ struct AddSubscriptionFlow: View {
                                 }
                             }
                         }
-                        custom
+                        custom(isOnlyChoice: sections.isEmpty)
                     }
                     .padding(.horizontal, 20)
                     .padding(.bottom, Theme.Space.xxl)
@@ -157,12 +159,12 @@ struct AddSubscriptionFlow: View {
         issuer = nil
     }
 
-    private var custom: some View {
+    private func custom(isOnlyChoice: Bool) -> some View {
         NavigationLink {
             editor(for: customDraft)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(sections.isEmpty ? L10n.t("没有找到“\(searchText)”", "No results for “\(searchText)”") : L10n.t("没有你要的？", "Can't find it?"))
+                Text(isOnlyChoice ? L10n.t("没有找到“\(searchText)”", "No results for “\(searchText)”") : L10n.t("没有你要的？", "Can't find it?"))
                     .font(.headline)
                 Text(L10n.t("自己填一个：房租、话费、任何定期支出都可以", "Enter your own: rent, phone bills, any recurring cost"))
                     .font(.subheadline)
@@ -172,7 +174,7 @@ struct AddSubscriptionFlow: View {
             .card(padding: 20)
         }
         .buttonStyle(PressableStyle())
-        .padding(.top, sections.isEmpty ? Theme.Space.xl : 0)
+        .padding(.top, isOnlyChoice ? Theme.Space.xl : 0)
     }
 
     private func link(to template: ServiceTemplate, @ViewBuilder label: () -> some View) -> some View {

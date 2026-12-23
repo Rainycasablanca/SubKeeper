@@ -85,5 +85,27 @@ struct RootView: View {
         guard UserDefaults.standard.bool(forKey: "seedSampleData") else { return }
         try? context.delete(model: Subscription.self)
         SampleData.insert(into: context)
+        #if DEBUG
+        varySampleData()
+        #endif
     }
+
+    #if DEBUG
+    /// `-sampleLimit 1` shows someone who has just begun, `-sampleCards 7` someone who collects credit cards.
+    private func varySampleData() {
+        let limit = UserDefaults.standard.integer(forKey: "sampleLimit")
+        if limit > 0, let all = try? context.fetch(FetchDescriptor<Subscription>()) {
+            let kept = Set(SampleData.make().prefix(limit).map(\.name))
+            for subscription in all where !kept.contains(subscription.name) { context.delete(subscription) }
+        }
+        let count = UserDefaults.standard.integer(forKey: "sampleCards")
+        let faces = ServiceTemplate.all.filter { $0.category == .card }
+        for index in 0..<max(count, 0) {
+            let card = SubscriptionDraft(template: faces[index * faces.count / count]).makeSubscription()
+            card.startDate = Calendar.current.date(byAdding: .day, value: 9 * index - 200, to: .now) ?? .now
+            context.insert(card)
+        }
+        try? context.save()
+    }
+    #endif
 }

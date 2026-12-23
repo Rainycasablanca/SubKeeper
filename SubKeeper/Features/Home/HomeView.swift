@@ -146,9 +146,9 @@ struct HomeView: View {
         let key = Wallet.key(subscription.id)
         guard detail == nil, deck.lifted == nil else { return }
         guard !reduceMotion else { return open(subscription, key: key) }
-        withAnimation(Theme.Motion.flow) { deck.lifted = subscription.id }
+        withAnimation(Theme.Motion.rise) { deck.lifted = subscription.id }
         Task {
-            await Theme.pause(0.21)
+            await Theme.pause(Theme.Motion.riseTime)
             detail = DetailRequest(subscription: subscription, sourceKey: key, lift: Wallet.lift, turn: turn)
         }
     }
@@ -156,7 +156,7 @@ struct HomeView: View {
     private func finishClosing(_ request: DetailRequest) {
         deck.hidden.remove(request.sourceKey)
         detail = nil
-        withAnimation(Theme.Motion.calm) { deck.lifted = nil }
+        withAnimation(Theme.Motion.flow) { deck.lifted = nil }
     }
 
     // MARK: - Adding
@@ -232,14 +232,20 @@ struct HomeView: View {
     private func demo() async {
         let bounds = CGRect(x: 0, y: 0, width: 440, height: 860)
         await Theme.pause(1.2)
+        if let first = Charges.near(subscriptions).first?.subscription { open(first, key: HomeTab.overview.key(first.id)) }
+        await Theme.pause(1.8)
+        NotificationCenter.default.post(name: DetailView.closeForDemo, object: "pull")
+        await Theme.pause(1.6)
         go(to: .calendar, bounds: bounds)
         await Theme.pause(1.3)
         go(to: .subscriptions, bounds: bounds)
         await Theme.pause(1.4)
         if let firstCard { openCard(firstCard, turn: Wallet.turn(0, of: 2)) }
         await Theme.pause(2)
+        NotificationCenter.default.post(name: DetailView.closeForDemo, object: "tap")
+        await Theme.pause(1)
         NotificationCenter.default.post(name: DetailView.closeForDemo, object: nil)
-        await Theme.pause(1.5)
+        await Theme.pause(1.4)
         go(to: .overview, bounds: bounds)
         await Theme.pause(1.2)
         if let template = ServiceTemplate.all.first(where: { $0.name == "Disney+" }) {
