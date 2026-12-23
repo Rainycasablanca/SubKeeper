@@ -138,17 +138,18 @@ struct HomeView: View {
 
     private func open(_ subscription: Subscription, key: String) {
         guard detail == nil else { return }
-        detail = DetailRequest(subscription: subscription, sourceKey: key, lift: 0)
+        detail = DetailRequest(subscription: subscription, sourceKey: key)
     }
 
     /// A card first slides up out of the wallet, then takes off from there.
-    private func openCard(_ subscription: Subscription, key: String) {
+    private func openCard(_ subscription: Subscription, turn: Double) {
+        let key = Wallet.key(subscription.id)
         guard detail == nil, deck.lifted == nil else { return }
         guard !reduceMotion else { return open(subscription, key: key) }
         withAnimation(Theme.Motion.flow) { deck.lifted = subscription.id }
         Task {
             try? await Task.sleep(for: .milliseconds(210))
-            detail = DetailRequest(subscription: subscription, sourceKey: key, lift: WalletKeys.lift)
+            detail = DetailRequest(subscription: subscription, sourceKey: key, lift: Wallet.lift, turn: turn)
         }
     }
 
@@ -236,7 +237,7 @@ struct HomeView: View {
         await rest(2.5)
         go(to: .subscriptions, bounds: bounds)
         await rest(2.5)
-        if let firstCard { openCard(firstCard, key: WalletKeys.key(firstCard.id)) }
+        if let firstCard { openCard(firstCard, turn: 0) }
         await rest(4)
         NotificationCenter.default.post(name: DetailView.closeForDemo, object: nil)
         await rest(2)

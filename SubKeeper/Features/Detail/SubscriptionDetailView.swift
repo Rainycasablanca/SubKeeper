@@ -6,8 +6,9 @@ struct DetailRequest: Identifiable {
     let subscription: Subscription
     /// The icon or card on the page below that this one grows out of.
     let sourceKey: String
-    /// How far that card had already been pulled up.
-    let lift: CGFloat
+    /// How far that card had already been pulled up, and how it was leaning.
+    var lift: CGFloat = 0
+    var turn: Double = 0
 }
 
 /// One subscription up close. The icon or card flies in from where it was tapped, and back again.
@@ -120,6 +121,7 @@ struct DetailView: View {
                     face(size)
                         .saturation(subscription.isPaused ? 0 : 1)
                         .opacity(source == nil && !isOpen ? 0 : 1)
+                        .rotationEffect(.degrees(isOpen ? 0 : request.turn))
                         .scaleEffect(isOpen ? 1 : start.width / max(rest.width, 1))
                         .offset(y: isOpen ? 0 : start.midY - rest.midY)
                         .animation(isOpen && !isCard ? Theme.Motion.flyY : Theme.Motion.calm, value: isOpen)

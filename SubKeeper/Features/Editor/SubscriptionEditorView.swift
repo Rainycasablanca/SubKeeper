@@ -192,7 +192,7 @@ struct SubscriptionEditorView: View {
         VStack(spacing: Theme.Space.xs) {
             Group {
                 if BrandLogo.cardImage(for: draft.icon) != nil {
-                    CardArt(icon: draft.icon, width: min(CardArt.displayWidth(for: draft.icon), 264))
+                    CardArt(icon: draft.icon, width: min(CardArt.displayWidth(for: draft.icon), 220))
                         .shadow(color: .black.opacity(0.2), radius: 18, y: 12)
                 } else {
                     IconTile(icon: draft.icon, colorHex: draft.colorHex, size: 104)

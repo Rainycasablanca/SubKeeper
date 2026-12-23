@@ -181,10 +181,10 @@ struct CardArt: View {
 
     static func height(for width: CGFloat) -> CGFloat { width / 1.586 }
 
-    /// Some issuers only publish a small picture, which is shown smaller instead of being blown up into a blur.
+    /// Never larger than the issuer's own picture can take without going soft.
     static func displayWidth(for icon: String) -> CGFloat {
         guard let image = BrandLogo.cardImage(for: icon) else { return 0 }
-        return min(max(image.size.width * image.scale / 1.45, 250), 320)
+        return min(max(image.size.width * image.scale / 1.6, 190), 256)
     }
 
     var body: some View {

@@ -5,7 +5,8 @@ struct SubscriptionsPage: View {
     let subscriptions: [Subscription]
     let width: CGFloat
     let open: (Subscription, String) -> Void
-    let openCard: (Subscription, String) -> Void
+    /// The card and how far it leans in the wallet.
+    let openCard: (Subscription, Double) -> Void
     let onTogglePause: (Subscription) -> Void
     let onDelete: (Subscription) -> Void
 
@@ -167,88 +168,129 @@ struct SubscriptionsPage: View {
 
 // MARK: - Wallet
 
-/// Real cards standing in a pocket. The pocket's front hides their lower half.
+/// Real cards tucked in behind the list of their fees, fanned out a little. Tapping a line pulls its card out.
 struct WalletView<MenuContent: View>: View {
     let cards: [Subscription]
     let currency: String
     let width: CGFloat
-    let openCard: (Subscription, String) -> Void
+    /// The card and how far it leans in the wallet.
+    let openCard: (Subscription, Double) -> Void
     @ViewBuilder let menu: (Subscription) -> MenuContent
 
     @Environment(Deck.self) private var deck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hasRisen = false
 
-    private var strip: CGFloat { cards.count > 5 ? 42 : 52 }
-    private let pocket: CGFloat = 98
+    /// How much of each card shows above the list. The rest stands behind it.
+    private let peek: CGFloat = 78
 
     var body: some View {
-        let face = width - 28
-        let cardHeight = face / 1.586
-        let height = CGFloat(cards.count - 1) * strip + cardHeight + 9
-        ZStack(alignment: .top) {
-            UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 28, bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous)
-                .fill(Theme.fill)
-                .padding(.top, 34)
-            ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                let key = WalletKeys.key(card.id)
-                Button { openCard(card, key) } label: {
-                    CardArt(icon: card.icon, width: face)
-                        .shadow(color: .black.opacity(0.16), radius: 11, y: -5)
-                }
-                .buttonStyle(PressableStyle())
-                .contextMenu { menu(card) }
-                .opacity(deck.hidden.contains(key) ? 0 : 1)
-                .modifier(Shift(y: deck.lifted == card.id ? -WalletKeys.lift : 0).ignoredByLayout())
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { deck.frames[key] = $0 }
-                .modifier(Shift(y: hasRisen || reduceMotion ? 0 : cardHeight).ignoredByLayout())
-                .animation(Theme.Motion.pop.delay(0.12 + Double(cards.count - 1 - index) * 0.07), value: hasRisen)
-                .padding(.top, CGFloat(index) * strip)
-                .accessibilityLabel("\(card.name), \(Money.format(card.price, code: card.currencyCode))")
-            }
+        VStack(spacing: 0) {
+            fan.frame(height: peek, alignment: .top)
+            list
         }
-        .frame(width: width, height: height, alignment: .top)
-        // Cards may rise above the wallet but never show below it.
-        .mask(alignment: .bottom) {
-            UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous)
-                .frame(width: width + 80, height: height + 600)
-        }
-        .overlay(alignment: .bottom) { front }
+        .frame(width: width)
         .onAppear { hasRisen = true }
     }
 
-    private var front: some View {
+    private var fan: some View {
+        ZStack(alignment: .top) {
+            ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                let key = Wallet.key(card.id)
+                let turn = Wallet.turn(index, of: cards.count)
+                Button { openCard(card, turn) } label: {
+                    CardArt(icon: card.icon, width: Wallet.cardWidth)
+                        .shadow(color: .black.opacity(0.18), radius: 9, y: 3)
+                }
+                .buttonStyle(PressableStyle())
+                .contextMenu { menu(card) }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { deck.frames[key] = $0 }
+                .opacity(deck.hidden.contains(key) ? 0 : 1)
+                .modifier(Turn(degrees: turn).ignoredByLayout())
+                .modifier(Shift(y: deck.lifted == card.id ? -Wallet.lift : 0).ignoredByLayout())
+                .modifier(Shift(y: hasRisen || reduceMotion ? 0 : 66).ignoredByLayout())
+                .animation(Theme.Motion.pop.delay(0.14 + Double(index) * 0.06), value: hasRisen)
+                .offset(x: Wallet.slide(index, of: cards.count, width: width), y: Wallet.drop(index, of: cards.count))
+                .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    private var list: some View {
         let yearly = cards.reduce(0.0) { $0 + $1.yearlyCost(in: currency) }
-        let next = cards.compactMap { $0.nextPaymentDate() }.min()
-        return VStack(spacing: 3) {
+        return VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L10n.t("信用卡", "Credit cards"))
                 Spacer(minLength: Theme.Space.s)
-                Text(Money.whole(yearly, code: currency)).monospacedDigit()
+                Text(L10n.t("每年 \(Money.whole(yearly, code: currency))", "\(Money.whole(yearly, code: currency)) a year"))
+                    .font(.callout)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.secondary)
             }
             .font(.headline)
-            HStack(alignment: .firstTextBaseline) {
-                Text(next.map { L10n.t("\(cards.count) 张，下一笔 \(DateText.monthDayLong($0))", "\(cards.count) cards, next fee \(DateText.monthDayLong($0))") } ?? "")
-                Spacer(minLength: Theme.Space.s)
-                Text(L10n.t("每年", "a year"))
+            .lineLimit(1)
+            .frame(height: 54)
+            .accessibilityAddTraits(.isHeader)
+            ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                Button { openCard(card, Wallet.turn(index, of: cards.count)) } label: { line(card) }
+                    .buttonStyle(PressableStyle())
+                    .contextMenu { menu(card) }
             }
-            .font(.subheadline)
-            .foregroundStyle(Theme.secondary)
+        }
+        .padding(.horizontal, 18)
+        .tile()
+    }
+
+    private func line(_ card: Subscription) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(card.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+                Text(card.nextPaymentDate().map { L10n.t("\(card.cycle.title)，\(DateText.monthDayLong($0))", "\(card.cycle.title), \(DateText.monthDayLong($0))") } ?? card.cycle.title)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+            }
+            Spacer(minLength: Theme.Space.s)
+            Text(Money.format(card.price, code: card.currencyCode))
+                .font(.body.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .layoutPriority(1)
         }
         .lineLimit(1)
-        .padding(.horizontal, 20)
-        .frame(height: pocket)
-        .background(.regularMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 28, bottomTrailingRadius: 28, topTrailingRadius: 26, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 12, y: -6)
+        .frame(minHeight: 64)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilitySortPriority(1)
     }
 }
 
-enum WalletKeys {
+/// Where each card stands in the wallet.
+enum Wallet {
+    /// Small enough that the issuers' own pictures stay sharp.
+    static let cardWidth: CGFloat = 196
     /// How far a card slides up before it leaves the wallet.
-    static let lift: CGFloat = 140
+    static let lift: CGFloat = 92
+
     static func key(_ id: UUID) -> String { "wallet|\(id)" }
+
+    /// -1 for the first card, 1 for the last, 0 for a single one.
+    private static func place(_ index: Int, of count: Int) -> Double {
+        count < 2 ? 0 : Double(index) / Double(count - 1) * 2 - 1
+    }
+
+    static func turn(_ index: Int, of count: Int) -> Double { place(index, of: count) * min(5, 2.5 * Double(count - 1)) }
+
+    static func slide(_ index: Int, of count: Int, width: CGFloat) -> CGFloat {
+        let reach = min((width - cardWidth) / 2 - 10, 46 * CGFloat(max(count - 1, 0)))
+        return CGFloat(place(index, of: count)) * reach
+    }
+
+    /// The outer cards sit a little lower, as in a hand of cards.
+    static func drop(_ index: Int, of count: Int) -> CGFloat {
+        let place = place(index, of: count)
+        return 4 + CGFloat(place * place) * 5
+    }
 }
 
 // MARK: - Row

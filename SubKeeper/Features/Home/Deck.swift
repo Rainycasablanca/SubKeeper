@@ -105,6 +105,25 @@ struct Shift: GeometryEffect {
     }
 }
 
+/// Turns a view only while drawing, around its center.
+struct Turn: GeometryEffect {
+    var degrees: Double
+
+    var animatableData: Double {
+        get { degrees }
+        set { degrees = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let angle = CGFloat(degrees * .pi / 180)
+        return ProjectionTransform(
+            CGAffineTransform(translationX: size.width / 2, y: size.height / 2)
+                .rotated(by: angle)
+                .translatedBy(x: -size.width / 2, y: -size.height / 2)
+        )
+    }
+}
+
 /// Blocks of a page rise into focus one after the other.
 private struct Entrance: ViewModifier {
     let index: Int
