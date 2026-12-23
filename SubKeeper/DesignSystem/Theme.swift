@@ -161,6 +161,19 @@ extension View {
         modifier(CardBackground(padding: padding))
     }
 
+    /// For buttons that float at the bottom: what scrolls below them fades out instead of running underneath.
+    func fadesContentBehind(_ color: Color) -> some View {
+        background {
+            LinearGradient(
+                stops: [.init(color: color.opacity(0), location: 0), .init(color: color.opacity(0.92), location: 0.45), .init(color: color, location: 1)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .padding(.top, -36)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+    }
+
     /// Liquid Glass where the system has it, a plain material before that.
     @ViewBuilder
     func floatingGlass<S: Shape>(in shape: S) -> some View {

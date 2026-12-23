@@ -68,9 +68,10 @@ enum DateText {
         date.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale))
     }
 
-    /// 2月 / Feb
+    /// 2月 / February
     static func monthName(_ date: Date) -> String {
-        date.formatted(.dateTime.month(.wide).locale(L10n.locale))
+        // The wide Chinese form is 二月, which reads slower next to all the other figures.
+        date.formatted(.dateTime.month(L10n.isEnglish ? .wide : .abbreviated).locale(L10n.locale))
     }
 
     static func yearNumber(_ date: Date) -> String {

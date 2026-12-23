@@ -185,6 +185,8 @@ struct SubscriptionEditorView: View {
                 .padding(.horizontal, 24)
                 .padding(.vertical, Theme.Space.s)
                 .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .fadesContentBehind(Theme.canvas)
             }
         }
         .onAppear {

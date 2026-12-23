@@ -350,16 +350,7 @@ struct RiverHome: View {
         .padding(.vertical, Theme.Space.s)
         .frame(width: width)
         .frame(maxWidth: .infinity)
-        .background {
-            // Text fades out before it reaches the buttons instead of running underneath them.
-            LinearGradient(
-                stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page.opacity(0.92), location: 0.55), .init(color: Theme.page, location: 1)],
-                startPoint: .top, endPoint: .bottom
-            )
-            .padding(.top, -36)
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-        }
+        .fadesContentBehind(Theme.page)
     }
 
     private var searchBar: some View {
@@ -430,14 +421,17 @@ struct RiverHome: View {
 
     private func emptyState(size: CGSize, width: CGFloat) -> some View {
         let center = width * 0.42
+        // Starts above the screen and ends below it, so the water never shows an end.
+        let above: CGFloat = 120
         let stops = [
             RiverStop(y: 0, half: 3, center: center),
-            RiverStop(y: size.height * 0.3, half: 4, center: center - 10),
-            RiverStop(y: size.height * 0.62, half: 5, center: center + 8),
-            RiverStop(y: size.height + 100, half: 7, center: center),
+            RiverStop(y: above + size.height * 0.3, half: 4, center: center - 10),
+            RiverStop(y: above + size.height * 0.62, half: 5, center: center + 8),
+            RiverStop(y: above + size.height + 100, half: 7, center: center),
         ]
         return ZStack(alignment: .topLeading) {
-            RiverWater(profile: RiverProfile(stops: stops, height: size.height + 100), progress: hasArrived ? 1 : 0)
+            RiverWater(profile: RiverProfile(stops: stops, height: above + size.height + 100), progress: hasArrived ? 1 : 0)
+                .offset(y: -above)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 Text(L10n.t("还没有订阅", "No subscriptions yet"))
                     .font(.title2.weight(.semibold))
@@ -463,10 +457,10 @@ struct RiverHome: View {
             .padding(.top, size.height * 0.34)
             Button(action: openSettings) {
                 Image(systemName: "gearshape")
-                    .foregroundStyle(.secondary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+            .foregroundStyle(.secondary)
             .accessibilityLabel(L10n.t("设置", "Settings"))
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 14)
