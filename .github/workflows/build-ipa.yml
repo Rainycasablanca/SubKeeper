@@ -14,8 +14,9 @@ permissions:
 jobs:
   build:
     if: ${{ !startsWith(github.ref, 'refs/heads/design/') }}
-    runs-on: macos-latest
-    timeout-minutes: 30
+    # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -69,8 +70,9 @@ jobs:
 
   test:
     if: ${{ !startsWith(github.ref, 'refs/heads/design/') }}
-    runs-on: macos-latest
-    timeout-minutes: 40
+    # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -89,7 +91,7 @@ jobs:
             test
 
   screenshots:
-    # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
+    if: ${{ startsWith(github.ref, 'refs/heads/design/') || github.event_name == 'workflow_dispatch' }}
     runs-on: macos-15-intel
     timeout-minutes: 75
     steps:
