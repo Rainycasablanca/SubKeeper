@@ -23,7 +23,6 @@
 		500ED0BDA6C6CCCAC9807723 /* SubscriptionCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4F01980C5046C446F325843 /* SubscriptionCategory.swift */; };
 		5519FDDFAD76EFED81AAF2AF /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23F8906E8698A63B3763E6C2 /* SampleData.swift */; };
 		584400BC71E53B82E271C5A3 /* AddSubscriptionFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7D2340735BE8F12135BE8C /* AddSubscriptionFlow.swift */; };
-		6068A18873BD0681F027F18E /* CurrencyPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB71500DBB116B194B13CB1A /* CurrencyPickerView.swift */; };
 		60CD6E44EF09D84D7D630111 /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031471F60A9F5324964185DB /* L10n.swift */; };
 		7CAA45746124C9582BA1591E /* FallbackRates.json in Resources */ = {isa = PBXBuildFile; fileRef = 976566CEFDB11CE071BD229A /* FallbackRates.json */; };
 		887B1F79B8388A0795D8BE56 /* ExchangeRateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 172164A58E973DA497E96624 /* ExchangeRateStore.swift */; };
@@ -93,7 +92,6 @@
 		D687B3384550B80587E7066D /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		E12769438328F3C27BC9209B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E90F15C665A2E9AF25655726 /* CurrencyConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyConverter.swift; sourceTree = "<group>"; };
-		EB71500DBB116B194B13CB1A /* CurrencyPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyPickerView.swift; sourceTree = "<group>"; };
 		FF8A17A667582F8D95ADC05F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A66648FA508025CAF9632FAA /* SubscriptionsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionsPage.swift; sourceTree = "<group>"; };
 		5F5C540D17CE620D24B312FF /* Charges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Charges.swift; sourceTree = "<group>"; };
@@ -180,7 +178,6 @@
 			isa = PBXGroup;
 			children = (
 				4681F056CF2F59A1E0B2E252 /* CurrencyConverterView.swift */,
-				EB71500DBB116B194B13CB1A /* CurrencyPickerView.swift */,
 			);
 			path = Currency;
 			sourceTree = "<group>";
@@ -376,7 +373,6 @@
 				F8F81E53CE717B842DCD650A /* CurrencyCatalog.swift in Sources */,
 				09E6CB9EB592DACEFB681851 /* CurrencyConverter.swift in Sources */,
 				241D76F647A85B8CB2839222 /* CurrencyConverterView.swift in Sources */,
-				6068A18873BD0681F027F18E /* CurrencyPickerView.swift in Sources */,
 				887B1F79B8388A0795D8BE56 /* ExchangeRateStore.swift in Sources */,
 				10BAED6B4F69905C1682B73D /* Formatting.swift in Sources */,
 				DD187A12AF4A9442D3835EEC /* IconPickerView.swift in Sources */,

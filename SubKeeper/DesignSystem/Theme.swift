@@ -170,15 +170,25 @@ extension View {
         }
     }
 
-    /// Liquid Glass where the system has it, a plain material before that.
+    private func frosted<S: Shape>(in shape: S) -> some View {
+        background(.regularMaterial, in: shape)
+            .overlay { shape.stroke(.white.opacity(0.25), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+    }
+
+    /// Liquid Glass where the system has it, frosted glass before that.
     @ViewBuilder
     func floatingGlass<S: Shape>(in shape: S) -> some View {
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             glassEffect(.regular.interactive(), in: shape)
         } else {
-            background(.regularMaterial, in: shape)
-                .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+            frosted(in: shape)
         }
+        #else
+        // Older Xcode versions don't know Liquid Glass yet.
+        frosted(in: shape)
+        #endif
     }
 
     /// A sheet that grows out of the button that opened it, where the system supports it.

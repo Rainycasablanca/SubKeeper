@@ -4,15 +4,17 @@
 
 ## 功能
 
-- **本月**：表盘指着今天，转过的是已付，前面的小图标是还没扣的；表盘下流出一条河，按日期列出接下来的每一笔，花得越多河面越宽。
-- **全年**：表盘换成 12 个月，每根刻度的长短是那个月的支出，点哪个月，河里就是那个月的明细；可以往前、往后翻。
-- **全部**：信用卡用真实卡面叠成一摞，App 订阅是带图标的清单，按类别分组并显示占比和每月合计；可搜索、排序，长按可暂停或删除。详情页显示接下来几次扣费、每月和每年折合、累计已付。
+- **总览**：本月还要付多少、接下来是哪几笔，每一笔像商品一样陈列出来；下面是未来（或过去）12 个月的支出，手指滑过柱子可以逐月查看。
+- **日历**：每个服务的图标直接落在扣费那天，付过的变灰；点某一天看当天明细，左右滑动切换月份。
+- **订阅**：真正的信用卡插在卡包里，用真实卡面；App 订阅是带图标的清单，按类别分组并显示占比和每月合计；可搜索、排序，长按可暂停或删除。
+- **详情**：图标或卡片从点击的位置飞进来，跟着手机和手指倾斜、反光；下面是折合每月每年、累计已付、接下来几次扣费。
+- **动效**：开屏时图标从账单里散开再各自归位，切换页面时同一个图标会飞到新位置，添加成功从灵动岛弹出。系统开了“减弱动态效果”时会自动改成简单的淡入淡出。
 - **添加订阅**：内置常见服务模板（Netflix、爱奇艺、ChatGPT、iCloud+ 等），每个模板带对应标识，也可以自定义任何定期支出。
 - **信用卡年费**：收录 245 张收年费的信用卡，添加页按发卡行分组（国内按银行，如招商银行、工商银行各一组）：国内的招行、工行、建行、中行、中信、浦发、平安、民生、兴业、华夏、广发、农行、邮储、北京银行、宁波银行，以及美国 Chase、American Express、Citi、Bank of America、Wells Fargo、HSBC、Capital One、Barclays、Bilt、U.S. Bank、Truist 在售的全部年费卡（个人卡和商务卡，含航司、酒店联名卡），以及 Schwab / Morgan Stanley 白金卡和已停止申请、仍有人持有的老卡（Ritz-Carlton、Plum、EveryDay Preferred、Classic Green 等）。列表和添加页显示发卡行公布的真实卡面。国内卡的卡面和年费取自各银行官网（平安银行官网年费页、民生银行官网收费名录、浦发银行信用卡业务收费项目表、华夏银行产品与服务价目名录等）。年费是 2026 年 12 月核对的参考金额，达标减免或首年免年费的可以改成实际扣费。
 - **通讯话费**：国内的中国移动、中国电信、中国联通，以及美国的 T-Mobile、AT&T、Verizon、Visible、Mint Mobile、US Mobile、Google Fi、Tello、Red Pocket，月费为主流单线套餐的参考价，可按自己的套餐修改。
 - **保险**：美国车险 / 房屋险（State Farm、GEICO、Progressive、Allstate、USAA、Liberty Mutual、Farmers、Nationwide、Travelers、American Family、Lemonade）和医疗险（UnitedHealthcare、Aetna、Cigna、Kaiser Permanente、Oscar），保费为粗略的全美平均参考值。
 - **账单周期**：每天 / 每周 / 每月 / 每年，支持“每 2 周”“每季度”等自定义间隔；支持免费试用。
-- **主题色**：设置里可以选预设颜色或任意自定义颜色，河水、表盘和按钮统一跟随；默认是河水蓝。
+- **主题色**：设置里可以选预设颜色或任意自定义颜色，按钮、图表和选中的项目统一跟随；默认是系统蓝。
 - **语言**：简体中文和 English，可在设置里切换，也可跟随系统。
 - **币种**：每笔订阅单独选择人民币、美元、英镑或欧元。例如一笔每月 30 元，另一笔 ChatGPT 每月 20 美元。合计金额按欧洲央行每个工作日公布的参考汇率折算。
 - **扣费提醒**：本地通知，可设置提前几天和提醒时间。
@@ -20,7 +22,7 @@
 
 ## 运行
 
-需要 Xcode 16 或更新版本（最低支持 iOS 17）。
+需要 Xcode 16 或更新版本（最低支持 iOS 17）。用 Xcode 26 编译时，iOS 26 上会用系统的 Liquid Glass，其余情况显示为磨砂玻璃。
 
 ```bash
 open SubKeeper.xcodeproj
@@ -32,14 +34,20 @@ open SubKeeper.xcodeproj
 xcodegen generate
 ```
 
-命令行构建和测试：
+一条命令导出未签名的 IPA（生成在项目根目录）：
+
+```bash
+./build-ipa.sh
+```
+
+命令行跑测试：
 
 ```bash
 xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' test
 ```
 
-启动时传入 `-seedSampleData YES` 会清空现有数据并载入示例；Debug 构建下 `-mode year` 可以直接打开指定页面（`month`、`year`、`all`）；正式版每次启动都进入本月。
+启动时传入 `-seedSampleData YES` 会清空现有数据并载入示例；Debug 构建下 `-mode calendar` 可以直接打开指定页面（`overview`、`calendar`、`subscriptions`），`-skipSplash YES` 跳过开屏；正式版每次启动都进入总览。
 
 ## 安卓版
 
@@ -58,10 +66,10 @@ cd android
 
 ```
 SubKeeper/
-  App/            App 入口和开屏动画
+  App/            App 入口
   Models/         订阅数据模型、账单周期计算、服务模板、示例数据
-  Features/       本月/全年/全部、订阅详情、添加/编辑、设置
-  DesignSystem/   主题色、图标卡片等通用组件
+  Features/       总览/日历/订阅三个页面、详情、添加/编辑、设置
+  DesignSystem/   颜色、动效参数、图标卡面、会倾斜反光的物件、灵动岛提示
   Services/       本地通知、CSV 导出
   Utilities/      格式化、颜色、设置项
 SubKeeperTests/   账单周期、汇率和页面数据的单元测试

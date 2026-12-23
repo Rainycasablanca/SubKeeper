@@ -84,6 +84,8 @@ struct DetailView: View {
                 if value.startLocation.x < 34, value.translation.width > 70 { close() }
             }
         )
+        // The object lands with a soft tap.
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: isSettled) { _, hasLanded in hasLanded }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { close() }
         .sheet(isPresented: $isEditing) {

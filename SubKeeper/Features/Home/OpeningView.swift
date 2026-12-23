@@ -45,6 +45,7 @@ struct OpeningView: View {
         .overlay { receipt.ignoresSafeArea() }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: stage)
         .task { await run() }
     }
 

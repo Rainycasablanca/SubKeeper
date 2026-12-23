@@ -59,6 +59,7 @@ struct HomeView: View {
         .statusBarHidden(toast != nil)
         .sensoryFeedback(.selection, trigger: tab)
         .sensoryFeedback(.success, trigger: toast) { _, new in new != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: deck.lifted) { _, new in new != nil }
         .sheet(isPresented: $isAdding) {
             AddSubscriptionFlow { added in didAdd(added) }
                 .zoomDestination(id: "add", in: namespace)
