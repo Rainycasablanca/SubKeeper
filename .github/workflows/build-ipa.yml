@@ -150,7 +150,7 @@ jobs:
             for mode in overview calendar subscriptions; do shot "light-$mode" $ZH -mode $mode; done
             shot light-overview-bottom $ZH -anchorBottom YES
             shot light-subscriptions-bottom $ZH -mode subscriptions -anchorBottom YES
-            for screen in detail card add new newapp edit settings; do shot "light-$screen" $ZH -openScreen $screen; done
+            for screen in detail card add new newapp edit settings icons converter theme; do shot "light-$screen" $ZH -openScreen $screen; done
             shot light-card-bottom $ZH -openScreen card -anchorBottom YES
             shot light-add-cards $ZH -openScreen add -addCategory card
             # Someone who has just begun, and someone who collects credit cards.

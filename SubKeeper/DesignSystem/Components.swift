@@ -112,23 +112,6 @@ enum Tone {
     static let soon = Color(light: "#A66A1B", dark: "#DDA75B")
 }
 
-/// A headline amount in heavy, tightly set figures.
-struct AmountText: View {
-    let amount: Double
-    let code: String
-    var size: CGFloat = 42
-
-    var body: some View {
-        Text(Money.format(amount, code: code))
-            .font(.system(size: size, weight: .semibold))
-            .tracking(-size * 0.034)
-            .monospacedDigit()
-            .contentTransition(.numericText(value: amount))
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-    }
-}
-
 /// The one figure a page is about: large whole units, a small currency sign, quiet cents.
 struct AmountDisplay: View {
     let amount: Double

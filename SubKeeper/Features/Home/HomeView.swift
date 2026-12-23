@@ -335,12 +335,6 @@ private struct EmptyHome: View {
     let openSettings: () -> Void
     let add: () -> Void
 
-    private static let logos: [(icon: String, angle: Double, radius: CGFloat, size: CGFloat)] = [
-        ("logo:netflix", 0.5, 74, 76), ("logo:icloud", 2.1, 74, 76), ("logo:spotify", 3.7, 74, 76), ("logo:chatgpt", 5.3, 74, 76),
-        ("logo:youtube", 0.0, 156, 54), ("logo:disneyplus", 1.05, 156, 54), ("logo:bilibili", 2.1, 156, 54),
-        ("logo:applemusic", 3.15, 156, 54), ("logo:notion", 4.2, 156, 54), ("logo:claude", 5.25, 156, 54),
-    ]
-
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -351,14 +345,7 @@ private struct EmptyHome: View {
             .padding(.horizontal, -4)
             .padding(.top, 5)
             Spacer(minLength: 0)
-            ZStack {
-                ForEach(Self.logos, id: \.icon) { logo in
-                    IconTile(icon: logo.icon, colorHex: "#8E8E93", size: logo.size)
-                        .offset(x: CGFloat(cos(logo.angle)) * logo.radius * 0.94, y: CGFloat(sin(logo.angle)) * logo.radius)
-                }
-            }
-            .frame(height: 380)
-            .entrance(0)
+            LogoCloud().frame(height: 380)
             Text(L10n.t("所有订阅，一眼看清", "Every subscription, at a glance"))
                 .font(.title.weight(.semibold))
                 .multilineTextAlignment(.center)
@@ -377,6 +364,61 @@ private struct EmptyHome: View {
         .padding(.bottom, Theme.Space.s)
         .frame(maxWidth: HomeView.maxWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Well-known logos burst out of the middle and stay afloat. Tilting the phone moves the near ones more than the far ones.
+private struct LogoCloud: View {
+    private struct Logo {
+        let icon: String
+        let angle: Double
+        let radius: Double
+        let size: CGFloat
+    }
+
+    private static let logos: [Logo] = [
+        Logo(icon: "logo:netflix", angle: 0.5, radius: 74, size: 76), Logo(icon: "logo:icloud", angle: 2.1, radius: 74, size: 76),
+        Logo(icon: "logo:spotify", angle: 3.7, radius: 74, size: 76), Logo(icon: "logo:chatgpt", angle: 5.3, radius: 74, size: 76),
+        Logo(icon: "logo:youtube", angle: 0, radius: 156, size: 54), Logo(icon: "logo:disneyplus", angle: 1.05, radius: 156, size: 54),
+        Logo(icon: "logo:bilibili", angle: 2.1, radius: 156, size: 54), Logo(icon: "logo:applemusic", angle: 3.15, radius: 156, size: 54),
+        Logo(icon: "logo:notion", angle: 4.2, radius: 156, size: 54), Logo(icon: "logo:claude", angle: 5.25, radius: 156, size: 54),
+    ]
+
+    @Environment(Deck.self) private var deck
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasAppeared = false
+    @State private var tilt = TiltSource()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { timeline in
+            let lean = tilt.lean(at: timeline.date, swaysWithoutSensor: false)
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            ZStack {
+                ForEach(Self.logos.indices, id: \.self) { index in
+                    let depth = Double(Self.logos[index].size) / 76
+                    let bob = reduceMotion ? 0 : sin(time * 0.9 + Double(index) * 1.7) * 4
+                    logo(index).offset(x: CGFloat(lean.x * 1.3 * depth), y: CGFloat(bob + lean.y * 1.3 * depth))
+                }
+            }
+        }
+        .onAppear {
+            hasAppeared = true
+            if !reduceMotion { tilt.start() }
+        }
+        .onDisappear { tilt.stop() }
+        .accessibilityHidden(true)
+    }
+
+    private func logo(_ index: Int) -> some View {
+        let logo = Self.logos[index]
+        let isOut = (hasAppeared && deck.isRevealed) || reduceMotion
+        return IconTile(icon: logo.icon, colorHex: "#8E8E93", size: logo.size)
+            .rotationEffect(.degrees(isOut ? 0 : -70))
+            .scaleEffect(isOut ? 1 : 0.05)
+            .blur(radius: isOut ? 0 : 12)
+            .opacity(isOut ? 1 : 0)
+            .offset(x: isOut ? CGFloat(cos(logo.angle) * logo.radius * 0.94) : 0, y: isOut ? CGFloat(sin(logo.angle) * logo.radius) : 0)
+            .animation(.spring(response: 0.8, dampingFraction: 0.73).delay(Double(index) * 0.034), value: isOut)
     }
 }
 

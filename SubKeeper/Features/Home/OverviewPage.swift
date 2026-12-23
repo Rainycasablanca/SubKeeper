@@ -193,6 +193,7 @@ private struct UpcomingShelf: View {
                 .padding(.vertical, Theme.Space.m)
             }
             .scrollTargetBehavior(.viewAligned)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .scrollClipDisabled()
             .onChange(of: deck.justAdded) { _, added in show(added, scroller) }
             .onAppear { show(deck.justAdded, scroller) }
