@@ -195,22 +195,27 @@ struct SubscriptionEditorView: View {
     /// The stretch of river this subscription will make. It widens as the price goes up.
     private var preview: some View {
         let isCard = BrandLogo.cardImage(for: draft.icon) != nil
-        let height: CGFloat = isCard ? 208 : 164
-        let half = RiverScale.half(cny: CurrencyConverter.convert(draft.price ?? 0, from: draft.currencyCode, to: "CNY"))
+        let height: CGFloat = isCard ? 172 : 128
+        // Thinner than on the main page, so the card or icon always stands clear of the water.
+        let half = 0.6 * RiverScale.half(cny: CurrencyConverter.convert(draft.price ?? 0, from: draft.currencyCode, to: "CNY"))
         return VStack(spacing: Theme.Space.xs) {
             GeometryReader { proxy in
-                let center = proxy.size.width / 2
+                // Drawn like every river, top to bottom, then laid on its side to run behind the icon.
+                let length = proxy.size.width
                 RiverWater(profile: RiverProfile(stops: [
-                    RiverStop(y: 0, half: 8, center: center),
-                    RiverStop(y: height * 0.5, half: isCard ? half * 1.35 : half * 1.2 + 14, center: center),
-                    RiverStop(y: height, half: 8, center: center),
-                ], height: height), isStill: true)
+                    RiverStop(y: 0, half: half, center: height / 2 + 9),
+                    RiverStop(y: length * 0.5, half: half, center: height / 2),
+                    RiverStop(y: length, half: half, center: height / 2 - 9),
+                ], height: length))
+                .frame(width: height)
+                .rotationEffect(.degrees(-90))
+                .frame(width: length, height: height)
                 .animation(Theme.Motion.calm, value: half)
             }
             .mask {
                 LinearGradient(
-                    stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16), .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
-                    startPoint: .top, endPoint: .bottom
+                    stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22), .init(color: .black, location: 0.78), .init(color: .clear, location: 1)],
+                    startPoint: .leading, endPoint: .trailing
                 )
             }
             .overlay {

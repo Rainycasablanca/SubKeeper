@@ -186,10 +186,8 @@ struct RiverHome: View {
     /// The chosen month and what it costs, one on each bank.
     private func monthHeading(_ month: YearPlan.Month) -> some View {
         HStack {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(DateText.monthName(month.date))
-                    .contentTransition(.opacity)
-            }
+            Text(DateText.monthName(month.date))
+                .contentTransition(.opacity)
             Spacer()
             Text(Money.format(month.total, code: baseCurrency))
                 .monospacedDigit()
@@ -352,6 +350,16 @@ struct RiverHome: View {
         .padding(.vertical, Theme.Space.s)
         .frame(width: width)
         .frame(maxWidth: .infinity)
+        .background {
+            // Text fades out before it reaches the buttons instead of running underneath them.
+            LinearGradient(
+                stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page.opacity(0.92), location: 0.55), .init(color: Theme.page, location: 1)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .padding(.top, -36)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
     }
 
     private var searchBar: some View {
@@ -493,6 +501,9 @@ struct RiverHome: View {
         case let name? where !name.isEmpty: debugSheet = DebugScreen(id: name)
         default: break
         }
+        // Tells the screenshot script that this screen is up.
+        try? await Task.sleep(for: .seconds(2))
+        try? Data().write(to: FileManager.default.temporaryDirectory.appending(path: "ready"))
     }
     #endif
 }

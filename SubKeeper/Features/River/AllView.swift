@@ -157,15 +157,18 @@ struct AllList: View {
                 ForEach(cards) { card in
                     NavigationLink(value: Route.detail(card, source: "wallet-\(card.id)")) {
                         HStack(spacing: Theme.Space.m) {
-                            Text(card.name).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(card.name).font(.callout.weight(.medium))
+                                Text(schedule(of: card)).font(.footnote).foregroundStyle(.secondary)
+                            }
                             Spacer(minLength: 0)
-                            Text(card.nextPaymentDate().map(DateText.monthDay) ?? "")
-                                .foregroundStyle(.secondary)
-                            Text(Money.format(card.price, code: card.currencyCode)).fontWeight(.medium)
+                            Text(Money.format(card.price, code: card.currencyCode))
+                                .font(.callout.weight(.medium))
+                                .layoutPriority(1)
                         }
-                        .font(.callout)
+                        .lineLimit(1)
                         .monospacedDigit()
-                        .frame(minHeight: 44)
+                        .frame(minHeight: 58)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())

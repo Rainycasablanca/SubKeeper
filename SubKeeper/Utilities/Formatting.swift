@@ -70,7 +70,7 @@ enum DateText {
 
     /// 2月 / Feb
     static func monthName(_ date: Date) -> String {
-        date.formatted(.dateTime.month(.abbreviated).locale(L10n.locale))
+        date.formatted(.dateTime.month(.wide).locale(L10n.locale))
     }
 
     static func yearNumber(_ date: Date) -> String {
