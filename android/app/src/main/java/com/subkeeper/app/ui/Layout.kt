@@ -42,8 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -54,9 +57,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.subkeeper.app.ui.glass.GlassIconButton
 import com.subkeeper.app.ui.glass.GlassMenuItem
+import com.subkeeper.app.ui.glass.GlassStyle
 import com.subkeeper.app.ui.glass.LiquidSwitch
 import com.subkeeper.app.ui.glass.LocalBackdrop
 import com.subkeeper.app.ui.glass.LocalGlassMenu
+import com.subkeeper.app.ui.glass.glass
 import com.subkeeper.app.ui.glass.glassSource
 import com.subkeeper.app.ui.glass.menuAnchor
 import com.subkeeper.app.ui.glass.rememberBackdrop
@@ -102,8 +107,16 @@ fun GlassPage(
         Box(Modifier.fillMaxSize().glassSource(backdrop).background(background)) {
             content(PaddingValues(top = header, bottom = bottom))
         }
-        // Content dissolves as it nears the status bar instead of hitting a hard edge.
-        Box(Modifier.fillMaxWidth().height(header + 12.dp).background(Brush.verticalGradient(0f to background.copy(alpha = 0.96f), 0.55f to background.copy(alpha = 0.72f), 1f to background.copy(alpha = 0f))))
+        // Content blurs and dissolves as it nears the status bar, so the small title stays readable over it.
+        Box(
+            Modifier.fillMaxWidth().height(header + 16.dp)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }
+                .glass(backdrop, GlassStyle(blur = 12.dp, refraction = 0.dp, dispersion = 0f, saturation = 1f, tint = background.copy(alpha = 0.72f), rim = 0f), 0.dp),
+        )
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             Column(Modifier.fillMaxWidth().padding(top = top, start = 16.dp, end = 16.dp)) {
                 Box(Modifier.fillMaxWidth().height(52.dp)) {
