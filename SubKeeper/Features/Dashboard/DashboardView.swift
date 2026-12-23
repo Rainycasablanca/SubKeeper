@@ -11,6 +11,7 @@ struct DashboardView: View {
     @State private var isAdding = false
     #if DEBUG
     @State private var debugDetail: Subscription?
+    @State private var showsDebugSheet = false
     #endif
 
     private var active: [Subscription] { subscriptions.filter { !$0.isPaused } }
@@ -95,14 +96,25 @@ struct DashboardView: View {
                 AddSubscriptionFlow()
             }
             #if DEBUG
-            // CI photographs deeper screens with `-openScreen add|detail|card`.
+            // CI photographs deeper screens with `-openScreen add|detail|card|edit|icons|converter`.
             .navigationDestination(item: $debugDetail) { SubscriptionDetailView(subscription: $0) }
+            .sheet(isPresented: $showsDebugSheet) {
+                NavigationStack {
+                    switch UserDefaults.standard.string(forKey: "openScreen") {
+                    case "edit":
+                        if let card = cards.first { SubscriptionEditorView(editing: card) { showsDebugSheet = false } }
+                    case "icons": IconPickerView(icon: .constant(IconPickerView.brandIcons[0]), colorHex: Theme.defaultAccentHex)
+                    default: CurrencyConverterView()
+                    }
+                }
+            }
             .task {
                 try? await Task.sleep(for: .seconds(2))
                 switch UserDefaults.standard.string(forKey: "openScreen") {
                 case "add": isAdding = true
                 case "detail": debugDetail = upcoming.first?.subscription
                 case "card": debugDetail = cards.first
+                case "edit", "icons", "converter": showsDebugSheet = true
                 default: break
                 }
             }
