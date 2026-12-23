@@ -181,8 +181,9 @@ struct SubscriptionDetailView: View {
                 .buttonStyle(.plain)
             }
         }
+        .padding(.horizontal, Theme.Space.l)
         .padding(.vertical, Theme.Space.xs)
-        .card(padding: Theme.Space.l)
+        .card(padding: 0)
     }
 
     private var notesCard: some View {

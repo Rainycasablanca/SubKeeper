@@ -203,7 +203,7 @@ struct DashboardView: View {
             HStack(spacing: Theme.Space.m) {
                 IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.t("\(subscription.name) 试用\(DateText.relative(subscription.startDate))结束", "\(subscription.name) trial ends \(DateText.relative(subscription.startDate).lowercased())"))
+                    Text(L10n.t("\(subscription.name) 试用期 · \(DateText.relative(subscription.startDate))结束", "\(subscription.name) trial ends \(DateText.relative(subscription.startDate).lowercased())"))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Tone.soon)
                     Text(L10n.t("到期后按 \(Money.format(subscription.price, code: subscription.currencyCode))\(subscription.cycle.suffix) 扣费", "Then \(Money.format(subscription.price, code: subscription.currencyCode))\(subscription.cycle.suffix)"))
@@ -243,8 +243,9 @@ struct DashboardView: View {
                     }
                 }
             }
+            .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.xs)
-            .card(padding: Theme.Space.l)
+            .card(padding: 0)
         }
     }
 
@@ -379,8 +380,9 @@ struct DashboardView: View {
                         .padding(.vertical, Theme.Space.m)
                 }
             }
+            .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.xs)
-            .card(padding: Theme.Space.l)
+            .card(padding: 0)
         }
     }
 

@@ -93,7 +93,7 @@ struct BillingCycleTests {
         #expect(samples.count == 14)
         #expect(samples.contains { $0.name == "招商银行经典版白金卡" && $0.icon.hasPrefix("card:") && $0.cycle.unit == .year })
         let cards = ServiceTemplate.all.filter { $0.category == .card }
-        #expect(cards.count == 212)
+        #expect(cards.count == 245)
         #expect(cards.allSatisfy { ["CNY", "USD"].contains($0.currencyCode) })
         #expect(cards.allSatisfy { !$0.group.isEmpty && $0.icon.hasPrefix("card:") && $0.price > 0 })
         #expect(Set(ServiceTemplate.all.map(\.name)).count == ServiceTemplate.all.count)

@@ -111,8 +111,8 @@ jobs:
           # shot <file name> <launch arguments…>
           shot() {
             local name=$1; shift
-            xcrun simctl launch "$UDID" com.subkeeper.app -seedSampleData YES "$@"
-            sleep 8
+            xcrun simctl launch "$UDID" com.subkeeper.app -seedSampleData YES -skipSplash YES "$@"
+            sleep 14
             xcrun simctl io "$UDID" screenshot "shots/$name.png"
             xcrun simctl terminate "$UDID" com.subkeeper.app || true
           }

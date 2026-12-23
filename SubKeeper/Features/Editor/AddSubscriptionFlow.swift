@@ -162,7 +162,7 @@ private struct CardTemplateTile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(template.name)
                     .font(.footnote.weight(.medium))
-                    .lineLimit(2, reservesSpace: true)
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
                     .font(.footnote)
