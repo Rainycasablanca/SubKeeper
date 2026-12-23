@@ -239,9 +239,10 @@ struct CardFace: View {
             let aspect = image.size.width / max(image.size.height, 1)
             // Every face gets the same frame height, so portrait cards sit beside landscape ones without jumping.
             let height = width / 1.586
-            // Some issuers only publish a small picture. Show those smaller instead of blowing them up into a blur.
+            // Some issuers only publish a small picture. On a page of its own, show it smaller instead of blowing it
+            // up into a blur; in the catalog grid it is small enough already.
             let sharp = max(image.size.width, image.size.height) * image.scale / 1.5
-            let fit = min(1, max(sharp / width, 0.62))
+            let fit = width < 240 ? 1 : min(1, max(sharp / width, 0.62))
             let faceWidth = (aspect < 1 ? height * aspect : width) * fit
             Image(uiImage: image)
                 .resizable()

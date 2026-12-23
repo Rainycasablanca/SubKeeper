@@ -45,7 +45,7 @@ struct SettingsView: View {
                     NavigationLink {
                         CurrencyConverterView()
                     } label: {
-                        Label(L10n.t("汇率换算", "Currency converter"), systemImage: "arrow.left.arrow.right")
+                        Text(L10n.t("汇率换算", "Currency converter"))
                     }
                 } header: {
                     Text(L10n.t("通用", "General"))
@@ -64,7 +64,7 @@ struct SettingsView: View {
                         if rates.isRefreshing {
                             ProgressView()
                         } else {
-                            Label(L10n.t("更新汇率", "Update rates"), systemImage: "arrow.clockwise")
+                            Text(L10n.t("更新汇率", "Update rates"))
                         }
                     }
                     .disabled(rates.isRefreshing)
@@ -117,7 +117,7 @@ struct SettingsView: View {
 
                 Section(L10n.t("数据", "Data")) {
                     ShareLink(item: CSVExport(subscriptions: subscriptions, baseCurrency: baseCurrency), preview: SharePreview(L10n.t("订阅清单.csv", "subscriptions.csv"))) {
-                        Label(L10n.t("导出为 CSV", "Export CSV"), systemImage: "square.and.arrow.up")
+                        Text(L10n.t("导出为 CSV", "Export CSV"))
                     }
                     .disabled(subscriptions.isEmpty)
 
@@ -128,13 +128,13 @@ struct SettingsView: View {
                             isConfirmingSample = true
                         }
                     } label: {
-                        Label(L10n.t("载入示例数据", "Load sample data"), systemImage: "sparkles")
+                        Text(L10n.t("载入示例数据", "Load sample data"))
                     }
 
                     Button(role: .destructive) {
                         isConfirmingClear = true
                     } label: {
-                        Label(L10n.t("清空所有数据", "Delete all data"), systemImage: "trash")
+                        Text(L10n.t("清空所有数据", "Delete all data"))
                     }
                     .disabled(subscriptions.isEmpty)
                 }

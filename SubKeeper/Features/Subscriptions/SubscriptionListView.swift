@@ -163,9 +163,9 @@ struct SubscriptionListView: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
             .padding(.vertical, 4)
         }
+        .scrollClipDisabled()
     }
 
     private func sectionHeader(_ title: String, count: Int, amount: Double?) -> some View {
