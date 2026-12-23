@@ -70,6 +70,8 @@ struct SubscriptionListView: View {
                 if !active.isEmpty {
                     Section {
                         ForEach(active) { row(for: $0) }
+                            .listRowBackground(Theme.surface)
+                            .listRowSeparatorTint(Theme.hairline)
                     } header: {
                         sectionHeader(L10n.t("活跃中", "Active"), count: active.count, amount: active.reduce(0) { $0 + $1.monthlyCost(in: baseCurrency) })
                     }
@@ -77,12 +79,16 @@ struct SubscriptionListView: View {
                 if !paused.isEmpty {
                     Section {
                         ForEach(paused) { row(for: $0) }
+                            .listRowBackground(Theme.surface)
+                            .listRowSeparatorTint(Theme.hairline)
                     } header: {
                         sectionHeader(L10n.t("已暂停", "Paused"), count: paused.count, amount: nil)
                     }
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .canvasBackground()
             .overlay {
                 if subscriptions.isEmpty {
                     ContentUnavailableView {
@@ -151,7 +157,6 @@ struct SubscriptionListView: View {
                     FilterChip(
                         title: category.title,
                         systemImage: category.symbol,
-                        color: category.color,
                         isSelected: categoryFilter == category
                     ) {
                         categoryFilter = categoryFilter == category ? nil : category
@@ -198,17 +203,17 @@ struct SubscriptionRow: View {
     let subscription: Subscription
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.Space.l) {
             IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 44)
                 .saturation(subscription.isPaused ? 0 : 1)
                 .opacity(subscription.isPaused ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(subscription.name)
-                        .font(.body.weight(.semibold))
+                        .font(.body.weight(.medium))
                         .lineLimit(1)
                     if subscription.isTrialActive() {
-                        Badge(text: L10n.t("试用", "Trial"), color: .orange)
+                        Badge(text: L10n.t("试用", "Trial"), color: Tone.soon)
                     }
                 }
                 Group {
@@ -225,7 +230,7 @@ struct SubscriptionRow: View {
             VStack(alignment: .trailing, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(Money.format(subscription.price, code: subscription.currencyCode))
-                        .font(.body.weight(.bold))
+                        .font(.body.weight(.medium))
                         .monospacedDigit()
                     Text(subscription.cycle.suffix)
                         .font(.caption2)
@@ -236,6 +241,6 @@ struct SubscriptionRow: View {
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 }

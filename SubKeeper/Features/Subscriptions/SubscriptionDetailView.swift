@@ -15,7 +15,7 @@ struct SubscriptionDetailView: View {
     var body: some View {
         let _ = rates.revision
         ScrollView {
-            VStack(spacing: 20) {
+            VStack(spacing: Theme.Space.xl) {
                 header
                 statsGrid
                 if !subscription.isPaused { upcomingCard }
@@ -23,9 +23,11 @@ struct SubscriptionDetailView: View {
                 if !subscription.notes.isEmpty { notesCard }
                 actions
             }
-            .padding()
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.bottom, Theme.Space.xxl)
         }
-        .background(Color(.systemGroupedBackground))
+        .screenshotAnchor()
+        .canvasBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button(L10n.t("编辑", "Edit")) { isEditing = true }
@@ -45,77 +47,79 @@ struct SubscriptionDetailView: View {
         }
     }
 
+    /// A card shows its real face; anything else shows its icon. Both sit straight on the page, no box around them.
     private var header: some View {
-        VStack(spacing: 12) {
-            IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 84)
-                .saturation(subscription.isPaused ? 0 : 1)
-            VStack(spacing: 6) {
+        VStack(spacing: Theme.Space.xl) {
+            if BrandLogo.cardImage(for: subscription.icon) != nil {
+                CardFace(icon: subscription.icon, width: 300)
+                    .saturation(subscription.isPaused ? 0 : 1)
+                    .padding(.top, Theme.Space.s)
+            } else {
+                IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 88)
+                    .saturation(subscription.isPaused ? 0 : 1)
+                    .padding(.top, Theme.Space.s)
+            }
+            VStack(spacing: Theme.Space.s) {
                 Text(subscription.name)
-                    .font(.title2.weight(.bold))
+                    .font(.title3.weight(.medium))
                     .multilineTextAlignment(.center)
-                HStack(spacing: 6) {
-                    Badge(text: subscription.category.title, color: subscription.category.color, systemImage: subscription.category.symbol)
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                    AmountText(amount: subscription.price, code: subscription.currencyCode, size: 52)
+                    Text(subscription.cycle.suffix)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: Theme.Space.s) {
+                    Text(subscription.category.title)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     if subscription.isPaused {
-                        Badge(text: L10n.t("已暂停", "Paused"), color: .gray, systemImage: "pause.fill")
+                        Badge(text: L10n.t("已暂停", "Paused"), color: .secondary)
                     } else if subscription.isTrialActive() {
-                        Badge(text: L10n.t("试用中", "Trial"), color: .orange, systemImage: "hourglass")
+                        Badge(text: L10n.t("试用中", "Trial"), color: Tone.soon)
                     }
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(Money.format(subscription.price, code: subscription.currencyCode))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                Text(subscription.cycle.suffix)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
-        .background {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [subscription.color.opacity(0.22), .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 140)
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                }
-        }
+        .padding(.bottom, Theme.Space.s)
     }
 
+    /// Four facts on one surface, separated by hairlines instead of four floating boxes.
     private var statsGrid: some View {
         let next = subscription.nextPaymentDate()
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            StatTile(
-                title: subscription.isTrialActive() ? L10n.t("试用结束", "Trial ends") : L10n.t("下次扣费", "Next payment"),
-                value: next.map(DateText.monthDay) ?? "—",
-                detail: next.map { DateText.relative($0) } ?? L10n.t("已暂停", "Paused"),
-                systemImage: "calendar",
-                tint: .blue
-            )
-            StatTile(
-                title: L10n.t("每月折合", "Per month"),
-                value: Money.format(subscription.monthlyCost(in: baseCurrency), code: baseCurrency),
-                detail: L10n.t("每年 \(Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency))", "\(Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency)) / year"),
-                systemImage: "chart.bar.fill",
-                tint: .purple
-            )
-            StatTile(
-                title: L10n.t("累计已付", "Paid so far"),
-                value: Money.format(subscription.totalSpent(), code: subscription.currencyCode),
-                detail: L10n.t("共 \(subscription.cycle.occurrenceCount(through: .now, anchor: subscription.startDate)) 期", "\(subscription.cycle.occurrenceCount(through: .now, anchor: subscription.startDate)) payments"),
-                systemImage: "banknote.fill",
-                tint: .green
-            )
-            StatTile(
-                title: L10n.t("订阅时长", "Subscribed"),
-                value: durationText,
-                detail: L10n.t("始于 ", "Since ") + subscription.startDate.formatted(.dateTime.year().month(.defaultDigits).locale(L10n.locale)),
-                systemImage: "clock.fill",
-                tint: .orange
-            )
+        let count = subscription.cycle.occurrenceCount(through: .now, anchor: subscription.startDate)
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                FactCell(
+                    title: subscription.isTrialActive() ? L10n.t("试用结束", "Trial ends") : L10n.t("下次扣费", "Next payment"),
+                    value: next.map(DateText.monthDay) ?? "—",
+                    detail: next.map { DateText.relative($0) } ?? L10n.t("已暂停", "Paused")
+                )
+                Rectangle().fill(Theme.hairline).frame(width: 0.5)
+                FactCell(
+                    title: L10n.t("每月折合", "Per month"),
+                    value: Money.format(subscription.monthlyCost(in: baseCurrency), code: baseCurrency),
+                    detail: L10n.t("每年 \(Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency))", "\(Money.format(subscription.yearlyCost(in: baseCurrency), code: baseCurrency)) / year")
+                )
+            }
+            Rectangle().fill(Theme.hairline).frame(height: 0.5)
+            HStack(spacing: 0) {
+                FactCell(
+                    title: L10n.t("累计已付", "Paid so far"),
+                    value: Money.format(subscription.totalSpent(), code: subscription.currencyCode),
+                    detail: L10n.t("共 \(count) 期", "\(count) payments")
+                )
+                Rectangle().fill(Theme.hairline).frame(width: 0.5)
+                FactCell(
+                    title: L10n.t("订阅时长", "Subscribed"),
+                    value: durationText,
+                    detail: L10n.t("始于 ", "Since ") + subscription.startDate.formatted(.dateTime.year().month(.defaultDigits).locale(L10n.locale))
+                )
+            }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .card(padding: 0)
     }
 
     private var durationText: String {
@@ -130,40 +134,37 @@ struct SubscriptionDetailView: View {
     }
 
     private var upcomingCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             Text(L10n.t("接下来的扣费", "Upcoming payments"))
                 .font(.headline)
             ForEach(Array(subscription.upcomingPayments(count: 5).enumerated()), id: \.offset) { index, date in
                 HStack {
-                    Circle()
-                        .fill(index == 0 ? subscription.color : Color(.tertiaryLabel))
-                        .frame(width: 8, height: 8)
                     Text(DateText.full(date))
-                        .font(.subheadline)
+                        .font(.subheadline.weight(index == 0 ? .medium : .regular))
                     Spacer()
-                    Text(Money.format(subscription.price, code: subscription.currencyCode))
-                        .font(.subheadline.weight(.semibold))
+                    Text(index == 0 ? DateText.relative(date) : Money.format(subscription.price, code: subscription.currencyCode))
+                        .font(.subheadline)
                         .monospacedDigit()
-                        .foregroundStyle(index == 0 ? .primary : .secondary)
                 }
+                .foregroundStyle(index == 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             }
         }
-        .card()
+        .card(padding: Theme.Space.xl)
     }
 
     private var infoCard: some View {
         VStack(spacing: 0) {
             InfoRow(title: L10n.t("账单周期", "Billing cycle"), value: subscription.cycle.title, systemImage: "arrow.triangle.2.circlepath")
-            Divider().padding(.leading, 40)
+            Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 40)
             InfoRow(title: L10n.t("付款方式", "Payment method"), value: subscription.paymentMethod.isEmpty ? L10n.t("未设置", "Not set") : subscription.paymentMethod, systemImage: "creditcard")
-            Divider().padding(.leading, 40)
+            Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 40)
             InfoRow(
                 title: L10n.t("扣费提醒", "Reminder"),
                 value: subscription.reminderEnabled ? AppSettings.reminderDayTitle(subscription.reminderDaysBefore) : L10n.t("已关闭", "Off"),
                 systemImage: "bell"
             )
             if subscription.currencyCode != baseCurrency {
-                Divider().padding(.leading, 40)
+                Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 40)
                 InfoRow(
                     title: L10n.t("约合\(CurrencyConverter.name(for: baseCurrency))", "About in \(baseCurrency)"),
                     value: "\(Money.format(subscription.convertedPrice(in: baseCurrency), code: baseCurrency))\(subscription.cycle.suffix)",
@@ -171,7 +172,7 @@ struct SubscriptionDetailView: View {
                 )
             }
             if let url = subscription.url {
-                Divider().padding(.leading, 40)
+                Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 40)
                 Button {
                     openURL(url)
                 } label: {
@@ -180,61 +181,62 @@ struct SubscriptionDetailView: View {
                 .buttonStyle(.plain)
             }
         }
-        .card(padding: 14)
+        .padding(.vertical, Theme.Space.xs)
+        .card(padding: Theme.Space.l)
     }
 
     private var notesCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(L10n.t("备注", "Notes"), systemImage: "note.text")
+            Text(L10n.t("备注", "Notes"))
                 .font(.headline)
             Text(subscription.notes)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .lineSpacing(3)
         }
-        .card()
+        .card(padding: Theme.Space.xl)
     }
 
     private var actions: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Theme.Space.s) {
             Button {
-                withAnimation { subscription.isPaused.toggle() }
+                withAnimation(Theme.Motion.calm) { subscription.isPaused.toggle() }
             } label: {
-                Label(subscription.isPaused ? L10n.t("恢复订阅", "Resume") : L10n.t("暂停订阅", "Pause"), systemImage: subscription.isPaused ? "play.fill" : "pause.fill")
-                    .font(.body.weight(.semibold))
+                Text(subscription.isPaused ? L10n.t("恢复订阅", "Resume") : L10n.t("暂停订阅", "Pause"))
+                    .font(.body.weight(.medium))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .frame(height: 52)
+                    .background(Theme.surface, in: Capsule())
             }
+            .buttonStyle(PressableStyle())
             Button(role: .destructive) {
                 isConfirmingDelete = true
             } label: {
-                Label(L10n.t("删除订阅", "Delete"), systemImage: "trash")
-                    .font(.body.weight(.semibold))
+                Text(L10n.t("删除订阅", "Delete"))
+                    .font(.body)
+                    .foregroundStyle(Tone.urgent)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .frame(height: 48)
+                    .contentShape(Capsule())
             }
+            .buttonStyle(PressableStyle())
         }
-        .buttonStyle(.plain)
         .foregroundStyle(.tint)
-        .padding(.top, 4)
     }
 }
 
-private struct StatTile: View {
+private struct FactCell: View {
     let title: String
     let value: String
     let detail: String
-    let systemImage: String
-    let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: systemImage)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(tint)
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text(value)
-                .font(.title3.weight(.bold))
+                .font(.title3.weight(.medium))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -243,7 +245,9 @@ private struct StatTile: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        .card(padding: 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.Space.l)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -272,7 +276,7 @@ private struct InfoRow: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 14)
         .contentShape(Rectangle())
     }
 }

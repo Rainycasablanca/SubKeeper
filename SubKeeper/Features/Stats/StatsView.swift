@@ -72,8 +72,8 @@ struct StatsView: View {
                     )
                     .padding(.top, 80)
                 } else {
-                    VStack(spacing: 24) {
-                        Picker(L10n.t("统计周期", "Period"), selection: $period.animation(.snappy)) {
+                    VStack(spacing: Theme.Space.xxl) {
+                        Picker(L10n.t("统计周期", "Period"), selection: $period.animation(Theme.Motion.calm)) {
                             ForEach(Period.allCases) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.segmented)
@@ -87,39 +87,29 @@ struct StatsView: View {
                     .padding()
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .screenshotAnchor()
+            .canvasBackground()
             .tint(Theme.accent)
             .navigationTitle(L10n.t("统计", "Stats"))
             .navigationDestination(for: Subscription.self) { SubscriptionDetailView(subscription: $0) }
         }
     }
 
+    /// One headline figure. The average is a footnote to it, not a second headline.
     private var summaryRow: some View {
-        HStack(spacing: 12) {
-            summaryTile(title: L10n.t("\(period.title)总支出", "\(period.title) total"), value: Money.format(total, code: baseCurrency), tint: .indigo)
-            summaryTile(
-                title: L10n.t("平均每个订阅", "Average per subscription"),
-                value: Money.format(total / Double(max(active.count, 1)), code: baseCurrency),
-                tint: .pink
-            )
+        VStack(spacing: Theme.Space.xs) {
+            Text(L10n.t("\(period.title)总支出", "\(period.title) total"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            AmountText(amount: total, code: baseCurrency, size: 56)
+            Text(L10n.t(
+                "\(active.count) 个订阅，平均 \(Money.format(total / Double(max(active.count, 1)), code: baseCurrency))",
+                "\(active.count) subscriptions, \(Money.format(total / Double(max(active.count, 1)), code: baseCurrency)) on average"
+            ))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
-    }
-
-    private func summaryTile(title: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) {
-                Circle().fill(tint.gradient).frame(width: 7, height: 7)
-                Text(title)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
-            Text(value)
-                .font(.title2.weight(.bold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-        }
-        .card(padding: 14)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Category donut
@@ -142,11 +132,11 @@ struct StatsView: View {
                 Chart(categoryTotals, id: \.category) { item in
                     SectorMark(
                         angle: .value(L10n.t("金额", "Amount"), item.amount),
-                        innerRadius: .ratio(0.66),
-                        angularInset: 1.5
+                        innerRadius: .ratio(0.80),
+                        angularInset: 1
                     )
-                    .cornerRadius(5)
-                    .foregroundStyle(item.category.color.gradient)
+                    .cornerRadius(2)
+                    .foregroundStyle(item.category.color)
                     .opacity(highlightedCategory == nil || highlightedCategory?.category == item.category ? 1 : 0.3)
                 }
                 .chartAngleSelection(value: $selectedAngle)
@@ -165,12 +155,9 @@ struct StatsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text(L10n.t("\(period.title)合计", "\(period.title) total"))
-                                .font(.caption)
+                            Text(L10n.t("\(categoryTotals.count) 个类别", "\(categoryTotals.count) categories"))
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                            Text(Money.format(total, code: baseCurrency))
-                                .font(.title3.weight(.bold))
-                                .monospacedDigit()
                         }
                     }
                 }
@@ -178,19 +165,19 @@ struct StatsView: View {
                 VStack(spacing: 10) {
                     ForEach(categoryTotals, id: \.category) { item in
                         Button {
-                            withAnimation(.snappy) {
+                            withAnimation(Theme.Motion.selection) {
                                 selectedAngle = highlightedCategory?.category == item.category ? nil : midpoint(of: item.category)
                             }
                         } label: {
                             HStack(spacing: 10) {
-                                RoundedRectangle(cornerRadius: 3)
+                                Circle()
                                     .fill(item.category.color)
-                                    .frame(width: 10, height: 10)
+                                    .frame(width: 8, height: 8)
                                 Text(item.category.title)
                                     .font(.subheadline)
                                 Spacer()
                                 Text(Money.format(item.amount, code: baseCurrency))
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.subheadline.weight(.medium))
                                     .monospacedDigit()
                                 Text(item.amount / max(total, 0.01), format: .percent.precision(.fractionLength(0)))
                                     .font(.caption)
@@ -229,8 +216,8 @@ struct StatsView: View {
                 )
                 .foregroundStyle(
                     Calendar.current.isDate(item.month, equalTo: .now, toGranularity: .month)
-                        ? AnyShapeStyle(Theme.heroGradient)
-                        : AnyShapeStyle(Theme.accent.opacity(0.35))
+                        ? AnyShapeStyle(Theme.accent)
+                        : AnyShapeStyle(Theme.accent.opacity(0.18))
                 )
                 .cornerRadius(6)
                 .annotation(position: .top) {
@@ -247,7 +234,7 @@ struct StatsView: View {
                 }
             }
             .frame(height: 200)
-            .card()
+            .card(padding: Theme.Space.xl)
         }
     }
 
@@ -272,11 +259,11 @@ struct StatsView: View {
                         }
                         Spacer()
                         Text(Money.format(item.amount, code: item.code))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.weight(.medium))
                             .monospacedDigit()
                     }
                     .padding(.vertical, 8)
-                    if index < currencyTotals.count - 1 { Divider().padding(.leading, 56) }
+                    if index < currencyTotals.count - 1 { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 60) }
                 }
                 Text(L10n.t("跨币种合计按欧洲央行参考汇率估算，实际扣款以账单为准。", "Cross-currency totals use ECB reference rates. Your statement is authoritative."))
                     .font(.caption2)
@@ -295,33 +282,32 @@ struct StatsView: View {
         let maxCost = ranked.first.map(cost) ?? 1
         return VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: L10n.t("订阅排行", "Ranking"))
-            VStack(spacing: 14) {
+            VStack(spacing: Theme.Space.l) {
                 ForEach(Array(ranked.enumerated()), id: \.element.id) { index, subscription in
                     NavigationLink(value: subscription) {
                         HStack(spacing: 12) {
                             Text("\(index + 1)")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(index < 3 ? .white : .secondary)
-                                .frame(width: 22, height: 22)
-                                .background(index < 3 ? AnyShapeStyle(Theme.accent.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Circle())
+                                .font(.system(size: 17, weight: .regular, design: .serif))
+                                .foregroundStyle(index < 3 ? .primary : .secondary)
+                                .frame(width: 22)
                             IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: 34)
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack {
                                     Text(subscription.name)
-                                        .font(.subheadline.weight(.semibold))
+                                        .font(.subheadline.weight(.medium))
                                         .lineLimit(1)
                                     Spacer()
                                     Text(Money.format(cost(subscription), code: baseCurrency))
-                                        .font(.subheadline.weight(.bold))
+                                        .font(.subheadline.weight(.medium))
                                         .monospacedDigit()
                                 }
                                 GeometryReader { proxy in
                                     Capsule()
-                                        .fill(subscription.color.gradient)
+                                        .fill(Theme.accent.opacity(index < 3 ? 0.85 : 0.4))
                                         .frame(width: max(4, proxy.size.width * cost(subscription) / max(maxCost, 0.01)))
                                 }
-                                .frame(height: 5)
-                                .background(Color(.tertiarySystemFill), in: Capsule())
+                                .frame(height: 3)
+                                .background(Theme.hairline, in: Capsule())
                             }
                         }
                         .contentShape(Rectangle())

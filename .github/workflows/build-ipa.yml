@@ -2,7 +2,8 @@ name: Build IPA
 
 on:
   push:
-    branches: [main]
+    # design/** only takes screenshots, so a UI draft can be reviewed without publishing anything.
+    branches: [main, "design/**"]
     # Android-only changes don't need a macOS build.
     paths-ignore: ["android/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
@@ -12,6 +13,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ !startsWith(github.ref, 'refs/heads/design/') }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -66,6 +68,7 @@ jobs:
           echo "Published $TAG (build $BUILD)"
 
   test:
+    if: ${{ !startsWith(github.ref, 'refs/heads/design/') }}
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -102,22 +105,36 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           mkdir -p shots
-          for color in 000000 E11D48; do
-            for tab in settings dashboard subscriptions; do
-              xcrun simctl launch "$UDID" com.subkeeper.app -themeColor "#$color" -initialTab $tab -seedSampleData YES -appLanguage zh-Hans
-              sleep 8
-              xcrun simctl io "$UDID" screenshot "shots/$color-$tab.png"
-              xcrun simctl terminate "$UDID" com.subkeeper.app || true
+          # shot <file name> <launch arguments…>
+          shot() {
+            local name=$1; shift
+            xcrun simctl launch "$UDID" com.subkeeper.app -seedSampleData YES "$@"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "shots/$name.png"
+            xcrun simctl terminate "$UDID" com.subkeeper.app || true
+          }
+          ZH="-appLanguage zh-Hans"
+          for look in light dark; do
+            xcrun simctl ui "$UDID" appearance $look
+            for tab in dashboard subscriptions calendar stats settings; do
+              shot "$look-$tab" $ZH -initialTab $tab
             done
+            shot "$look-dashboard-bottom" $ZH -initialTab dashboard -anchorBottom YES
+            shot "$look-stats-bottom" $ZH -initialTab stats -anchorBottom YES
+            shot "$look-detail" $ZH -openScreen detail
+            shot "$look-card" $ZH -openScreen card
+            shot "$look-add" $ZH -openScreen add
+            shot "$look-add-cards" $ZH -openScreen add -addSearch 白金
           done
-          xcrun simctl launch "$UDID" com.subkeeper.app -initialTab settings -appLanguage en
-          sleep 8
-          xcrun simctl io "$UDID" screenshot "shots/en-settings.png"
-          xcrun simctl terminate "$UDID" com.subkeeper.app || true
-          xcrun simctl launch "$UDID" com.subkeeper.app -initialTab dashboard -appLanguage en
-          sleep 8
-          xcrun simctl io "$UDID" screenshot "shots/en-dashboard.png"
+          xcrun simctl ui "$UDID" appearance light
+          for color in 000000 E11D48; do
+            shot "$color-dashboard" $ZH -themeColor "#$color" -initialTab dashboard
+          done
+          for tab in dashboard stats settings; do
+            shot "en-$tab" -appLanguage en -initialTab $tab
+          done
 
       - uses: actions/upload-artifact@v4
         with:

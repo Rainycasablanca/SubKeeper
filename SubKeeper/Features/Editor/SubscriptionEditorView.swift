@@ -83,7 +83,7 @@ struct SubscriptionEditorView: View {
                     HStack(spacing: 10) {
                         ForEach(Theme.swatches, id: \.self) { hex in
                             Circle()
-                                .fill(Color(hex: hex).gradient)
+                                .fill(Color(hex: hex))
                                 .frame(width: 30, height: 30)
                                 .overlay {
                                     if hex.caseInsensitiveCompare(draft.colorHex) == .orderedSame {
@@ -141,6 +141,8 @@ struct SubscriptionEditorView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .canvasBackground()
         .navigationTitle(existing == nil ? L10n.t("新增订阅", "New subscription") : L10n.t("编辑订阅", "Edit subscription"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -166,15 +168,17 @@ struct SubscriptionEditorView: View {
 
     private var preview: some View {
         HStack(spacing: 14) {
-            IconTile(icon: draft.icon, colorHex: draft.colorHex, size: 56)
+            if BrandLogo.cardImage(for: draft.icon) != nil {
+                CardFace(icon: draft.icon, width: 104)
+            } else {
+                IconTile(icon: draft.icon, colorHex: draft.colorHex, size: 56)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(draft.trimmedName.isEmpty ? L10n.t("订阅名称", "Subscription name") : draft.trimmedName)
                     .font(.headline)
                     .foregroundStyle(draft.trimmedName.isEmpty ? .secondary : .primary)
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
-                    Text(Money.format(draft.price ?? 0, code: draft.currencyCode))
-                        .font(.title3.weight(.bold))
-                        .monospacedDigit()
+                    AmountText(amount: draft.price ?? 0, code: draft.currencyCode, size: 26)
                     Text(draft.cycle.suffix)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -184,10 +188,10 @@ struct SubscriptionEditorView: View {
         }
         .padding(16)
         .background(
-            LinearGradient(colors: [Color(hex: draft.colorHex).opacity(0.18), Color(.secondarySystemGroupedBackground)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            LinearGradient(colors: [Color(hex: draft.colorHex).opacity(0.18), Theme.surface], startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
         )
-        .animation(.snappy, value: draft.colorHex)
+        .animation(Theme.Motion.calm, value: draft.colorHex)
     }
 
     private var colorBinding: Binding<Color> {

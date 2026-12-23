@@ -43,22 +43,23 @@ enum SubscriptionCategory: String, CaseIterable, Identifiable, Codable, Sendable
         }
     }
 
+    /// One family: similar lightness and low chroma, so a chart of many categories stays calm.
     var colorHex: String {
         switch self {
-        case .video: "#F43F5E"
-        case .music: "#EC4899"
-        case .ai: "#8B5CF6"
-        case .productivity: "#3B82F6"
-        case .cloud: "#06B6D4"
-        case .gaming: "#22C55E"
-        case .education: "#F59E0B"
-        case .health: "#10B981"
-        case .reading: "#A16207"
-        case .lifestyle: "#F97316"
-        case .telecom: "#0284C7"
-        case .insurance: "#2563EB"
-        case .card: "#0F766E"
-        case .other: "#64748B"
+        case .video: "#B6646C"
+        case .music: "#C183A0"
+        case .ai: "#7969A6"
+        case .productivity: "#557CAF"
+        case .cloud: "#69AABA"
+        case .gaming: "#6B9A6C"
+        case .education: "#C9A567"
+        case .health: "#4E8F79"
+        case .reading: "#89674B"
+        case .lifestyle: "#C88762"
+        case .telecom: "#3D6F8C"
+        case .insurance: "#4B5B8E"
+        case .card: "#2E6164"
+        case .other: "#80878D"
         }
     }
 

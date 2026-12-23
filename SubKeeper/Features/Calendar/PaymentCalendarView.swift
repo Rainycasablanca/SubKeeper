@@ -40,7 +40,7 @@ struct PaymentCalendarView: View {
         let _ = rates.revision
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: Theme.Space.xl) {
                     monthHeader
                     calendarCard
                     daySection
@@ -48,7 +48,8 @@ struct PaymentCalendarView: View {
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground))
+            .screenshotAnchor()
+            .canvasBackground()
             .tint(Theme.accent)
             .navigationTitle(L10n.t("付款日历", "Payment calendar"))
             .navigationDestination(for: Subscription.self) { SubscriptionDetailView(subscription: $0) }
@@ -61,7 +62,7 @@ struct PaymentCalendarView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(DateText.monthTitle(displayedMonth))
-                    .font(.title2.weight(.bold))
+                    .font(.title2.weight(.semibold))
                 Text(L10n.t("\(monthPayments.count) 笔扣费 · 合计 \(Money.format(monthTotal, code: baseCurrency))", "\(monthPayments.count) payments · \(Money.format(monthTotal, code: baseCurrency))"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -71,7 +72,7 @@ struct PaymentCalendarView: View {
             HStack(spacing: 8) {
                 monthButton("chevron.left", label: L10n.t("上个月", "Previous month")) { shiftMonth(-1) }
                 Button(L10n.t("今天", "Today")) {
-                    withAnimation(.snappy) {
+                    withAnimation(Theme.Motion.selection) {
                         displayedMonth = calendar.startOfMonth(for: .now)
                         selectedDay = calendar.startOfDay(for: .now)
                     }
@@ -90,7 +91,7 @@ struct PaymentCalendarView: View {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.bold))
                 .frame(width: 34, height: 34)
-                .background(Color(.secondarySystemGroupedBackground), in: Circle())
+                .background(Theme.surface, in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -98,7 +99,7 @@ struct PaymentCalendarView: View {
 
     private func shiftMonth(_ value: Int) {
         guard let next = calendar.date(byAdding: .month, value: value, to: displayedMonth) else { return }
-        withAnimation(.snappy) {
+        withAnimation(Theme.Motion.selection) {
             displayedMonth = next
             selectedDay = calendar.isDate(next, equalTo: .now, toGranularity: .month) ? calendar.startOfDay(for: .now) : next
         }
@@ -142,7 +143,7 @@ struct PaymentCalendarView: View {
                 }
             }
         }
-        .card(padding: 12)
+        .card(padding: Theme.Space.l)
     }
 
     private func dayCell(_ day: Date) -> some View {
@@ -150,24 +151,25 @@ struct PaymentCalendarView: View {
         let isSelected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
         let isToday = calendar.isDateInToday(day)
         return Button {
-            withAnimation(.snappy) { selectedDay = day }
+            withAnimation(Theme.Motion.selection) { selectedDay = day }
         } label: {
             VStack(spacing: 4) {
                 Text("\(calendar.component(.day, from: day))")
-                    .font(.subheadline.weight(isToday || isSelected ? .bold : .regular))
+                    .font(.callout.weight(isToday || isSelected ? .semibold : .regular))
+                    .monospacedDigit()
                     .foregroundStyle(isSelected ? .white : (isToday ? Theme.accent : .primary))
                     .frame(width: 30, height: 30)
                     .background {
                         if isSelected {
-                            Circle().fill(Theme.accent.gradient)
+                            Circle().fill(Theme.accent)
                         } else if isToday {
-                            Circle().strokeBorder(Theme.accent, lineWidth: 1.5)
+                            Circle().strokeBorder(Theme.accent.opacity(0.5), lineWidth: 1)
                         }
                     }
                 HStack(spacing: 2) {
                     ForEach(payments.prefix(3)) { payment in
                         Circle()
-                            .fill(payment.subscription.color)
+                            .fill(payment.subscription.category.color)
                             .frame(width: 5, height: 5)
                     }
                 }
@@ -220,32 +222,33 @@ struct PaymentCalendarView: View {
         VStack(spacing: 0) {
             ForEach(Array(payments.enumerated()), id: \.element.id) { index, payment in
                 NavigationLink(value: payment.subscription) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: Theme.Space.l) {
                         IconTile(icon: payment.subscription.icon, colorHex: payment.subscription.colorHex, size: 40)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(payment.subscription.name)
-                                .font(.subheadline.weight(.semibold))
+                                .font(.subheadline.weight(.medium))
                             Text(showsDate ? "\(DateText.monthDay(payment.date)) · \(DateText.relative(payment.date))" : payment.subscription.category.title)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text(Money.format(payment.subscription.price, code: payment.subscription.currencyCode))
-                            .font(.subheadline.weight(.bold))
+                            .font(.callout.weight(.medium))
                             .monospacedDigit()
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, Theme.Space.m)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 if index < payments.count - 1 {
-                    Divider().padding(.leading, 52)
+                    Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 56)
                 }
             }
         }
-        .card(padding: 14)
+        .padding(.vertical, Theme.Space.xs)
+        .card(padding: Theme.Space.l)
     }
 }

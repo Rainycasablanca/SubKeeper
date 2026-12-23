@@ -36,9 +36,7 @@ struct CurrencyConverterView: View {
 
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(Money.format(converted, code: toCode))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .monospacedDigit()
+                    AmountText(amount: converted, code: toCode, size: 44)
                     if let unitRate {
                         Text("1 \(fromCode) = \(unitRate.formatted(.number.precision(.fractionLength(2...6)).locale(L10n.locale))) \(toCode)")
                             .font(.subheadline)
@@ -74,6 +72,8 @@ struct CurrencyConverterView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .canvasBackground()
         .navigationTitle(L10n.t("汇率换算", "Currency Converter"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

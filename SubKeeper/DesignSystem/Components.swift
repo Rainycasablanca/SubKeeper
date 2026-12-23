@@ -20,7 +20,7 @@ struct IconTile: View {
                 .scaledToFit()
                 .frame(width: cardWidth, height: cardHeight)
                 .clipShape(RoundedRectangle(cornerRadius: min(cardWidth, cardHeight) * 0.08, style: .continuous))
-                .shadow(color: .black.opacity(0.18), radius: size * 0.1, y: size * 0.05)
+                .shadow(color: .black.opacity(0.16), radius: size * 0.08, y: size * 0.04)
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else {
@@ -38,7 +38,7 @@ struct IconTile: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
                 .frame(width: size, height: size)
-                .shadow(color: color.opacity(0.28), radius: size * 0.12, y: size * 0.06)
+                .shadow(color: .black.opacity(0.10), radius: size * 0.08, y: size * 0.04)
                 .accessibilityHidden(true)
         }
     }
@@ -88,7 +88,7 @@ struct SectionHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.title3.weight(.bold))
+                .font(.title3.weight(.semibold))
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline)
@@ -125,7 +125,7 @@ struct Badge: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
         .foregroundStyle(color)
-        .background(color.opacity(0.14), in: Capsule())
+        .background(color.opacity(0.10), in: Capsule())
     }
 }
 
@@ -142,31 +142,144 @@ struct FilterChip: View {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.caption)
+                        .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                 }
                 Text(title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(isSelected ? .semibold : .regular))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .foregroundStyle(isSelected ? .white : .primary)
             .background {
-                Capsule().fill(isSelected ? AnyShapeStyle(color.gradient) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)))
+                Capsule().fill(isSelected ? color : Theme.surface)
             }
         }
         .buttonStyle(.plain)
-        .animation(.snappy, value: isSelected)
+        .animation(Theme.Motion.selection, value: isSelected)
     }
 }
 
-/// Days-until label that turns orange as the payment approaches.
+/// Days-until label. Only the next three days get a color; everything else stays quiet.
 struct DueLabel: View {
     let date: Date
 
     var body: some View {
         let days = Calendar.current.daysBetween(.now, date)
-        let color: Color = days <= 1 ? .red : (days <= 3 ? .orange : .secondary)
         Text(DateText.relative(date))
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(color)
+            .font(.caption.weight(days <= 3 ? .semibold : .regular))
+            .foregroundStyle(days <= 1 ? AnyShapeStyle(Tone.urgent) : (days <= 3 ? AnyShapeStyle(Tone.soon) : AnyShapeStyle(.secondary)))
+    }
+}
+
+/// Status colors, a step quieter than the system red and orange.
+enum Tone {
+    static let urgent = Color(light: "#B8433A", dark: "#E8857C")
+    static let soon = Color(light: "#A66A1B", dark: "#DDA75B")
+}
+
+/// An amount set like print: serif figures, with a smaller symbol and cents.
+struct AmountText: View {
+    let amount: Double
+    let code: String
+    var size: CGFloat = 40
+
+    var body: some View {
+        let text = Money.format(amount, code: code)
+        let symbol = Money.symbol(for: code)
+        let negative = text.hasPrefix("-")
+        let digits = text.dropFirst((negative ? 1 : 0) + symbol.count)
+        let parts = digits.split(separator: ".", maxSplits: 1)
+        let small = Font.system(size: size * 0.52, weight: .regular, design: .serif)
+        let lift = size * 0.02
+        (
+            Text((negative ? "-" : "") + symbol + "\u{2009}").font(small).baselineOffset(lift)
+                + Text(String(parts.first ?? "")).font(.system(size: size, weight: .regular, design: .serif))
+                + Text(parts.count > 1 ? "." + parts[1] : "").font(small).baselineOffset(lift)
+        )
+        .contentTransition(.numericText())
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .accessibilityLabel(text)
+    }
+}
+
+/// Fine interlaced waves, like the engraving on a banknote. Drawn once, very faintly, on the statement card.
+struct EngravedPattern: View {
+    var body: some View {
+        Canvas { context, size in
+            let lines = 26
+            for i in 0..<lines {
+                let t = Double(i) / Double(lines - 1)
+                var path = Path()
+                var x = 0.0
+                while x <= size.width {
+                    let u = x / size.width
+                    let envelope = sin(.pi * u) * 0.5 + 0.5
+                    let y = size.height * (0.5 + (t - 0.5) * 1.5 * envelope)
+                        + sin(u * .pi * 3 + t * .pi * 2) * size.height * 0.13
+                        + sin(u * .pi * 7 - t * .pi) * size.height * 0.025
+                    if x == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+                    x += 4
+                }
+                context.stroke(path, with: .color(.white.opacity(0.10)), lineWidth: 0.6)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A real card face at display size. Falls back to nothing when the icon isn't a card.
+struct CardFace: View {
+    let icon: String
+    var width: CGFloat
+
+    var body: some View {
+        if let image = BrandLogo.cardImage(for: icon) {
+            let aspect = image.size.width / max(image.size.height, 1)
+            // Every face gets the same frame height, so portrait cards sit beside landscape ones without jumping.
+            let height = width / 1.586
+            let faceWidth = aspect < 1 ? height * aspect : width
+            Image(uiImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: faceWidth, height: aspect < 1 ? height : width / aspect)
+                .clipShape(RoundedRectangle(cornerRadius: width * 0.045, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: width * 0.045, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.7)
+                }
+                .shadow(color: .black.opacity(0.20), radius: width * 0.055, y: width * 0.035)
+                .frame(width: width, height: height)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Gives a little under the finger. For whole cards and rows, where the default button dims too much.
+struct PressableStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(Theme.Motion.press, value: configuration.isPressed)
+    }
+}
+
+extension View {
+    /// Page background for scrolling screens.
+    func canvasBackground() -> some View { background(Theme.canvas.ignoresSafeArea()) }
+
+    /// Debug builds can pass `-anchorBottom YES` so CI also photographs the lower half of a page.
+    @ViewBuilder
+    func screenshotAnchor() -> some View {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "anchorBottom") { defaultScrollAnchor(.bottom) } else { self }
+        #else
+        self
+        #endif
     }
 }

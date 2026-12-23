@@ -2,7 +2,26 @@ import SwiftUI
 import UIKit
 
 enum Theme {
-    static let cornerRadius: CGFloat = 22
+    static let cornerRadius: CGFloat = 24
+
+    /// One spring per role, so everything that does the same job moves the same way.
+    enum Motion {
+        /// Whole blocks and theme changes: calm, never overshoots.
+        static let calm = Animation.spring(response: 0.51, dampingFraction: 1)
+        /// A selection sliding to its new place.
+        static let selection = Animation.spring(response: 0.36, dampingFraction: 0.87)
+        static let press = Animation.spring(response: 0.27, dampingFraction: 0.64)
+    }
+
+    /// Spacing scale. Inside a group use the small steps, between groups the large ones.
+    enum Space {
+        static let xs: CGFloat = 4
+        static let s: CGFloat = 8
+        static let m: CGFloat = 12
+        static let l: CGFloat = 16
+        static let xl: CGFloat = 24
+        static let xxl: CGFloat = 40
+    }
 
     // MARK: - Accent (user-selectable in Settings)
 
@@ -26,20 +45,39 @@ enum Theme {
 
     static var accent: Color { Color(hex: accentHex) }
 
-    /// Three-stop gradient built from the accent: a slightly deeper shade, the accent, then a lighter neighbouring hue.
-    static var heroGradient: LinearGradient {
-        LinearGradient(
-            colors: [shifted(hue: -0.03, brightness: -0.12), accent, shifted(hue: 0.05, brightness: 0.08)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+    // MARK: - Surfaces
+
+    /// Page background: a neutral that leans slightly toward the accent, so the whole app shares one temperature.
+    static var canvas: Color { tinted(light: 0.957, dark: 0.045, amount: 0.022) }
+
+    /// Cards and list groups.
+    static var surface: Color { tinted(light: 1, dark: 0.105, amount: 0.012) }
+
+    static let hairline = Color.primary.opacity(0.09)
+
+    private static func tinted(light: CGFloat, dark: CGFloat, amount: CGFloat) -> Color {
+        let tint = UIColor(accent)
+        return Color(uiColor: UIColor { traits in
+            let base = traits.userInterfaceStyle == .dark ? dark : light
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            tint.getRed(&r, green: &g, blue: &b, alpha: &a)
+            func mix(_ channel: CGFloat) -> CGFloat { min(1, base * (1 - amount) + channel * amount + (base == 1 ? amount : 0)) }
+            return UIColor(red: mix(r), green: mix(g), blue: mix(b), alpha: 1)
+        })
     }
 
-    private static func shifted(hue dh: CGFloat, brightness db: CGFloat) -> Color {
+    /// Deep ink made from the accent: the one saturated-dark surface in the app, kept for the statement card.
+    static var ink: LinearGradient {
+        LinearGradient(colors: [inkShade(0.36), inkShade(0.24), inkShade(0.17)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    static var inkSolid: Color { inkShade(0.30) }
+
+    private static func inkShade(_ brightness: CGFloat) -> Color {
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(accent).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        let hue = (h + dh + 1).truncatingRemainder(dividingBy: 1)
-        return Color(hue: Double(hue), saturation: Double(s), brightness: Double(min(max(b + db, 0), 1)))
+        // Black stays black, and pale accents still give a dark card.
+        return Color(hue: Double(h), saturation: Double(min(s, 0.82)), brightness: Double(min(brightness, max(b, 0.12))))
     }
 
     static let swatches = [
@@ -79,7 +117,7 @@ struct CardBackground: ViewModifier {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                Color(.secondarySystemGroupedBackground),
+                Theme.surface,
                 in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
             )
     }

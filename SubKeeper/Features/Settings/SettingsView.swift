@@ -148,6 +148,8 @@ struct SettingsView: View {
                     Text(L10n.t("订阅管家 · 所有数据只保存在这台设备上。", "SubKeeper · All data stays on this device."))
                 }
             }
+            .scrollContentBackground(.hidden)
+            .canvasBackground()
             .tint(Color(hex: themeHex))
             .navigationTitle(L10n.t("设置", "Settings"))
             .task(id: scenePhase) {
@@ -206,10 +208,10 @@ private struct ThemeColorView: View {
             Section {
                 ForEach(Theme.accentPresets, id: \.hex) { preset in
                     Button {
-                        withAnimation(.snappy) { themeHex = preset.hex }
+                        withAnimation(Theme.Motion.calm) { themeHex = preset.hex }
                     } label: {
                         HStack(spacing: 12) {
-                            Circle().fill(Color(hex: preset.hex).gradient).frame(width: 22, height: 22)
+                            Circle().fill(Color(hex: preset.hex)).frame(width: 22, height: 22)
                             Text(L10n.t(preset.zh, preset.en)).foregroundStyle(.primary)
                             Spacer()
                             if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
@@ -223,13 +225,15 @@ private struct ThemeColorView: View {
                 ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: colorBinding, supportsOpacity: false)
                 if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
                     Button(L10n.t("恢复默认颜色", "Restore default color")) {
-                        withAnimation(.snappy) { themeHex = Theme.defaultAccentHex }
+                        withAnimation(Theme.Motion.calm) { themeHex = Theme.defaultAccentHex }
                     }
                 }
             } footer: {
                 Text(L10n.t("按钮、总览卡片、日历和图表都会使用这个颜色。", "Used for buttons, the Overview card, the calendar and charts."))
             }
         }
+        .scrollContentBackground(.hidden)
+        .canvasBackground()
         .tint(Color(hex: themeHex))
         .navigationTitle(L10n.t("主题色", "Theme color"))
         .navigationBarTitleDisplayMode(.inline)

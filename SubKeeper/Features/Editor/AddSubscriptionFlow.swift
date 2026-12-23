@@ -5,7 +5,16 @@ struct AddSubscriptionFlow: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
     @AppStorage(AppSettings.defaultReminderDaysKey) private var defaultReminderDays = AppSettings.defaultReminderDays
-    @State private var searchText = ""
+    @State private var searchText = Self.initialSearch
+
+    /// Debug builds can pass `-addSearch 白金` to photograph a filtered catalog.
+    private static var initialSearch: String {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "addSearch") ?? ""
+        #else
+        ""
+        #endif
+    }
 
     private var matches: [ServiceTemplate] {
         guard !searchText.isEmpty else { return ServiceTemplate.all }
@@ -13,11 +22,13 @@ struct AddSubscriptionFlow: View {
     }
 
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
+    /// Cards are chosen by their face, so they get room to be recognised.
+    private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxl) {
                     NavigationLink {
                         editor(for: customDraft)
                     } label: {
@@ -26,7 +37,7 @@ struct AddSubscriptionFlow: View {
                                 .font(.title3.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 48, height: 48)
-                                .background(Theme.heroGradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .background(Theme.inkSolid, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(L10n.t("自定义订阅", "Custom subscription"))
                                     .font(.headline)
@@ -47,26 +58,29 @@ struct AddSubscriptionFlow: View {
                         let templates = matches.filter { $0.category == category }
                         if !templates.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
-                                Label(category.title, systemImage: category.symbol)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                                Text(category.title)
+                                    .font(.title3.weight(.semibold))
                                     .padding(.horizontal, 4)
                                 ForEach(groups(of: templates), id: \.key) { group in
                                     if !group.key.isEmpty {
                                         Text(groupTitle(group.key))
-                                            .font(.footnote.weight(.semibold))
-                                            .foregroundStyle(.tertiary)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
                                             .padding(.horizontal, 4)
-                                            .padding(.top, 4)
+                                            .padding(.top, Theme.Space.m)
                                     }
-                                    LazyVGrid(columns: columns, spacing: 12) {
+                                    LazyVGrid(columns: category == .card ? cardColumns : columns, spacing: category == .card ? Theme.Space.xl : Theme.Space.m) {
                                         ForEach(group.templates) { template in
                                             NavigationLink {
                                                 editor(for: draft(from: template))
                                             } label: {
-                                                TemplateTile(template: template)
+                                                if category == .card {
+                                                    CardTemplateTile(template: template)
+                                                } else {
+                                                    TemplateTile(template: template)
+                                                }
                                             }
-                                            .buttonStyle(.plain)
+                                            .buttonStyle(PressableStyle())
                                         }
                                     }
                                 }
@@ -84,7 +98,7 @@ struct AddSubscriptionFlow: View {
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground))
+            .canvasBackground()
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.t("搜索 Netflix、爱奇艺、ChatGPT…", "Search Netflix, ChatGPT…"))
             .navigationTitle(L10n.t("添加订阅", "Add subscription"))
             .navigationBarTitleDisplayMode(.inline)
@@ -136,6 +150,29 @@ struct AddSubscriptionFlow: View {
     }
 }
 
+private struct CardTemplateTile: View {
+    let template: ServiceTemplate
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            GeometryReader { proxy in
+                CardFace(icon: template.icon, width: proxy.size.width)
+            }
+            .aspectRatio(1.586, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(template.name)
+                    .font(.footnote.weight(.medium))
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.leading)
+                Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 private struct TemplateTile: View {
     let template: ServiceTemplate
 
@@ -144,7 +181,7 @@ private struct TemplateTile: View {
             IconTile(icon: template.icon, colorHex: template.colorHex, size: 50)
             VStack(spacing: 2) {
                 Text(template.name)
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.weight(.medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
@@ -156,6 +193,6 @@ private struct TemplateTile: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
         .padding(.horizontal, 6)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

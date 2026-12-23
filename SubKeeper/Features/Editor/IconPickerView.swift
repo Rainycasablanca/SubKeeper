@@ -93,7 +93,7 @@ struct IconPickerView: View {
             }
             .padding()
         }
-        .background(Color(.systemGroupedBackground))
+        .canvasBackground()
         .navigationTitle(L10n.t("选择图标", "Choose icon"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
