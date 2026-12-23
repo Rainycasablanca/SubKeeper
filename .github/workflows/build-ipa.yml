@@ -176,6 +176,14 @@ jobs:
             shot light-one $ZH -sampleLimit 1
             shot light-two $ZH -sampleLimit 2
             shot light-many-cards $ZH -sampleCards 7 -mode subscriptions
+            # The same pages on a small phone with a home button.
+            xcrun simctl shutdown "$UDID" || true
+            UDID=$(xcrun simctl create small "iPhone SE (3rd generation)")
+            xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
+            shot warmup $ZH; rm -f shots/warmup.png
+            for mode in overview calendar subscriptions; do shot "small-$mode" $ZH -mode $mode; done
+            for screen in card add new; do shot "small-$screen" $ZH -openScreen $screen; done
             ;;
           dark)
             xcrun simctl ui "$UDID" appearance dark
