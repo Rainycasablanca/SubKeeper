@@ -20,6 +20,10 @@ struct CalendarPage: View {
     private let calendar = Calendar.current
     private static let rowHeight: CGFloat = 60
 
+    #if DEBUG
+    nonisolated static let turnForDemo = Notification.Name("turnForDemo")
+    #endif
+
     init(subscriptions: [Subscription], width: CGFloat, open: @escaping (Subscription, String) -> Void) {
         self.subscriptions = subscriptions
         self.width = width
@@ -92,6 +96,15 @@ struct CalendarPage: View {
             .padding(.horizontal, 20)
         }
         .sensoryFeedback(.selection, trigger: selected)
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: Self.turnForDemo)) { _ in
+            Task {
+                withAnimation(.easeOut(duration: 0.4)) { drag = -width * 0.45 }
+                await Theme.pause(0.45)
+                step(1)
+            }
+        }
+        #endif
     }
 
     private func total(_ charges: [Charge]) -> String {

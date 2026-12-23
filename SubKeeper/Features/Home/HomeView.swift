@@ -237,7 +237,9 @@ struct HomeView: View {
         NotificationCenter.default.post(name: DetailView.closeForDemo, object: "pull")
         await Theme.pause(1.6)
         go(to: .calendar, bounds: bounds)
-        await Theme.pause(1.3)
+        await Theme.pause(1.4)
+        NotificationCenter.default.post(name: CalendarPage.turnForDemo, object: nil)
+        await Theme.pause(1.6)
         go(to: .subscriptions, bounds: bounds)
         await Theme.pause(1.4)
         if let firstCard { openCard(firstCard, turn: Wallet.turn(0, of: 2)) }
