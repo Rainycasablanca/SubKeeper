@@ -44,7 +44,7 @@ xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper \
 
 ## 安卓版
 
-`android/` 是用 Kotlin + Jetpack Compose 写的安卓版（最低支持 Android 8.0），功能和 iOS 版一致。服务模板、卡面和品牌图标不另存一份：构建时直接从 `SubKeeper/Models/ServiceTemplate.swift` 和 `SubKeeper/Assets.xcassets` 读取，版本号取自 `project.yml`，所以 iOS 这边加了卡，安卓重新打包就会带上。
+`android/` 是用 Kotlin + Jetpack Compose 写的安卓版（最低支持 Android 8.0），功能和 iOS 版一致。界面的液态玻璃效果是自己写的（`ui/glass/`，没有用第三方库）：实时采样玻璃后面的画面，做模糊、边缘折射和高光。Android 13 及以上是完整效果，Android 12 只有模糊，更早的系统显示为半透明底色。服务模板、卡面和品牌图标不另存一份：构建时直接从 `SubKeeper/Models/ServiceTemplate.swift` 和 `SubKeeper/Assets.xcassets` 读取，版本号取自 `project.yml`，所以 iOS 这边加了卡，安卓重新打包就会带上。
 
 ```bash
 cd android

@@ -7,20 +7,23 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,8 +31,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +49,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subkeeper.app.ui.glass.GlassIconButton
+import com.subkeeper.app.ui.glass.GlassMenuItem
+import com.subkeeper.app.ui.glass.LocalGlassMenu
+import com.subkeeper.app.ui.glass.menuAnchor
+import com.subkeeper.app.ui.glass.rememberMenuAnchor
 import com.subkeeper.app.data.Category
 import com.subkeeper.app.data.Rates
 import com.subkeeper.app.data.Settings
@@ -79,7 +85,8 @@ fun ListScreen() {
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(SortOrder.NEXT_PAYMENT) }
-    var sortMenu by remember { mutableStateOf(false) }
+    val menu = LocalGlassMenu.current
+    val sortAnchor = rememberMenuAnchor()
     var pendingDelete by remember { mutableStateOf<Subscription?>(null) }
 
     val all = SubscriptionStore.items
@@ -99,27 +106,22 @@ fun ListScreen() {
     val active = filtered.filter { !it.isPaused }
     val paused = filtered.filter { it.isPaused }
 
-    Screen {
-        LargeTitle(
-            t("我的订阅", "Subscriptions"),
-            leading = {
-                Box {
-                    BarIcon(Icons.Filled.SwapVert, t("排序", "Sort")) { sortMenu = true }
-                    DropdownMenu(sortMenu, { sortMenu = false }) {
-                        SortOrder.entries.forEach { o ->
-                            DropdownMenuItem(
-                                text = { Text(o.title) },
-                                trailingIcon = { if (o == sort) Icon(Icons.Filled.Check, null, tint = AppTheme.accent) },
-                                onClick = { sort = o; sortMenu = false },
-                            )
-                        }
-                    }
-                }
-            },
-            actions = { BarIcon(Icons.Filled.Add, t("添加订阅", "Add subscription")) { nav.navigate(Routes.ADD) } },
-        )
-        SearchField(search, t("搜索订阅", "Search subscriptions")) { search = it }
-        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+    val scroll = rememberLazyListState()
+    GlassPage(
+        t("我的订阅", "Subscriptions"),
+        collapsed = { scroll.firstVisibleItemIndex > 0 || scroll.firstVisibleItemScrollOffset > 90 },
+        leading = {
+            GlassIconButton(Icons.Filled.SwapVert, t("排序", "Sort"), Modifier.menuAnchor(sortAnchor)) {
+                menu.open(sortAnchor.bounds, SortOrder.entries.map { o -> GlassMenuItem(o.title, checked = o == sort) { sort = o } })
+            }
+        },
+        actions = { GlassIconButton(Icons.Filled.Add, t("添加订阅", "Add subscription")) { nav.navigate(Routes.ADD) } },
+    ) { insets ->
+        LazyColumn(Modifier.fillMaxSize(), scroll, contentPadding = insets) {
+            item { LargeTitle(t("我的订阅", "Subscriptions"), Modifier.padding(horizontal = 16.dp)) }
+            item(key = "search") {
+                SearchField(search, t("搜索订阅", "Search subscriptions"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp).background(AppTheme.palette.fill, CircleShape)) { search = it }
+            }
             if (used.size > 1) {
                 item {
                     Row(
@@ -169,10 +171,9 @@ fun ListScreen() {
 }
 
 @Composable
-fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit) {
+fun SearchField(value: String, placeholder: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
     Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(AppTheme.palette.fill).padding(horizontal = 10.dp, vertical = 9.dp),
+        modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Search, null, tint = AppTheme.palette.secondary, modifier = Modifier.size(18.dp))
@@ -199,10 +200,10 @@ private fun GroupHeader(title: String, trailing: String?) {
 
 @Composable
 private fun RowGroup(items: List<Subscription>, onDelete: (Subscription) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(AppTheme.palette.card)) {
+    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(26.dp)).background(AppTheme.palette.card)) {
         items.forEachIndexed { i, s ->
             SubscriptionRow(s, onDelete)
-            if (i < items.size - 1) Divider(72.dp)
+            if (i < items.size - 1) Divider(72.dp, 16.dp)
         }
     }
 }
@@ -211,11 +212,20 @@ private fun RowGroup(items: List<Subscription>, onDelete: (Subscription) -> Unit
 @Composable
 private fun SubscriptionRow(s: Subscription, onDelete: (Subscription) -> Unit) {
     val nav = LocalNav.current
-    var menu by remember { mutableStateOf(false) }
-    Box {
+    val menu = LocalGlassMenu.current
+    val anchor = rememberMenuAnchor()
+    Box(Modifier.menuAnchor(anchor)) {
         Row(
             Modifier.fillMaxWidth()
-                .combinedClickable(onClick = { nav.navigate(Routes.detail(s.id)) }, onLongClick = { menu = true })
+                .combinedClickable(onClick = { nav.navigate(Routes.detail(s.id)) }, onLongClick = {
+                    menu.open(anchor.bounds, listOf(
+                        GlassMenuItem(
+                            if (s.isPaused) t("恢复", "Resume") else t("暂停", "Pause"),
+                            if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        ) { SubscriptionStore.togglePaused(s.id) },
+                        GlassMenuItem(t("删除", "Delete"), Icons.Filled.Delete, destructive = true) { onDelete(s) },
+                    ))
+                })
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -240,18 +250,7 @@ private fun SubscriptionRow(s: Subscription, onDelete: (Subscription) -> Unit) {
                 }
                 s.nextPaymentDate()?.let { DueLabel(it) }
             }
-        }
-        DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem(
-                text = { Text(if (s.isPaused) t("恢复", "Resume") else t("暂停", "Pause")) },
-                leadingIcon = { Icon(if (s.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null) },
-                onClick = { menu = false; SubscriptionStore.togglePaused(s.id) },
-            )
-            DropdownMenuItem(
-                text = { Text(t("删除", "Delete"), color = Red) },
-                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Red) },
-                onClick = { menu = false; onDelete(s) },
-            )
+            Icon(Icons.Filled.ChevronRight, null, tint = AppTheme.palette.tertiary, modifier = Modifier.padding(start = 4.dp).size(20.dp))
         }
     }
 }

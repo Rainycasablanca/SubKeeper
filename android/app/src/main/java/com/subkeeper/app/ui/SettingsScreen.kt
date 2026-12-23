@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,9 +88,10 @@ fun SettingsScreen() {
     var confirmClear by remember { mutableStateOf(false) }
     val count = SubscriptionStore.items.size
 
-    Screen {
-        LargeTitle(t("设置", "Settings"))
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+    val scroll = rememberScrollState()
+    GlassPage(t("设置", "Settings"), collapsed = { scroll.value > 90 }) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(insets)) {
+            LargeTitle(t("设置", "Settings"), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
             FormSection(
                 t("通用", "General"),
                 t("总览和统计中的合计金额会按最新汇率折算为该币种。", "Totals on Overview and Stats are converted into this currency with the latest rates."),
@@ -213,9 +215,8 @@ private fun exportCsv(context: Context) {
 fun ThemeColorScreen() {
     val nav = LocalNav.current
     var custom by remember { mutableStateOf(false) }
-    Screen {
-        TopBar(t("主题色", "Theme color"), onBack = { nav.popBackStack() })
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+    GlassPage(t("主题色", "Theme color"), leading = { BackButton { nav.popBackStack() } }) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(insets).padding(top = 8.dp)) {
             FormSection {
                 AppTheme.accentPresets.forEachIndexed { i, preset ->
                     FormRow(onClick = { Settings.updateTheme(preset.hex) }, divider = i < AppTheme.accentPresets.size - 1) {
@@ -250,9 +251,8 @@ fun ConverterScreen() {
     val amount = amountText.replace(",", ".").toDoubleOrNull() ?: 0.0
     val unit = Rates.unitRate(from, to)
 
-    Screen {
-        TopBar(t("汇率换算", "Currency Converter"), onBack = { nav.popBackStack() })
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+    GlassPage(t("汇率换算", "Currency Converter"), leading = { BackButton { nav.popBackStack() } }) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(insets).padding(top = 8.dp)) {
             FormSection {
                 FieldRow(amountText, t("金额", "Amount"), KeyboardType.Decimal) { amountText = it }
                 PickerRow(t("从", "From"), from, Currencies.codes, { "$it · ${Currencies.name(it)}" }) { from = it }

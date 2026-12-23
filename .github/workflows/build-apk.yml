@@ -80,6 +80,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: checkout
+          sparse-checkout: android/tools
+
       - uses: actions/download-artifact@v4
         with:
           name: SubKeeper-apk
@@ -96,16 +101,12 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: false
-          script: |
-            adb install -r SubKeeper.apk
-            adb shell am start -W -n com.subkeeper.app/.MainActivity
-            sleep 8
-            adb exec-out screencap -p > launch.png
-            adb shell pidof com.subkeeper.app || (adb logcat -d | grep -E "AndroidRuntime|FATAL" | tail -40; exit 1)
+          profile: pixel_6
+          script: bash checkout/android/tools/smoke.sh SubKeeper.apk shots
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: SubKeeper-apk-launch
-          path: launch.png
+          path: shots
           if-no-files-found: ignore

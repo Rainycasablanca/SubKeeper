@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,9 +76,10 @@ fun CalendarScreen() {
         selectedEpoch = if (next.year == today.year && next.month == today.month) today.toEpochDay() else next.toEpochDay()
     }
 
-    Screen {
-        LargeTitle(t("付款日历", "Payment calendar"))
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    val scroll = rememberScrollState()
+    GlassPage(t("付款日历", "Payment calendar"), collapsed = { scroll.value > 90 }) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(insets).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            LargeTitle(t("付款日历", "Payment calendar"), Modifier.padding(bottom = 0.dp))
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(DateText.monthTitle(month), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = AppTheme.palette.label)
@@ -86,14 +89,14 @@ fun CalendarScreen() {
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircleIconButton(Icons.Filled.ChevronLeft, t("上个月", "Previous month")) { shift(-1) }
+                    CardIconButton(Icons.Filled.ChevronLeft, t("上个月", "Previous month")) { shift(-1) }
                     Text(
                         t("今天", "Today"), color = AppTheme.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(CircleShape).background(AppTheme.accent.copy(0.14f))
                             .clickable { monthEpoch = today.withDayOfMonth(1).toEpochDay(); selectedEpoch = today.toEpochDay() }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
-                    CircleIconButton(Icons.Filled.ChevronRight, t("下个月", "Next month")) { shift(1) }
+                    CardIconButton(Icons.Filled.ChevronRight, t("下个月", "Next month")) { shift(1) }
                 }
             }
 
@@ -198,4 +201,13 @@ private fun PaymentList(payments: List<Payment>, showsDate: Boolean) {
             if (i < payments.size - 1) Divider(52.dp)
         }
     }
+}
+
+/** Round button sitting on the page itself, so it is a plain surface rather than glass. */
+@Composable
+private fun CardIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(AppTheme.palette.card).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, description, tint = AppTheme.accent, modifier = Modifier.size(20.dp)) }
 }

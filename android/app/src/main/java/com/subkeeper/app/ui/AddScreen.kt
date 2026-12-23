@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subkeeper.app.ui.glass.GlassTextButton
+import com.subkeeper.app.ui.glass.LocalBackdrop
+import com.subkeeper.app.ui.glass.glass
+import com.subkeeper.app.ui.glass.glassShadow
 import com.subkeeper.app.data.Category
 import com.subkeeper.app.data.ServiceTemplate
 import com.subkeeper.app.data.Settings
@@ -55,12 +60,21 @@ fun AddScreen() {
         nav.navigate(Routes.NEW)
     }
 
-    Screen {
-        TopBar(t("添加订阅", "Add subscription"), onBack = { nav.popBackStack() }, backLabel = t("取消", "Cancel"))
-        SearchField(search, t("搜索 Netflix、爱奇艺、ChatGPT…", "Search Netflix, ChatGPT…")) { search = it }
+    GlassPage(
+        t("添加订阅", "Add subscription"),
+        leading = { GlassTextButton(t("取消", "Cancel")) { nav.popBackStack() } },
+        pinnedHeight = 58.dp,
+        pinned = {
+            val backdrop = LocalBackdrop.current
+            SearchField(
+                search, t("搜索 Netflix、爱奇艺、ChatGPT…", "Search Netflix, ChatGPT…"),
+                Modifier.padding(top = 6.dp).glassShadow().then(if (backdrop != null) Modifier.glass(backdrop) else Modifier),
+            ) { search = it }
+        },
+    ) { insets ->
         LazyVerticalGrid(
-            GridCells.Adaptive(100.dp),
-            contentPadding = PaddingValues(16.dp),
+            GridCells.Adaptive(100.dp), Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding()),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

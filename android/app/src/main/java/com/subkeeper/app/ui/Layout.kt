@@ -1,115 +1,138 @@
 package com.subkeeper.app.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subkeeper.app.ui.glass.GlassIconButton
+import com.subkeeper.app.ui.glass.GlassMenuItem
+import com.subkeeper.app.ui.glass.LiquidSwitch
+import com.subkeeper.app.ui.glass.LocalBackdrop
+import com.subkeeper.app.ui.glass.LocalGlassMenu
+import com.subkeeper.app.ui.glass.glassSource
+import com.subkeeper.app.ui.glass.menuAnchor
+import com.subkeeper.app.ui.glass.rememberBackdrop
+import com.subkeeper.app.ui.glass.rememberMenuAnchor
+import com.subkeeper.app.util.L10n.t
 
-/** Large-title header used on the five tab pages. */
+/** Space the floating tab bar takes at the bottom of the tab pages; zero on pushed pages. */
+val LocalTabBarInset = compositionLocalOf { 0.dp }
+
+/** Large title, the first thing inside a tab page's scrolling content. */
 @Composable
-fun LargeTitle(title: String, leading: @Composable RowScope.() -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 8.dp)) {
-        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            leading()
-            Spacer(Modifier.weight(1f))
-            actions()
-        }
-        Text(
-            title, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = AppTheme.palette.label,
-            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
-        )
-    }
+fun LargeTitle(title: String, modifier: Modifier = Modifier) {
+    Text(title, modifier.padding(horizontal = 4.dp, vertical = 4.dp), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = AppTheme.palette.label)
 }
 
-/** Compact bar with a back button for pushed screens. */
+/**
+ * Page whose content fills the whole screen and scrolls underneath floating glass buttons.
+ *
+ * [content] gets the padding that keeps its first and last items clear of the buttons and bars.
+ * [collapsed] says when the large title has scrolled away, so the small one can fade in; pages without a large
+ * title leave it at true. [pinned] is an extra glass row under the buttons, [pinnedHeight] tall.
+ */
 @Composable
-fun TopBar(
+fun GlassPage(
     title: String,
-    onBack: (() -> Unit)?,
-    backLabel: String? = null,
+    collapsed: () -> Boolean = { true },
+    leading: @Composable RowScope.() -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    pinnedHeight: Dp = 0.dp,
+    pinned: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
 ) {
-    Box(
-        Modifier.fillMaxWidth().background(AppTheme.palette.groupedBackground)
-            .windowInsetsPadding(WindowInsets.statusBars).height(52.dp),
-    ) {
-        Text(
-            title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = AppTheme.palette.label, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp),
-        )
-        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                if (backLabel != null) {
+    val backdrop = rememberBackdrop()
+    val background = AppTheme.palette.groupedBackground
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val system = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+    val bottom = maxOf(system, LocalTabBarInset.current) + 24.dp
+    val header = top + 56.dp + pinnedHeight
+    val compact by remember { derivedStateOf { collapsed() } }
+    val titleAlpha by animateFloatAsState(if (compact) 1f else 0f, tween(180), label = "title")
+
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().glassSource(backdrop).background(background)) {
+            content(PaddingValues(top = header, bottom = bottom))
+        }
+        // Content dissolves as it nears the status bar instead of hitting a hard edge.
+        Box(Modifier.fillMaxWidth().height(header + 12.dp).background(Brush.verticalGradient(0f to background.copy(alpha = 0.96f), 0.55f to background.copy(alpha = 0.72f), 1f to background.copy(alpha = 0f))))
+        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            Column(Modifier.fillMaxWidth().padding(top = top, start = 16.dp, end = 16.dp)) {
+                Box(Modifier.fillMaxWidth().height(52.dp)) {
                     Text(
-                        backLabel, color = AppTheme.accent, fontSize = 17.sp,
-                        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(8.dp),
+                        title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = AppTheme.palette.label, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 88.dp).graphicsLayer { alpha = titleAlpha },
                     )
-                } else {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = AppTheme.accent) }
+                    Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, content = leading)
+                    Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = actions)
                 }
+                pinned()
             }
         }
-        Row(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
+@Composable
+fun BackButton(onBack: () -> Unit) =
+    GlassIconButton(Icons.Filled.ArrowBackIosNew, t("返回", "Back"), onClick = onBack)
+
+/** Plain text button for use inside cards, where there is nothing to see through. */
 @Composable
 fun BarButton(title: String, enabled: Boolean = true, bold: Boolean = false, onClick: () -> Unit) {
     Text(
         title, color = if (enabled) AppTheme.accent else AppTheme.palette.tertiary, fontSize = 17.sp,
         fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.clip(CircleShape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
     )
-}
-
-@Composable
-fun BarIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(icon, description, tint = AppTheme.accent) }
 }
 
 /** iOS-style grouped form section. */
@@ -122,7 +145,7 @@ fun FormSection(header: String? = null, footer: String? = null, content: @Compos
                 modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
             )
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppTheme.palette.card), content = content)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(AppTheme.palette.card), content = content)
         if (footer != null) {
             Text(footer, fontSize = 13.sp, color = AppTheme.palette.secondary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp))
         }
@@ -138,13 +161,13 @@ fun FormRow(
 ) {
     Column {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 46.dp)
+            Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
-        if (divider) Divider(16.dp)
+        if (divider) Divider(16.dp, 16.dp)
     }
 }
 
@@ -162,10 +185,7 @@ fun LabeledRow(title: String, value: String, divider: Boolean = true, chevron: B
 fun ToggleRow(title: String, checked: Boolean, divider: Boolean = true, onChange: (Boolean) -> Unit) {
     FormRow(onClick = { onChange(!checked) }, divider = divider) {
         Text(title, fontSize = 17.sp, color = AppTheme.palette.label, modifier = Modifier.weight(1f))
-        Switch(
-            checked, onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = Green, checkedThumbColor = Color.White, checkedBorderColor = Green),
-        )
+        LiquidSwitch(checked, onChange)
     }
 }
 
@@ -192,45 +212,16 @@ fun <T> PickerRow(
     divider: Boolean = true,
     onSelect: (T) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    FormRow(onClick = { open = true }, divider = divider) {
+    val menu = LocalGlassMenu.current
+    val anchor = rememberMenuAnchor()
+    FormRow(onClick = {
+        menu.open(anchor.bounds, options.map { o -> GlassMenuItem(label(o), checked = o == selection) { onSelect(o) } })
+    }, divider = divider) {
         Text(title, fontSize = 17.sp, color = AppTheme.palette.label)
         Spacer(Modifier.width(12.dp).weight(1f))
-        Box {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(valueLabel(selection), fontSize = 17.sp, color = AppTheme.palette.secondary, maxLines = 1)
-                Icon(Icons.Filled.UnfoldMore, null, tint = AppTheme.palette.secondary, modifier = Modifier.size(18.dp))
-            }
-            DropdownMenu(open, onDismissRequest = { open = false }) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(label(option)) },
-                        trailingIcon = { if (option == selection) Icon(Icons.Filled.Check, null, tint = AppTheme.accent) },
-                        onClick = { open = false; onSelect(option) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Segmented control in the iOS style. */
-@Composable
-fun <T> Segmented(options: List<T>, selection: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(AppTheme.palette.fill).padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        options.forEach { option ->
-            val selected = option == selection
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(7.dp))
-                    .background(if (selected) AppTheme.palette.card else Color.Transparent)
-                    .clickable { onSelect(option) }.padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label(option), fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = AppTheme.palette.label)
-            }
+        Row(Modifier.menuAnchor(anchor), verticalAlignment = Alignment.CenterVertically) {
+            Text(valueLabel(selection), fontSize = 17.sp, color = AppTheme.palette.secondary, maxLines = 1)
+            Icon(Icons.Filled.UnfoldMore, null, tint = AppTheme.palette.secondary, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -253,24 +244,11 @@ fun EmptyMessage(icon: ImageVector, title: String, message: String, action: (@Co
 @Composable
 fun PrimaryButton(title: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(AppTheme.heroBrush()).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier.clip(CircleShape).background(AppTheme.heroBrush()).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
         Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
-}
-
-@Composable
-fun Screen(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(AppTheme.palette.groupedBackground), content = content)
-}
-
-@Composable
-fun CircleIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(34.dp).clip(CircleShape).background(AppTheme.palette.card).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, tint = AppTheme.accent, modifier = Modifier.size(20.dp)) }
 }

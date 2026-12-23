@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subkeeper.app.ui.glass.LiquidSegmented
 import com.subkeeper.app.data.Category
 import com.subkeeper.app.data.Currencies
 import com.subkeeper.app.data.Rates
@@ -81,14 +83,15 @@ fun StatsScreen() {
         m to all.sumOf { s -> s.cycle.occurrences(m, m.plusMonths(1), s.start).size * s.convertedPrice(base) }
     }
 
-    Screen {
-        LargeTitle(t("统计", "Stats"))
-        if (active.isEmpty()) {
-            EmptyMessage(Icons.Filled.PieChart, t("暂无统计数据", "No stats yet"), t("添加订阅后，这里会显示支出分布和趋势", "Add a subscription to see spending and trends"))
-            return@Screen
-        }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Segmented(Period.entries, period, { it.title }) { period = it }
+    val scroll = rememberScrollState()
+    GlassPage(t("统计", "Stats"), collapsed = { scroll.value > 90 }) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(insets).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            LargeTitle(t("统计", "Stats"))
+            if (active.isEmpty()) {
+                EmptyMessage(Icons.Filled.PieChart, t("暂无统计数据", "No stats yet"), t("添加订阅后，这里会显示支出分布和趋势", "Add a subscription to see spending and trends"))
+                return@Column
+            }
+            LiquidSegmented(Period.entries, period, { it.title }) { period = it }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryTile(t("${period.title}总支出", "${period.title} total"), Money.format(total, base), Indigo, Modifier.weight(1f))
                 SummaryTile(t("平均每个订阅", "Average per subscription"), Money.format(total / maxOf(active.size, 1), base), Pink, Modifier.weight(1f))

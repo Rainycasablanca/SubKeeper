@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,15 +30,9 @@ import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subkeeper.app.ui.glass.GlassIconButton
+import com.subkeeper.app.ui.glass.GlassMenuItem
+import com.subkeeper.app.ui.glass.LocalGlassMenu
+import com.subkeeper.app.ui.glass.menuAnchor
+import com.subkeeper.app.ui.glass.rememberMenuAnchor
 import com.subkeeper.app.data.Category
 import com.subkeeper.app.data.Currencies
 import com.subkeeper.app.data.Rates
@@ -76,17 +77,19 @@ fun DashboardScreen(selectTab: (Tab) -> Unit) {
     val trials = active.filter { it.isTrialActive(today) && DateText.daysBetween(today, it.start) <= 7 }.sortedBy { it.start }
     val byCategory = active.groupBy { it.categoryValue }.map { (c, l) -> c to l.sumOf { it.monthlyCost(base) } }.sortedByDescending { it.second }
 
-    Screen {
-        LargeTitle(t("总览", "Overview"), actions = {
-            BarIcon(Icons.Filled.Add, t("添加订阅", "Add subscription")) { nav.navigate(Routes.ADD) }
-        })
+    val scroll = rememberLazyListState()
+    GlassPage(
+        t("总览", "Overview"),
+        collapsed = { scroll.firstVisibleItemIndex > 0 || scroll.firstVisibleItemScrollOffset > 90 },
+        actions = { GlassIconButton(Icons.Filled.Add, t("添加订阅", "Add subscription")) { nav.navigate(Routes.ADD) } },
+    ) { insets ->
         // Horizontal margins are applied per item so the Upcoming row can scroll to the screen edges.
         val margin = Modifier.padding(horizontal = 16.dp)
-        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), scroll, contentPadding = insets, verticalArrangement = Arrangement.spacedBy(24.dp)) {
             if (all.isEmpty()) {
-                item { Box(margin) { EmptyDashboard { nav.navigate(Routes.ADD) } } }
+                item { Column(margin) { LargeTitle(t("总览", "Overview")); EmptyDashboard { nav.navigate(Routes.ADD) } } }
             } else {
-                item { Box(margin) { Hero(monthlyTotal, remaining, active.size, base) } }
+                item { Column(margin, verticalArrangement = Arrangement.spacedBy(10.dp)) { LargeTitle(t("总览", "Overview")); Hero(monthlyTotal, remaining, active.size, base) } }
                 trials.forEach { s -> item(key = "trial-${s.id}") { Box(margin) { TrialBanner(s) { nav.navigate(Routes.detail(s.id)) } } } }
                 if (upcoming.isNotEmpty()) item { UpcomingSection(upcoming, onCalendar = { selectTab(Tab.CALENDAR) }) }
                 if (byCategory.isNotEmpty()) item { Box(margin) { Breakdown(byCategory, monthlyTotal, base) { selectTab(Tab.STATS) } } }
@@ -98,10 +101,11 @@ fun DashboardScreen(selectTab: (Tab) -> Unit) {
 
 @Composable
 private fun Hero(monthlyTotal: Double, remaining: Double, activeCount: Int, base: String) {
-    var menu by remember { mutableStateOf(false) }
+    val menu = LocalGlassMenu.current
+    val anchor = rememberMenuAnchor()
     val accent = AppTheme.accent
     Box(
-        Modifier.padding(top = 4.dp).fillMaxWidth()
+        Modifier.fillMaxWidth()
             .shadow(18.dp, RoundedCornerShape(28.dp), ambientColor = accent, spotColor = accent)
             .clip(RoundedCornerShape(28.dp)).background(AppTheme.heroBrush()),
     ) {
@@ -115,19 +119,16 @@ private fun Hero(monthlyTotal: Double, remaining: Double, activeCount: Int, base
                 Spacer(Modifier.width(6.dp))
                 Text(t("每月订阅支出", "Monthly spending"), color = Color.White.copy(0.85f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
-                Box {
-                    Row(
-                        Modifier.clip(CircleShape).background(Color.White.copy(0.18f)).clickable { menu = true }.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(base, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Icon(Icons.Filled.UnfoldMore, null, tint = Color.White, modifier = Modifier.size(12.dp))
-                    }
-                    DropdownMenu(menu, { menu = false }) {
-                        Currencies.codes.forEach { code ->
-                            DropdownMenuItem(text = { Text("$code · ${Currencies.name(code)}") }, onClick = { menu = false; Settings.updateBaseCurrency(code) })
-                        }
-                    }
+                Row(
+                    Modifier.menuAnchor(anchor).clip(CircleShape).background(Color.White.copy(0.18f)).clickable {
+                        menu.open(anchor.bounds, Currencies.codes.map { code ->
+                            GlassMenuItem("$code · ${Currencies.name(code)}", checked = code == base) { Settings.updateBaseCurrency(code) }
+                        })
+                    }.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(base, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Filled.UnfoldMore, null, tint = Color.White, modifier = Modifier.size(12.dp))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subkeeper.app.ui.glass.GlassTextButton
 import com.subkeeper.app.data.Currencies
 import com.subkeeper.app.data.Rates
 import com.subkeeper.app.data.Settings
@@ -73,16 +75,20 @@ fun DetailScreen(id: String) {
     if (s == null) {
         // Deleted elsewhere: leave, but only if this page is still on top (it may already be animating out).
         LaunchedEffect(Unit) { if (nav.currentDestination?.route == "detail/{id}") nav.popBackStack() }
-        Screen {}
+        Box(Modifier.fillMaxSize().background(AppTheme.palette.groupedBackground))
         return
     }
     @Suppress("UNUSED_VARIABLE") val revision = Rates.revision
     val base = Settings.baseCurrency
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Screen {
-        TopBar("", onBack = { nav.popBackStack() }) { BarButton(t("编辑", "Edit")) { nav.navigate(Routes.edit(s.id)) } }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    val scroll = rememberScrollState()
+    GlassPage(
+        s.name, collapsed = { scroll.value > 420 },
+        leading = { BackButton { nav.popBackStack() } },
+        actions = { GlassTextButton(t("编辑", "Edit")) { nav.navigate(Routes.edit(s.id)) } },
+    ) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(insets).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Header(s)
             StatsGrid(s, base)
             if (!s.isPaused) Upcoming(s)
@@ -256,7 +262,7 @@ private fun InfoRow(title: String, value: String, icon: ImageVector, external: B
 @Composable
 private fun BigButton(title: String, icon: ImageVector, color: Color, background: Color, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(background).clickable(onClick = onClick).padding(vertical = 14.dp),
+        Modifier.fillMaxWidth().clip(CircleShape).background(background).clickable(onClick = onClick).padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))

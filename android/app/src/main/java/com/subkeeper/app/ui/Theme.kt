@@ -27,15 +27,19 @@ data class Palette(
     val secondary: Color,
     val tertiary: Color,
     val separator: Color,
+    /** Raised thumb of a segmented control. */
+    val segment: Color,
 )
 
 private val LightPalette = Palette(
     groupedBackground = Color(0xFFF2F2F7), card = Color.White, fill = Color(0x1F787880),
     label = Color(0xFF000000), secondary = Color(0x993C3C43), tertiary = Color(0x4D3C3C43), separator = Color(0x4A3C3C43),
+    segment = Color.White,
 )
 private val DarkPalette = Palette(
     groupedBackground = Color(0xFF000000), card = Color(0xFF1C1C1E), fill = Color(0x3D767680),
     label = Color.White, secondary = Color(0x99EBEBF5), tertiary = Color(0x4DEBEBF5), separator = Color(0x99545458),
+    segment = Color(0xFF636366),
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }

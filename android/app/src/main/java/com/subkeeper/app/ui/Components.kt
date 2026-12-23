@@ -251,8 +251,8 @@ fun DueLabel(date: LocalDate) {
 }
 
 @Composable
-fun Divider(start: Dp = 0.dp) {
-    HorizontalDivider(Modifier.padding(start = start), thickness = 0.5.dp, color = AppTheme.palette.separator)
+fun Divider(start: Dp = 0.dp, end: Dp = 0.dp) {
+    HorizontalDivider(Modifier.padding(start = start, end = end), thickness = 0.5.dp, color = AppTheme.palette.separator)
 }
 
 @Composable

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,8 +36,6 @@ import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -64,6 +63,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.subkeeper.app.ui.glass.GlassMenuItem
+import com.subkeeper.app.ui.glass.GlassTextButton
+import com.subkeeper.app.ui.glass.LiquidSegmented
+import com.subkeeper.app.ui.glass.LocalGlassMenu
+import com.subkeeper.app.ui.glass.menuAnchor
+import com.subkeeper.app.ui.glass.rememberMenuAnchor
 import com.subkeeper.app.data.BillingCycle
 import com.subkeeper.app.data.BillingUnit
 import com.subkeeper.app.data.Category
@@ -157,14 +162,13 @@ fun EditorScreen(existingId: String?) {
         if (existing != null) nav.popBackStack() else nav.popBackStack(Routes.MAIN, inclusive = false)
     }
 
-    Screen {
-        TopBar(
-            if (existing == null) t("新增订阅", "New subscription") else t("编辑订阅", "Edit subscription"),
-            onBack = { EditorSession.draft = null; nav.popBackStack() },
-            backLabel = if (existing != null) t("取消", "Cancel") else null,
-        ) { BarButton(t("保存", "Save"), enabled = draft.isValid, bold = true, onClick = ::save) }
-
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+    val close = { EditorSession.draft = null; nav.popBackStack(); Unit }
+    GlassPage(
+        if (existing == null) t("新增订阅", "New subscription") else t("编辑订阅", "Edit subscription"),
+        leading = { if (existing != null) GlassTextButton(t("取消", "Cancel"), onClick = close) else BackButton(close) },
+        actions = { GlassTextButton(t("保存", "Save"), prominent = true, enabled = draft.isValid, onClick = ::save) },
+    ) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(insets).padding(top = 8.dp)) {
             Preview(draft)
             FormSection(t("基本信息", "Details")) {
                 FieldRow(draft.name, t("名称，例如 Netflix", "Name, e.g. Netflix")) { draft.name = it }
@@ -180,9 +184,9 @@ fun EditorScreen(existingId: String?) {
                 ) else null,
             ) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Segmented(BillingUnit.entries, draft.unit, { it.shortName }) { draft.unit = it }
+                    LiquidSegmented(BillingUnit.entries, draft.unit, { it.shortName }) { draft.unit = it }
                 }
-                Divider(16.dp)
+                Divider(16.dp, 16.dp)
                 FormRow {
                     Text(t("扣费频率", "Frequency"), fontSize = 17.sp, color = AppTheme.palette.label)
                     Spacer(Modifier.weight(1f))
@@ -211,7 +215,7 @@ fun EditorScreen(existingId: String?) {
                         ) { if (hex.equals(draft.colorHex, true)) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
                     }
                 }
-                Divider(16.dp)
+                Divider(16.dp, 16.dp)
                 FormRow(onClick = { colorPicker = true }, divider = false) {
                     Text(t("自定义颜色", "Custom color"), fontSize = 17.sp, color = AppTheme.palette.label)
                     Spacer(Modifier.weight(1f))
@@ -309,20 +313,21 @@ fun FieldRow(
 
 @Composable
 private fun PaymentMethodRow(draft: Draft) {
-    var menu by remember { mutableStateOf(false) }
+    val menu = LocalGlassMenu.current
+    val anchor = rememberMenuAnchor()
     FieldRow(draft.paymentMethod, t("付款方式", "Payment method"), trailing = {
-        Box {
-            Icon(Icons.Filled.UnfoldMore, t("选择常用付款方式", "Choose a payment method"), tint = AppTheme.accent, modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(4.dp))
-            DropdownMenu(menu, { menu = false }) {
-                AppTheme.paymentMethods.forEach { m -> DropdownMenuItem(text = { Text(m) }, onClick = { draft.paymentMethod = m; menu = false }) }
-            }
-        }
+        Icon(
+            Icons.Filled.UnfoldMore, t("选择常用付款方式", "Choose a payment method"), tint = AppTheme.accent,
+            modifier = Modifier.menuAnchor(anchor).clip(CircleShape).clickable {
+                menu.open(anchor.bounds, AppTheme.paymentMethods.map { m -> GlassMenuItem(m, checked = m == draft.paymentMethod) { draft.paymentMethod = m } })
+            }.padding(4.dp),
+        )
     }) { draft.paymentMethod = it }
 }
 
 @Composable
 private fun Stepper(value: Int, range: IntRange, onChange: (Int) -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(8.dp)).background(AppTheme.palette.fill), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clip(CircleShape).background(AppTheme.palette.fill), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.clickable(enabled = value > range.first) { onChange(value - 1) }.padding(horizontal = 12.dp, vertical = 6.dp)) {
             Icon(Icons.Filled.Remove, null, tint = if (value > range.first) AppTheme.palette.label else AppTheme.palette.tertiary, modifier = Modifier.size(18.dp))
         }
@@ -374,13 +379,12 @@ private fun ColorSlider(title: String, value: Float, range: ClosedFloatingPointR
 fun IconPickerScreen() {
     val nav = LocalNav.current
     val draft = EditorSession.draft
-    if (draft == null) { Screen {}; return }
+    if (draft == null) { Box(Modifier.fillMaxSize().background(AppTheme.palette.groupedBackground)); return }
     var monogram by remember { mutableStateOf(if (!isSymbol(draft.icon) && !draft.icon.startsWith("logo:") && !draft.icon.startsWith("card:")) draft.icon else "") }
     fun pick(icon: String) { draft.icon = icon; nav.popBackStack() }
 
-    Screen {
-        TopBar(t("选择图标", "Choose icon"), onBack = { nav.popBackStack() })
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    GlassPage(t("选择图标", "Choose icon"), leading = { BackButton { nav.popBackStack() } }) { insets ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(insets).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             CardBox {
                 Text(t("文字图标", "Text icon"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppTheme.palette.secondary)
                 Gap(10.dp)

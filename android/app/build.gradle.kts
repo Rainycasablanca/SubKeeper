@@ -71,7 +71,13 @@ android {
         buildConfig = true
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // Screenshots go through the real GPU pipeline, otherwise blur and shaders are skipped.
+            all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware") }
+        }
+    }
 }
 
 /** Copies card faces and brand logos from the asset catalog and turns ServiceTemplate.swift into JSON. */
