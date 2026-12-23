@@ -103,9 +103,9 @@ private struct Sheen: View {
     }
 }
 
-/// How the phone is held, relative to how it was held a moment ago. Without a sensor it sways gently instead.
+/// How the phone is held, relative to how it was held a moment ago.
 @MainActor
-private final class TiltSource {
+final class TiltSource {
     private let manager = CMMotionManager()
     private var began = Date.now
     private var rest: (x: Double, y: Double)?
@@ -120,9 +120,10 @@ private final class TiltSource {
 
     func stop() { manager.stopDeviceMotionUpdates() }
 
-    /// Degrees around the vertical and the horizontal axis.
-    func lean(at date: Date) -> (x: Double, y: Double) {
+    /// Degrees around the vertical and the horizontal axis. Without a sensor the object sways gently, if asked to.
+    func lean(at date: Date, swaysWithoutSensor: Bool = true) -> (x: Double, y: Double) {
         guard let gravity = manager.deviceMotion?.gravity else {
+            guard swaysWithoutSensor else { return (0, 0) }
             let time = date.timeIntervalSince(began)
             return (sin(time * 0.9) * 11, sin(time * 0.63) * 6)
         }

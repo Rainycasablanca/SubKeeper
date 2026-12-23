@@ -180,6 +180,7 @@ struct WalletView<MenuContent: View>: View {
     @Environment(Deck.self) private var deck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hasRisen = false
+    @State private var tilt = TiltSource()
 
     /// How much of each card shows above the list. The rest stands behind it.
     private let peek: CGFloat = 78
@@ -190,13 +191,27 @@ struct WalletView<MenuContent: View>: View {
             list
         }
         .frame(width: width)
-        .onAppear { hasRisen = true }
+        .onAppear {
+            hasRisen = true
+            if !reduceMotion { tilt.start() }
+        }
+        .onDisappear { tilt.stop() }
     }
 
     private var fan: some View {
+        // Tilting the phone lets the cards slide against each other, as they do in a real wallet.
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || deck.lifted != nil)) { timeline in
+            fanned(leaning: tilt.lean(at: timeline.date, swaysWithoutSensor: false))
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    private func fanned(leaning lean: (x: Double, y: Double)) -> some View {
         ZStack(alignment: .top) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 let key = Wallet.key(card.id)
+                // Cards further in front move further.
+                let depth = CGFloat(index + 1) / CGFloat(cards.count)
                 let turn = Wallet.turn(index, of: cards.count)
                 Button { openCard(card, turn) } label: {
                     CardArt(icon: card.icon, width: Wallet.cardWidth)
@@ -206,7 +221,8 @@ struct WalletView<MenuContent: View>: View {
                 .contextMenu { menu(card) }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { deck.frames[key] = $0 }
                 .opacity(deck.hidden.contains(key) ? 0 : 1)
-                .modifier(Turn(degrees: turn).ignoredByLayout())
+                .modifier(Turn(degrees: turn + lean.x * 0.10 * Double(depth)).ignoredByLayout())
+                .modifier(Shift(x: CGFloat(lean.x) * 0.55 * depth, y: CGFloat(lean.y) * 0.35 * depth).ignoredByLayout())
                 .modifier(Shift(y: deck.lifted == card.id ? -Wallet.lift : 0).ignoredByLayout())
                 .modifier(Shift(y: hasRisen || reduceMotion ? 0 : 66).ignoredByLayout())
                 .animation(Theme.Motion.pop.delay(0.14 + Double(index) * 0.06), value: hasRisen)
