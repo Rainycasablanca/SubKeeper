@@ -96,12 +96,13 @@ jobs:
               -external-plugin-path "$PLATFORM/Developer/usr/lib/swift/host/plugins#$PLATFORM/Developer/usr/bin/swift-plugin-server" \
               $(find SubKeeper -name '*.swift')
           }
-          time check
+          check
           python3 .github/slowmo.py
-          time check
+          check
 
   screenshots:
-    if: ${{ startsWith(github.ref, 'refs/heads/design/') || github.event_name == 'workflow_dispatch' }}
+    # A commit marked [check] only wants to know whether it compiles.
+    if: ${{ (startsWith(github.ref, 'refs/heads/design/') && !contains(github.event.head_commit.message, '[check]')) || github.event_name == 'workflow_dispatch' }}
     # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
     runs-on: macos-15-intel
     timeout-minutes: 75
