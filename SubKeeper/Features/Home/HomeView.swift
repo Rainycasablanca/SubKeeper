@@ -161,15 +161,22 @@ struct HomeView: View {
 
     // MARK: - Adding
 
+    /// An app shows up among the next payments. A credit card is put into the wallet, for its fee may be months away.
     private func didAdd(_ subscription: Subscription) {
         isAdding = false
-        deck.justAdded = subscription.id
+        let isCard = !subscription.isPaused && BrandLogo.cardImage(for: subscription.icon) != nil
+        let place: HomeTab = isCard ? .subscriptions : .overview
+        if !isCard { deck.justAdded = subscription.id } else if !reduceMotion { deck.lifted = subscription.id }
         Task {
             await Theme.pause(0.42)
-            if tab != .overview { withAnimation(.easeIn(duration: 0.2)) { tab = .overview } }
+            if tab != place { withAnimation(.easeIn(duration: 0.2)) { tab = place } }
             toast = IslandMessage(icon: subscription.icon, colorHex: subscription.colorHex,
                                   title: L10n.t("已添加", "Added"),
                                   text: "\(subscription.name)  \(Money.format(subscription.price, code: subscription.currencyCode))")
+            guard deck.lifted == subscription.id else { return }
+            // It hovers above the others for a moment, then slips in.
+            await Theme.pause(0.8)
+            withAnimation(Theme.Motion.flow) { deck.lifted = nil }
         }
     }
 
@@ -256,7 +263,14 @@ struct HomeView: View {
             context.insert(added)
             didAdd(added)
         }
-        await Theme.pause(1.5)
+        await Theme.pause(3.4)
+        if let template = ServiceTemplate.all.first(where: { $0.icon == "card:chase-reserve" }) {
+            let added = SubscriptionDraft(template: template).makeSubscription()
+            added.startDate = Calendar.current.date(byAdding: .day, value: 120, to: .now) ?? .now
+            context.insert(added)
+            didAdd(added)
+        }
+        await Theme.pause(2.6)
     }
     #endif
 }
