@@ -26,10 +26,8 @@ struct FloatingObject<Content: View>: View {
             content(Sheen(x: lean.x * strength + drag.width, y: lean.y * strength + drag.height, gloss: gloss * strength, cornerRadius: cornerRadius))
                 .compositingGroup()
                 .shadow(color: .black.opacity(isRaised ? 0.24 : groundShadow), radius: isRaised ? 26 : 9, x: -lean.x * strength * 0.5, y: isRaised ? 20 : 3)
-                .modifier(Lean(x: lean.x, y: lean.y, strength: strength))
+                .modifier(Lean(x: lean.x, y: lean.y, strength: strength, turnX: drag.width, turnY: drag.height))
         }
-        .rotation3DEffect(.degrees(drag.width), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-        .rotation3DEffect(.degrees(-drag.height), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
         // The finger holds on to the place, not to the picture that turns away under it.
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
@@ -52,21 +50,24 @@ struct FloatingObject<Content: View>: View {
     private func limit(_ value: CGFloat, _ bound: CGFloat) -> CGFloat { min(max(value, -bound), bound) }
 }
 
-/// The rotation fades in and out with `strength`, so stopping never jumps.
+/// How the phone is held and how the finger turns it add up to one rotation, as they would for a real card.
+/// The first part fades in and out with `strength`, so stopping never jumps.
 private struct Lean: ViewModifier, Animatable {
     var x: Double
     var y: Double
     var strength: Double
+    var turnX: Double
+    var turnY: Double
 
-    nonisolated var animatableData: Double {
-        get { strength }
-        set { strength = newValue }
+    nonisolated var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
+        get { AnimatablePair(strength, AnimatablePair(turnX, turnY)) }
+        set { (strength, turnX, turnY) = (newValue.first, newValue.second.first, newValue.second.second) }
     }
 
     func body(content: Content) -> some View {
         content
-            .rotation3DEffect(.degrees(x * strength), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-            .rotation3DEffect(.degrees(-y * strength), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+            .rotation3DEffect(.degrees(x * strength + turnX), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .rotation3DEffect(.degrees(-(y * strength + turnY)), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
     }
 }
 

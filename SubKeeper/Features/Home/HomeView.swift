@@ -118,10 +118,7 @@ struct HomeView: View {
                 case .subscriptions:
                     SubscriptionsPage(subscriptions: subscriptions, width: width, open: open, openCard: openCard) { subscription in
                         withAnimation(Theme.Motion.calm) { subscription.isPaused.toggle() }
-                    } onDelete: {
-                        pendingName = $0.name
-                        pendingDeletion = $0
-                    }
+                    } onDelete: { askToDelete($0) }
                 }
             }
             .id(tab)
@@ -150,6 +147,15 @@ struct HomeView: View {
             // One layout pass, so the new page knows where its icons are.
             await Theme.pause(0.034)
             deck.launch(origins, from: old, to: next, subscriptions: subscriptions, bounds: stage)
+        }
+    }
+
+    /// The menu this was chosen from has to be gone before the question comes up. The two would get in each other's way.
+    private func askToDelete(_ subscription: Subscription) {
+        pendingName = subscription.name
+        Task {
+            await Theme.pause(0.45)
+            pendingDeletion = subscription
         }
     }
 
