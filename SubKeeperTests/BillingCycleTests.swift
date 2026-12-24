@@ -93,7 +93,7 @@ struct BillingCycleTests {
         #expect(samples.count == 14)
         #expect(samples.contains { $0.name == "招商银行经典版白金卡" && $0.icon.hasPrefix("card:") && $0.cycle.unit == .year })
         let cards = ServiceTemplate.all.filter { $0.category == .card }
-        #expect(cards.count == 245)
+        #expect(cards.count == 365)
         #expect(cards.allSatisfy { ["CNY", "USD"].contains($0.currencyCode) })
         #expect(cards.allSatisfy { !$0.group.isEmpty && $0.icon.hasPrefix("card:") && $0.price > 0 })
         #expect(Set(ServiceTemplate.all.map(\.name)).count == ServiceTemplate.all.count)
@@ -126,12 +126,12 @@ struct BillingCycleTests {
 }
 
 @MainActor
-struct RiverTests {
+struct HomeTests {
     let samples = SampleData.make()
     var active: [Subscription] { samples.filter { !$0.isPaused } }
 
-    /// The home river must never lose anything: due soon or due next year, each active subscription is on it.
-    @Test func homeRiverShowsEveryActiveSubscriptionInDateOrder() {
+    /// Nothing may get lost: due soon or due next year, each active subscription shows up.
+    @Test func upcomingShowsEveryActiveSubscriptionInDateOrder() {
         let near = Charges.near(samples), later = Charges.later(samples)
         #expect(Set((near + later).map(\.subscription.id)) == Set(active.map(\.id)))
         #expect(Set(near.map(\.subscription.id)).isDisjoint(with: later.map(\.subscription.id)))
@@ -149,29 +149,61 @@ struct RiverTests {
         #expect(charges.allSatisfy { $0.date < today })
     }
 
-    @Test func flowRowsFillTheLayoutAndStayOnScreen() {
-        let layout = FlowLayout(near: Charges.near(samples), later: Charges.later(samples), width: 393)
-        let used = layout.rows.reduce(0) { $0 + $1.gap + $1.height }
-        #expect(abs(layout.height - used - 40) < 0.01)
-        #expect(layout.rows.allSatisfy { $0.center - $0.half > 60 && $0.textX(in: 393) < 300 })
-        #expect(layout.rows.filter(\.startsLater).count == 1)
-    }
-
-    @Test func yearAddsUpItsMonthsAndFillsTheDialOnce() {
+    @Test func yearAddsUpItsMonths() {
         let plan = YearPlan(subscriptions: samples, page: 0, currency: "CNY")
-        #expect(Set(plan.months.map(\.position)) == Set(0..<12))
+        #expect(plan.months.count == 12)
         let start = plan.months[0].date
         let end = Calendar.current.date(byAdding: .year, value: 1, to: start)!
         let expected = Charges.total(Charges.charges(samples, in: DateInterval(start: start, end: end)), in: "CNY")
         #expect(abs(plan.total - expected) < 0.01)
     }
 
-    @Test func touchingTheDialPicksTheMonthUnderTheFinger() {
-        let rect = CGRect(x: 0, y: 0, width: 300, height: 300)
-        for month in 0..<12 {
-            let point = Dial.point(in: rect, radius: 100, angle: .degrees(Double(month) * 30 + 15))
-            #expect(Dial.month(at: point, diameter: 300) == month)
+    /// Every day appears once, on its own weekday, in full weeks.
+    @Test func monthGridPutsEachDayUnderItsWeekday() {
+        let calendar = Calendar.current
+        for offset in -14...14 {
+            let month = calendar.date(byAdding: .month, value: offset, to: .now)!
+            for firstWeekday in [1, 2] {
+                let grid = MonthGrid(month: month, firstWeekday: firstWeekday)
+                #expect(grid.days.count % 7 == 0)
+                #expect(grid.days.compactMap { $0 }.count == calendar.range(of: .day, in: .month, for: month)!.count)
+                for (index, day) in grid.days.enumerated() {
+                    guard let day else { continue }
+                    #expect(calendar.component(.weekday, from: day) == (index + firstWeekday - 1) % 7 + 1)
+                }
+            }
         }
+    }
+
+    @Test func amountSplitsIntoSymbolWholeAndCents() {
+        let amount = AmountDisplay.Parts(1701.92, code: "CNY")
+        #expect(amount.symbol == "¥" && amount.whole == "1,701" && amount.cents == ".92")
+        let whole = AmountDisplay.Parts(20, code: "USD")
+        #expect(whole.symbol == "$" && whole.whole == "20" && whole.cents.isEmpty)
+    }
+
+    @Test @MainActor func overviewSentenceNamesWhatIsStillDue() {
+        let near = Charges.near(samples)
+        let (lead, rest) = OverviewPage.sentence(ahead: Array(near.prefix(4)), next: near.first)
+        #expect(lead.contains("4"))
+        #expect(rest.contains("iCloud") && rest.contains("Netflix"))
+        #expect(!OverviewPage.sentence(ahead: [], next: near.first).lead.isEmpty)
+        #expect(!OverviewPage.sentence(ahead: [], next: nil).lead.isEmpty)
+    }
+
+    /// Typing a well-known name brings its logo along, but never replaces an icon chosen by hand.
+    @Test func knownNamesBringTheirLogo() {
+        var typed = SubscriptionDraft(currencyCode: "CNY")
+        typed.name = "netflix "
+        typed.adoptKnownLogo()
+        #expect(typed.icon == "logo:netflix" && typed.category == .video)
+        typed.name = "Spotify"
+        typed.adoptKnownLogo()
+        #expect(typed.icon == "logo:spotify" && typed.category == .music)
+        typed.icon = "star.fill"
+        typed.name = "Netflix"
+        typed.adoptKnownLogo()
+        #expect(typed.icon == "star.fill")
     }
 
     /// Only real credit cards go in the wallet; apps stay in the list, and nothing is lost or shown twice.
@@ -189,18 +221,32 @@ struct RiverTests {
         #expect(AllContents(subscriptions: samples, sort: .name, search: "没有这个", currency: "CNY").isEmpty)
     }
 
-    @Test func anyRiverCanFlowIntoAnyOther() {
-        let short = RiverProfile(stops: [RiverStop(y: 0, half: 4, center: 100), RiverStop(y: 50, half: 40, center: 120)], height: 100)
-        let empty = RiverProfile(stops: [], height: 0)
-        #expect(short.samples.values.count == empty.samples.values.count)
-        #expect(short.samples.values.first == 4)
-        #expect(short.samples.values.suffix(2) == [40, 120])
-        #expect((short.samples - short.samples).magnitudeSquared == 0)
+    /// Whatever order the database returns, the lists look the same.
+    @Test func equalPricesKeepTheirOrder() {
+        for sort in AllSort.allCases {
+            let forward = AllContents(subscriptions: samples, sort: sort, search: "", currency: "CNY")
+            let backward = AllContents(subscriptions: samples.reversed(), sort: sort, search: "", currency: "CNY")
+            #expect(forward.cards.map(\.name) == backward.cards.map(\.name))
+            #expect(forward.groups.map(\.title) == backward.groups.map(\.title))
+            #expect(forward.groups.map { $0.items.map(\.name) } == backward.groups.map { $0.items.map(\.name) })
+        }
     }
 
-    @Test func moreMoneyMeansAWiderRiverThatStillFits() {
-        let widths = [0, 21, 134, 299, 3600, 20000].map { RiverScale.half(cny: $0) }
-        #expect(widths == widths.sorted())
-        #expect(widths.last! < 92)
+    /// A pulled card has to be clear of the cards in front of it, or it would seem to jump through them when it takes off.
+    @Test func pulledCardClearsTheWallet() {
+        let height = Double(CardArt.height(for: Wallet.cardWidth)), width = Double(Wallet.cardWidth)
+        /// How far the corners of a leaning card reach above and below its center.
+        func reach(_ degrees: Double) -> Double {
+            let angle = abs(degrees) * .pi / 180
+            return height / 2 * cos(angle) + width / 2 * sin(angle)
+        }
+        for count in 2...20 {
+            for index in 0..<count {
+                let bottom = Double(Wallet.drop(index, of: count) - Wallet.lift) + reach(Wallet.turn(index, of: count))
+                for other in (index + 1)..<max(count, index + 1) {
+                    #expect(bottom <= Double(Wallet.drop(other, of: count)) - reach(Wallet.turn(other, of: count)))
+                }
+            }
+        }
     }
 }

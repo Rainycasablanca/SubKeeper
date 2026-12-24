@@ -6,6 +6,7 @@ import com.subkeeper.app.data.Settings
 import com.subkeeper.app.data.SubscriptionStore
 import com.subkeeper.app.data.Templates
 import com.subkeeper.app.notify.Reminders
+import com.subkeeper.app.ui.Fonts
 
 class SubKeeperApplication : Application() {
     private var loaded = false
@@ -18,6 +19,7 @@ class SubKeeperApplication : Application() {
     fun ensureLoaded() {
         if (loaded) return
         loaded = true
+        Fonts.init(this)
         Settings.init(this)
         Templates.init(this)
         Rates.init(this)

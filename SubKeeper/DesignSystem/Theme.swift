@@ -1,8 +1,9 @@
+import os
 import SwiftUI
 import UIKit
 
 enum Theme {
-    static let cornerRadius: CGFloat = 24
+    static let cornerRadius: CGFloat = 28
 
     /// One spring per role, so everything that does the same job moves the same way.
     enum Motion {
@@ -11,6 +12,28 @@ enum Theme {
         /// A selection sliding to its new place.
         static let selection = Animation.spring(response: 0.36, dampingFraction: 0.87)
         static let press = Animation.spring(response: 0.27, dampingFraction: 0.64)
+        /// Something arrives and settles with a little life.
+        static let pop = Animation.spring(response: 0.39, dampingFraction: 0.62)
+        /// Quick and smooth, for things that set off.
+        static let flow = Animation.spring(response: 0.43, dampingFraction: 0.83)
+        /// Figures rolling to a new amount.
+        static let count = Animation.spring(response: 0.75, dampingFraction: 0.9)
+        /// Travelling icons: sideways and downward ride different springs, which bends the path.
+        static let flyX = Animation.spring(response: 0.48, dampingFraction: 0.92)
+        static let flyY = Animation.spring(response: 0.51, dampingFraction: 0.78)
+        /// A card coming up out of the wallet. It stands still at the top, where it changes hands.
+        /// Slows down evenly, like anything thrown upwards.
+        static let rise = Animation.timingCurve(0.33, 0.67, 0.67, 1, duration: riseTime)
+        static let riseTime = 0.24
+        /// The way back home. Unlike a spring it ends at a known moment, when the original takes over again.
+        static let homeX = Animation.timingCurve(0.5, 0, 0.5, 1, duration: homeTime)
+        static let homeY = Animation.timingCurve(0.38, 0, 0.42, 1, duration: homeTime)
+        static let homeTime = 0.4
+    }
+
+    /// Waits between two steps of an animation.
+    static func pause(_ seconds: Double) async {
+        try? await Task.sleep(for: .seconds(seconds))
     }
 
     /// Spacing scale. Inside a group use the small steps, between groups the large ones.
@@ -25,12 +48,12 @@ enum Theme {
 
     // MARK: - Accent (user-selectable in Settings)
 
-    static let defaultAccentHex = "#0F7DBE"
+    static let defaultAccentHex = "#007AFF"
 
     static let accentPresets: [(zh: String, en: String, hex: String)] = [
-        ("河水蓝", "River", "#0F7DBE"),
+        ("蓝色", "Blue", "#007AFF"),
+        ("海蓝", "Ocean", "#0F7DBE"),
         ("湖水青", "Teal", "#0E8A9E"),
-        ("天空蓝", "Blue", "#007AFF"),
         ("靛蓝", "Indigo", "#4F46E5"),
         ("经典紫", "Purple", "#7C3AED"),
         ("玫红", "Rose", "#E11D48"),
@@ -47,20 +70,35 @@ enum Theme {
 
     /// The chosen color, lifted in dark mode so that black or deep blue text stays readable there.
     static func accent(hex: String) -> Color {
-        shade(of: UIColor(Color(hex: hex)), light: { ($0, $1, $2) }, dark: { ($0, $1 * 0.72, max($2, 0.86)) })
+        once("accent" + hex) {
+            shade(of: UIColor(Color(hex: hex)), light: { ($0, $1, $2) }, dark: { ($0, $2 > 0.8 ? $1 * 0.96 : $1 * 0.72, max($2, 0.86)) })
+        }
     }
 
-    // MARK: - Water
+    /// Text on top of the accent: white, or near-black when the accent itself is light.
+    static var onAccent: Color {
+        let hex = accentHex
+        let base = UIColor(accent(hex: hex))
+        return once("onAccent" + hex) {
+            Color(uiColor: UIColor { traits in
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                base.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
+                return 0.299 * r + 0.587 * g + 0.114 * b > 0.72 ? UIColor(white: 0.08, alpha: 1) : .white
+            })
+        }
+    }
 
-    /// The river's gradient, from the present into the distance: deep, clear, pale.
-    /// Everything comes from the chosen color, so black gives ink and rose gives rose.
-    static var water: [Color] {
-        let base = UIColor(Color(hex: accentHex))
-        return [
-            shade(of: base, light: { ($0 + 0.009, $1, $2 * 0.96) }, dark: { ($0 + 0.004, $1 * 0.92, max($2, 0.66)) }),
-            shade(of: base, light: { ($0 - 0.011, $1 * 0.94, $2 + (1 - $2) * 0.17) }, dark: { ($0 - 0.006, $1 * 0.92, max($2, 0.66) * 0.80) }),
-            shade(of: base, light: { ($0 - 0.020, $1 * 0.46, $2 + (1 - $2) * 0.52) }, dark: { ($0 - 0.010, $1 * 0.88, max($2, 0.66) * 0.46) }),
-        ]
+    private static let made = OSAllocatedUnfairLock(initialState: [String: Color]())
+
+    /// Hands out the same object every time. SwiftUI takes a new one for a change, and would animate text whose color
+    /// hasn't changed at all.
+    private static func once(_ key: String, make: @Sendable () -> Color) -> Color {
+        made.withLock { colors in
+            if let color = colors[key] { return color }
+            let color = make()
+            colors[key] = color
+            return color
+        }
     }
 
     private typealias HSB = @Sendable (CGFloat, CGFloat, CGFloat) -> (CGFloat, CGFloat, CGFloat)
@@ -82,39 +120,20 @@ enum Theme {
 
     // MARK: - Surfaces
 
-    /// Behind everything: a pale stone, so the white dial stands out from it, or near-black at night.
-    static let page = Color(light: "#F1F4F6", dark: "#0A0E12")
+    /// Behind everything.
+    static let page = Color(light: "#F5F5F7", dark: "#000000")
+    /// Forms and sheets share the page color.
+    static let canvas = page
+    /// Tiles and list groups.
+    static let surface = Color(light: "#FFFFFF", dark: "#1C1C1E")
+    /// Quiet shapes: idle bars, search fields, the wallet.
+    static let fill = Color(light: "#E8E8ED", dark: "#2C2C2E")
 
-    // The dial: light from the upper left, a thin rim, a soft shadow on the page.
-    static let dialLight = Color(light: "#FFFFFF", dark: "#20272E")
-    static let dialShade = Color(light: "#EAEFF2", dark: "#12171C")
-    static let dialRim = Color(uiColor: UIColor { UIColor(white: 1, alpha: $0.userInterfaceStyle == .dark ? 0.07 : 0.9) })
-    static let dialShadow = Color(uiColor: UIColor {
-        $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.6) : UIColor(red: 0.06, green: 0.2, blue: 0.31, alpha: 0.20)
-    })
+    // Text below the primary color.
+    static let secondary = Color(light: "#6E6E73", dark: "#98989F")
+    static let tertiary = Color(light: "#AEAEB2", dark: "#636366")
 
-    /// Solid controls that must not compete with the water.
-    static let button = Color(light: "#101820", dark: "#EDF2F6")
-    static let buttonText = Color(light: "#FFFFFF", dark: "#101820")
-
-    /// Background of forms and sheets: a neutral that leans slightly toward the accent, so the whole app shares one temperature.
-    static var canvas: Color { tinted(light: 0.957, dark: 0.045, amount: 0.022) }
-
-    /// Cards and list groups.
-    static var surface: Color { tinted(light: 1, dark: 0.105, amount: 0.012) }
-
-    static let hairline = Color.primary.opacity(0.09)
-
-    private static func tinted(light: CGFloat, dark: CGFloat, amount: CGFloat) -> Color {
-        let tint = UIColor(accent)
-        return Color(uiColor: UIColor { traits in
-            let base = traits.userInterfaceStyle == .dark ? dark : light
-            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            tint.getRed(&r, green: &g, blue: &b, alpha: &a)
-            func mix(_ channel: CGFloat) -> CGFloat { min(1, base * (1 - amount) + channel * amount + (base == 1 ? amount : 0)) }
-            return UIColor(red: mix(r), green: mix(g), blue: mix(b), alpha: 1)
-        })
-    }
+    static let hairline = Color(uiColor: .separator)
 
     static let swatches = [
         "#6366F1", "#8B5CF6", "#EC4899", "#F43F5E", "#EF4444", "#F97316",
@@ -157,6 +176,28 @@ struct CardBackground: ViewModifier {
 }
 
 extension View {
+    /// A tile: plain white, large corners, a shadow you feel more than see.
+    func tile() -> some View {
+        background {
+            RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+                .fill(Theme.surface)
+                .shadow(color: .black.opacity(0.045), radius: 10, y: 6)
+        }
+    }
+
+    /// A row inside a tile brings its own share of the white, so that a long press lifts a whole tile.
+    func tileRow(isFirst: Bool, isLast: Bool) -> some View {
+        let (top, bottom) = (isFirst ? Theme.cornerRadius : 0, isLast ? Theme.cornerRadius : 0)
+        return background(Theme.surface, in: UnevenRoundedRectangle(
+            topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous
+        ))
+    }
+
+    /// How a long press lifts it off the page. Goes right before `contextMenu`.
+    func liftsAsTile(cornerRadius: CGFloat = 24) -> some View {
+        contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+
     func card(padding: CGFloat = 16) -> some View {
         modifier(CardBackground(padding: padding))
     }
@@ -174,21 +215,58 @@ extension View {
         }
     }
 
-    /// Liquid Glass where the system has it, a plain material before that.
-    @ViewBuilder
-    func floatingGlass<S: Shape>(in shape: S) -> some View {
-        if #available(iOS 26.0, *) {
-            glassEffect(.regular.interactive(), in: shape)
-        } else {
-            background(.regularMaterial, in: shape)
-                .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+    /// Blurs whatever scrolls up towards the clock and the buttons there, stronger the closer it gets.
+    func softTopEdge(height: CGFloat, isVisible: Bool = true) -> some View {
+        overlay(alignment: .top) {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .mask {
+                    LinearGradient(stops: [.init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                }
+                .ignoresSafeArea(edges: .top)
+                .frame(height: height)
+                .opacity(isVisible ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: isVisible)
+                .allowsHitTesting(false)
         }
     }
 
-    /// What floats on the river grows into its own page, where the system supports it.
+    private func frosted<S: Shape>(in shape: S) -> some View {
+        background(.regularMaterial, in: shape)
+            .overlay { shape.stroke(.white.opacity(0.25), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+    }
+
+    /// Liquid Glass where the system has it, frosted glass before that.
     @ViewBuilder
-    func zoomSource(id: String, in namespace: Namespace.ID) -> some View {
-        if #available(iOS 18.0, *) { matchedTransitionSource(id: id, in: namespace) } else { self }
+    func floatingGlass<S: Shape>(in shape: S) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            frosted(in: shape)
+        }
+        #else
+        // Older Xcode versions don't know Liquid Glass yet.
+        frosted(in: shape)
+        #endif
+    }
+
+    /// A sheet that grows out of the round button that opened it, where the system supports it.
+    @ViewBuilder
+    func zoomSource(id: String, in namespace: Namespace.ID, radius: CGFloat) -> some View {
+        if #available(iOS 26.0, *) {
+            matchedTransitionSource(id: id, in: namespace)
+        } else if #available(iOS 18.0, *) {
+            // Cuts the button off at its square frame, shadow included, unless told otherwise.
+            matchedTransitionSource(id: id, in: namespace) { source in
+                source
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+            }
+        } else {
+            self
+        }
     }
 
     @ViewBuilder

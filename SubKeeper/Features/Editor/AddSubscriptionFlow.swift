@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Find a service or a card, then confirm price and date. Cards are chosen by their real faces.
 struct AddSubscriptionFlow: View {
+    let onAdded: (Subscription) -> Void
+
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
     @AppStorage(AppSettings.defaultReminderDaysKey) private var defaultReminderDays = AppSettings.defaultReminderDays
@@ -37,8 +39,9 @@ struct AddSubscriptionFlow: View {
     /// Sections in catalog order; cards are split by issuer.
     private var sections: [Section] {
         var result: [Section] = []
+        let found = Dictionary(grouping: matches, by: \.category)
         for category in SubscriptionCategory.allCases {
-            for template in matches where template.category == category {
+            for template in found[category] ?? [] {
                 if let index = result.firstIndex(where: { $0.category == category && $0.group == template.group }) {
                     result[index].templates.append(template)
                 } else {
@@ -55,28 +58,30 @@ struct AddSubscriptionFlow: View {
         return ServiceTemplate.all.filter { $0.category == category && !$0.group.isEmpty && seen.insert($0.group).inserted }.map(\.group)
     }
 
-    private let iconColumns = [GridItem(.adaptive(minimum: 76), spacing: Theme.Space.m, alignment: .top)]
-    private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.l, alignment: .top)]
+    private let iconColumns = [GridItem(.adaptive(minimum: 100), spacing: Theme.Space.m, alignment: .top)]
+    private let cardColumns = [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.m, alignment: .top)]
 
     var body: some View {
+        let sections = self.sections
         NavigationStack {
             ScrollViewReader { scroller in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                    LazyVStack(alignment: .leading, spacing: 28) {
                         Color.clear.frame(height: 0).id("top")
                         ForEach(sections) { section in
-                            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                            VStack(alignment: .leading, spacing: Theme.Space.m) {
                                 Text(title(of: section))
-                                    .font(.headline)
+                                    .font(.title3.weight(.semibold))
+                                    .padding(.horizontal, 4)
                                     .accessibilityAddTraits(.isHeader)
                                 if section.category == .card {
-                                    LazyVGrid(columns: cardColumns, spacing: Theme.Space.xl) {
+                                    LazyVGrid(columns: cardColumns, spacing: Theme.Space.m) {
                                         ForEach(section.templates) { template in
                                             link(to: template) { CardTemplateTile(template: template) }
                                         }
                                     }
                                 } else {
-                                    LazyVGrid(columns: iconColumns, spacing: Theme.Space.xl) {
+                                    LazyVGrid(columns: iconColumns, spacing: Theme.Space.m) {
                                         ForEach(section.templates) { template in
                                             link(to: template) { ServiceTemplateTile(template: template) }
                                         }
@@ -84,9 +89,9 @@ struct AddSubscriptionFlow: View {
                                 }
                             }
                         }
-                        custom
+                        custom(isOnlyChoice: sections.isEmpty)
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 20)
                     .padding(.bottom, Theme.Space.xxl)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
@@ -126,8 +131,8 @@ struct AddSubscriptionFlow: View {
                             issuer = issuer == item ? nil : item
                         } label: {
                             Text(groupTitle(item))
-                                .font(.subheadline.weight(issuer == item ? .semibold : .regular))
-                                .foregroundStyle(issuer == nil || issuer == item ? .primary : .secondary)
+                                .font(.subheadline.weight(issuer == item ? .semibold : .medium))
+                                .foregroundStyle(issuer == item ? Theme.accent : issuer == nil ? .primary : Theme.secondary)
                                 .padding(.horizontal, 8)
                                 .frame(height: 44)
                                 .contentShape(Rectangle())
@@ -145,7 +150,7 @@ struct AddSubscriptionFlow: View {
     private func rail(@ViewBuilder content: () -> some View) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.Space.s) { content() }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
         }
     }
 
@@ -154,12 +159,12 @@ struct AddSubscriptionFlow: View {
         issuer = nil
     }
 
-    private var custom: some View {
+    private func custom(isOnlyChoice: Bool) -> some View {
         NavigationLink {
             editor(for: customDraft)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(sections.isEmpty ? L10n.t("没有找到“\(searchText)”", "No results for “\(searchText)”") : L10n.t("没有你要的？", "Can't find it?"))
+                Text(isOnlyChoice ? L10n.t("没有找到“\(searchText)”", "No results for “\(searchText)”") : L10n.t("没有你要的？", "Can't find it?"))
                     .font(.headline)
                 Text(L10n.t("自己填一个：房租、话费、任何定期支出都可以", "Enter your own: rent, phone bills, any recurring cost"))
                     .font(.subheadline)
@@ -169,7 +174,7 @@ struct AddSubscriptionFlow: View {
             .card(padding: 20)
         }
         .buttonStyle(PressableStyle())
-        .padding(.top, sections.isEmpty ? Theme.Space.xl : 0)
+        .padding(.top, isOnlyChoice ? Theme.Space.xl : 0)
     }
 
     private func link(to template: ServiceTemplate, @ViewBuilder label: () -> some View) -> some View {
@@ -208,7 +213,9 @@ struct AddSubscriptionFlow: View {
     }
 
     private func editor(for draft: SubscriptionDraft) -> some View {
-        SubscriptionEditorView(draft: draft) { dismiss() }
+        SubscriptionEditorView(draft: draft) { added in
+            if let added { onAdded(added) } else { dismiss() }
+        }
     }
 }
 
@@ -221,18 +228,10 @@ private struct CardTemplateTile: View {
                 CardFace(icon: template.icon, width: proxy.size.width)
             }
             .aspectRatio(1.586, contentMode: .fit)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(template.name)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
+            TemplateCaption(template: template, alignment: .leading)
         }
-        .accessibilityElement(children: .combine)
+        .padding(14)
+        .templateTile()
     }
 }
 
@@ -240,22 +239,50 @@ private struct ServiceTemplateTile: View {
     let template: ServiceTemplate
 
     var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            IconTile(icon: template.icon, colorHex: template.colorHex, size: 58)
-            VStack(spacing: 1) {
-                Text(template.name)
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+        VStack(spacing: Theme.Space.m) {
+            IconTile(icon: template.icon, colorHex: template.colorHex, size: 60)
+            TemplateCaption(template: template, alignment: .center)
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 6)
+        .padding(.top, 20)
+        .padding(.bottom, 12)
+        .templateTile()
+    }
+}
+
+/// Name and price. A short name leaves its spare line at the bottom, so the two always stay together.
+private struct TemplateCaption: View {
+    let template: ServiceTemplate
+    let alignment: HorizontalAlignment
+
+    var body: some View {
+        // Three invisible lines set the height; the text sits at their top.
+        Text(verbatim: " \n \n ")
+            .font(.footnote)
+            .frame(maxWidth: .infinity)
+            .hidden()
+            .overlay(alignment: Alignment(horizontal: alignment, vertical: .top)) {
+                VStack(alignment: alignment, spacing: 2) {
+                    Text(template.name)
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(2)
+                        .multilineTextAlignment(alignment == .leading ? .leading : .center)
+                        .foregroundStyle(Color.primary)
+                    Text("\(Money.format(template.price, code: template.currencyCode))\(template.cycle.suffix)")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .accessibilityElement(children: .combine)
+    }
+}
+
+private extension View {
+    func templateTile() -> some View {
+        background(Theme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

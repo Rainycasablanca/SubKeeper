@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "1.11.0"
-    CURRENT_PROJECT_VERSION: "25"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "26"
 targets:
   SubKeeper:
     type: application
@@ -19,6 +19,8 @@ targets:
     info:
       path: SubKeeper/Info.plist
       properties:
+        # Lets animations run at 120 frames per second on iPhones that can show them.
+        CADisableMinimumFrameDurationOnPhone: true
         CFBundleDisplayName: 订阅管家
         CFBundleDevelopmentRegion: zh-Hans
         CFBundleLocalizations:

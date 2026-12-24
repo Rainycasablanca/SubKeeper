@@ -2,17 +2,13 @@ package com.subkeeper.app.ui.glass
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -25,22 +21,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,17 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,50 +51,58 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.subkeeper.app.ui.AppTheme
-import com.subkeeper.app.ui.Green
-import com.subkeeper.app.ui.Red
+import com.subkeeper.app.ui.Label
+import com.subkeeper.app.ui.Motion
+import com.subkeeper.app.ui.Symbol
+import com.subkeeper.app.ui.Type
+import com.subkeeper.app.ui.drawsSoftShadows
+import com.subkeeper.app.ui.rememberHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** The content behind the bar buttons of the current page. */
+/** What floating buttons see behind them. Null where they lie on a plain page: there is nothing to see through. */
 val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /** Soft shadow drawn only outside the shape, so it never muddies the see-through glass. */
-fun Modifier.glassShadow(corner: Dp = Dp.Infinity, blur: Dp = 14.dp, y: Dp = 4.dp, alpha: Float = 0.12f): Modifier = drawBehind {
-    val r = minOf(corner.takeIf { it != Dp.Infinity }?.toPx() ?: Float.MAX_VALUE, size.minDimension / 2)
-    val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))) }
-    clipPath(shape, ClipOp.Difference) {
-        drawIntoCanvas { canvas ->
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.Black.copy(alpha = alpha).toArgb()
-                maskFilter = BlurMaskFilter(blur.toPx(), BlurMaskFilter.Blur.NORMAL)
+fun Modifier.glassShadow(corner: Dp = Dp.Infinity, softness: Dp = 14.dp, y: Dp = 5.dp, alpha: Float = 0.10f): Modifier =
+    if (!drawsSoftShadows) this else drawWithCache {
+        val r = minOf(if (corner == Dp.Infinity) Float.MAX_VALUE else corner.toPx(), size.minDimension / 2)
+        val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))) }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.Black.copy(alpha = alpha).toArgb()
+            maskFilter = BlurMaskFilter(softness.toPx() * 1.732f, BlurMaskFilter.Blur.NORMAL)
+        }
+        val drop = y.toPx()
+        onDrawBehind {
+            clipPath(shape, ClipOp.Difference) {
+                drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, drop, size.width, size.height + drop, r, r, paint) }
             }
-            canvas.nativeCanvas.drawRoundRect(0f, y.toPx(), size.width, size.height + y.toPx(), r, r, paint)
         }
     }
+
+/** Glass over whatever is behind it, or a bright drop of it on a plain page. */
+@Composable
+fun Modifier.floatingGlass(corner: Dp = Dp.Infinity, tint: Color? = null, glow: Float = 0f): Modifier {
+    val backdrop = LocalBackdrop.current
+    val base = if (tint != null) GlassStyle.tinted(tint) else GlassStyle.regular()
+    val style = if (glow > 0) base.copy(tint = lerp(base.tint, Color.White.copy(alpha = base.tint.alpha), 0.35f * glow.coerceIn(0f, 1f))) else base
+    return glassShadow(corner).then(if (backdrop != null) Modifier.glass(backdrop, style, corner) else Modifier.plate(style.tint, corner))
 }
 
 // region Buttons
@@ -120,18 +110,15 @@ fun Modifier.glassShadow(corner: Dp = Dp.Infinity, blur: Dp = 14.dp, y: Dp = 4.d
 /** A glass button that swells under the finger and springs back. */
 @Composable
 private fun GlassButton(
-    onClick: () -> Unit, enabled: Boolean, description: String?, style: GlassStyle, modifier: Modifier,
-    content: @Composable RowScope.() -> Unit,
+    onClick: () -> Unit, enabled: Boolean, description: String?, tint: Color?, modifier: Modifier, content: @Composable RowScope.() -> Unit,
 ) {
-    val backdrop = LocalBackdrop.current ?: rememberBackdrop()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "press")
+    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(0.5f, 420f), label = "press")
     Row(
         modifier
-            .graphicsLayer { val s = 1f + 0.14f * press; scaleX = s; scaleY = s }
-            .glassShadow()
-            .glass(backdrop, style.copy(tint = lerp(style.tint, Color.White.copy(alpha = style.tint.alpha), 0.35f * press.coerceIn(0f, 1f))))
+            .graphicsLayer { val s = 1f + 0.12f * press; scaleX = s; scaleY = s }
+            .floatingGlass(tint = tint, glow = press)
             .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
         verticalAlignment = Alignment.CenterVertically,
@@ -141,269 +128,163 @@ private fun GlassButton(
 }
 
 @Composable
-fun GlassIconButton(icon: ImageVector, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    GlassButton(onClick, true, description, GlassStyle.regular(), modifier.size(44.dp)) {
-        Icon(icon, null, tint = AppTheme.accent, modifier = Modifier.size(24.dp))
-    }
+fun CircleButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, size: Dp = 44.dp, glyph: Dp = 21.dp, turn: Float = 0f, tint: Color = AppTheme.palette.label, onClick: () -> Unit) {
+    GlassButton(onClick, true, label, null, modifier.size(size)) { Symbol(icon, tint, glyph, Modifier.rotate(turn)) }
 }
 
-/** [prominent] fills the glass with the accent colour, for the page's main action. */
+/** A capsule with a word on it. [color] defaults to the text color; sheets use the accent. */
 @Composable
-fun GlassTextButton(title: String, prominent: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val style = if (prominent && enabled) GlassStyle.tinted(AppTheme.accent) else GlassStyle.regular()
-    GlassButton(onClick, enabled, null, style, Modifier.height(44.dp)) {
-        Text(
-            title, Modifier.padding(horizontal = 16.dp), fontSize = 17.sp, maxLines = 1,
-            fontWeight = if (prominent) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (!enabled) AppTheme.palette.tertiary else if (prominent) Color.White else AppTheme.accent,
-        )
+fun CapsuleButton(title: String, modifier: Modifier = Modifier, label: String? = null, color: Color = AppTheme.palette.label, enabled: Boolean = true, bold: Boolean = false, onClick: () -> Unit) {
+    GlassButton(onClick, enabled, label, null, modifier.height(44.dp)) {
+        Label(title, if (bold) Type.calloutBold else Type.calloutMedium, Modifier.padding(horizontal = 16.dp), if (enabled) color else AppTheme.palette.tertiary)
     }
 }
 
 // endregion
 // region Tab bar
 
-data class GlassTab(val title: String, val icon: ImageVector)
+class GlassTab(val title: String, val icon: ImageVector)
 
-val TabBarHeight = 64.dp
+object TabBar {
+    val height = 62.dp
+    val inset = 4.dp
+}
 
 /**
  * Floating glass tab bar. Tap a tab, or hold and drag: the selection lifts into a clear droplet that magnifies and
  * bends the icons under it, follows the finger, and settles on the nearest tab when released.
  */
 @Composable
-fun LiquidTabBar(tabs: List<GlassTab>, selected: Int, backdrop: Backdrop, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+fun LiquidTabBar(tabs: List<GlassTab>, selected: Int, backdrop: Backdrop, item: Dp, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val position = remember { Animatable(selected.toFloat()) }
     val lift = remember { Animatable(0f) }
     var held by remember { mutableStateOf(false) }
     val select by rememberUpdatedState(onSelect)
     val current by rememberUpdatedState(selected)
     val bar = rememberBackdrop()
-    val inset = 4.dp
+    val inset = TabBar.inset
 
-    LaunchedEffect(selected) { if (!held) position.animateTo(selected.toFloat(), spring(0.78f, 380f)) }
+    LaunchedEffect(selected) { if (!held) position.animateTo(selected.toFloat(), Motion.selection()) }
 
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(TabBarHeight).pointerInput(tabs.size) {
-            val item = (size.width - inset.toPx() * 2) / tabs.size
-            fun at(x: Float) = ((x - inset.toPx()) / item - 0.5f).coerceIn(0f, tabs.size - 1f)
+        modifier.size(item * tabs.size + inset * 2, TabBar.height).pointerInput(tabs.size) {
+            val step = (size.width - inset.toPx() * 2) / tabs.size
+            fun at(x: Float) = ((x - inset.toPx()) / step - 0.5f).coerceIn(0f, tabs.size - 1f)
             awaitEachGesture {
                 val down = awaitFirstDown()
                 down.consume()
                 held = true
-                scope.launch { lift.animateTo(1f, spring(0.62f, 700f)) }
-                scope.launch { position.animateTo(at(down.position.x), spring(0.8f, 420f)) }
-                var x = down.position.x
+                // A quick tap only slides the selection over. The droplet is for a finger that stays.
+                val rising = scope.launch { delay(90); lift.animateTo(1f, spring(0.62f, 700f)) }
+                scope.launch { position.animateTo(at(down.position.x), Motion.selection()) }
+                var place = down.position
                 var dragging = false
-                var over = at(x).roundToInt()
+                var over = at(place.x).roundToInt()
                 var released = false
                 try {
                     while (true) {
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                         if (abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) dragging = true
                         if (dragging) {
-                            x = change.position.x
-                            val now = at(x)
+                            val now = at(change.position.x)
                             if (now.roundToInt() != over) {
                                 over = now.roundToInt()
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.tick()
                             }
                             scope.launch { position.animateTo(now, spring(0.85f, 1400f)) }
                         }
+                        place = change.position
                         change.consume()
                         if (!change.pressed) { released = true; break }
                     }
                 } finally {
                     held = false
-                    val target = if (released) at(x).roundToInt() else current
-                    if (released) select(target)
-                    scope.launch { position.animateTo(target.toFloat(), spring(0.72f, 420f)) }
-                    scope.launch { delay(140); lift.animateTo(0f, spring(0.8f, 320f)) }
+                    rising.cancel()
+                    // Letting go well above or below the bar means "never mind".
+                    val stays = !released || place.y < -60.dp.toPx() || place.y > 130.dp.toPx()
+                    val target = if (stays) current else at(place.x).roundToInt()
+                    if (!stays) select(target)
+                    scope.launch { position.animateTo(target.toFloat(), Motion.selection()) }
+                    scope.launch { delay(120); lift.animateTo(0f, spring(0.8f, 320f)) }
                 }
             }
         },
     ) {
-        val item = (maxWidth - inset * 2) / tabs.size
-        val label = AppTheme.palette.label
-        val accent = AppTheme.accent
-        val fill = AppTheme.palette.fill
+        val palette = AppTheme.palette
+        val fill = palette.label.copy(alpha = 0.085f)
 
         /** Places a pill centred on the current position, swollen and stretched by how it moves. */
-        fun Modifier.pill(growX: Dp, growY: Dp) = this.layout { measurable, box ->
+        fun Modifier.pill(growX: Dp, growY: Dp, stretches: Float) = this.layout { measurable, box ->
             val l = lift.value.coerceIn(0f, 1.2f)
-            val stretch = minOf(abs(position.velocity) * 1.4f, 14f).dp * l
+            val stretch = minOf(abs(position.velocity) * 2.4f, 16f).dp * stretches * maxOf(l, 0.8f)
             val w = (item + growX * l + stretch).roundToPx()
-            val h = (TabBarHeight - inset * 2 + growY * l - stretch * 0.5f).roundToPx()
+            val h = (TabBar.height - inset * 2 + growY * l - stretch * 0.45f).roundToPx()
             val placeable = measurable.measure(Constraints.fixed(w, h))
             val cx = (inset + item * (position.value + 0.5f)).toPx()
             // Report the bar's own size: a child larger than its parent would be re-centred and end up too high.
-            layout(box.maxWidth, box.maxHeight) { placeable.place((cx - w / 2f).roundToInt(), ((TabBarHeight.toPx() - h) / 2f).roundToInt()) }
+            layout(box.maxWidth, box.maxHeight) { placeable.place((cx - w / 2f).roundToInt(), ((TabBar.height.toPx() - h) / 2f).roundToInt()) }
         }
 
-        Box(Modifier.fillMaxSize().glassShadow(blur = 18.dp, y = 6.dp, alpha = 0.16f).glassSource(bar)) {
+        Box(Modifier.fillMaxSize().glassShadow(softness = 16.dp, y = 6.dp, alpha = 0.12f).glassSource(bar)) {
             Box(Modifier.fillMaxSize().glass(backdrop))
-            Box(Modifier.pill(0.dp, 0.dp).graphicsLayer { alpha = 1f - lift.value.coerceIn(0f, 1f) }.background(fill, CircleShape))
+            Box(Modifier.pill(0.dp, 0.dp, 1f).graphicsLayer { alpha = 1f - lift.value.coerceIn(0f, 1f) }.background(fill, CircleShape))
             Row(Modifier.fillMaxSize().padding(horizontal = inset)) {
                 tabs.forEachIndexed { i, tab ->
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) {
+                        Modifier.width(item).fillMaxHeight().semantics(mergeDescendants = true) {
                             role = Role.Tab
                             this.selected = i == selected
+                            contentDescription = tab.title
                             onClick { select(i); true }
                         },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                     ) {
                         val near = (1f - abs(position.value - i)).coerceIn(0f, 1f)
-                        val color = lerp(label, accent, near)
-                        Icon(tab.icon, null, tint = color, modifier = Modifier.size(26.dp))
-                        BasicText(
-                            tab.title, Modifier.padding(horizontal = 2.dp), maxLines = 1, softWrap = false,
-                            style = TextStyle(color = color, fontWeight = FontWeight.SemiBold),
-                            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 10.5.sp, stepSize = 0.25.sp),
-                        )
+                        val color = lerp(palette.label, palette.accent, near)
+                        Symbol(tab.icon, color, 25.dp)
+                        Label(tab.title, Type.tab, Modifier.padding(horizontal = 2.dp), color, shrinksTo = 0.7f)
                     }
                 }
             }
         }
 
         Box(
-            Modifier.pill(18.dp, 20.dp)
+            Modifier.pill(18.dp, 20.dp, 1f)
                 .graphicsLayer { alpha = lift.value.coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha }
-                .glassShadow(blur = 10.dp, y = 4.dp, alpha = 0.16f)
+                .glassShadow(softness = 8.dp, y = 4.dp, alpha = 0.14f)
                 .glass(remember(backdrop, bar) { listOf(backdrop, bar) }, GlassStyle.droplet),
         )
     }
 }
 
 // endregion
-// region Menus
-
-class GlassMenuItem(
-    val title: String, val icon: ImageVector? = null, val checked: Boolean = false, val destructive: Boolean = false, val onClick: () -> Unit,
-)
-
-private class OpenMenu(val anchor: Rect, val items: List<GlassMenuItem>)
-
-class GlassMenuState internal constructor() {
-    private var current by mutableStateOf<OpenMenu?>(null)
-    internal val menu: Any? get() = current
-    internal val anchor: Rect get() = current?.anchor ?: Rect.Zero
-    internal val items: List<GlassMenuItem> get() = current?.items.orEmpty()
-    internal var closing by mutableStateOf(false)
-
-    fun open(anchor: Rect, items: List<GlassMenuItem>) { closing = false; current = OpenMenu(anchor, items) }
-    fun close() { if (current != null) closing = true }
-    internal fun clear() { current = null; closing = false }
-}
-
-val LocalGlassMenu = staticCompositionLocalOf<GlassMenuState> { error("no menu host") }
-
-/**
- * Hosts menus in the same window as the app. A normal dropdown lives in its own window and could not see, or bend,
- * what is behind it.
- */
-@Composable
-fun GlassMenuHost(content: @Composable () -> Unit) {
-    val state = remember { GlassMenuState() }
-    val backdrop = rememberBackdrop()
-    CompositionLocalProvider(LocalGlassMenu provides state) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().glassSource(backdrop)) { content() }
-            val menu = state.menu ?: return@BoxWithConstraints
-            val progress = remember(menu) { Animatable(0f) }
-            LaunchedEffect(menu, state.closing) {
-                if (state.closing) { progress.animateTo(0f, tween(150)); state.clear() }
-                else progress.animateTo(1f, spring(0.78f, 420f))
-            }
-            BackHandler { state.close() }
-            Box(Modifier.fillMaxSize().pointerInput(menu) { detectTapGestures { state.close() } })
-
-            val limit = maxHeight * 0.55f
-            var origin by remember(menu) { mutableStateOf(TransformOrigin.Center) }
-            Column(
-                Modifier
-                    .layout { measurable, constraints ->
-                        val margin = 12.dp.roundToPx()
-                        val gap = 8.dp.roundToPx()
-                        val a = state.anchor
-                        val p = measurable.measure(Constraints(maxWidth = constraints.maxWidth - margin * 2, maxHeight = limit.roundToPx()))
-                        val right = a.center.x > constraints.maxWidth / 2f
-                        val x = (if (right) a.right.roundToInt() - p.width else a.left.roundToInt())
-                            .coerceIn(margin, maxOf(margin, constraints.maxWidth - margin - p.width))
-                        val below = a.bottom.roundToInt() + gap
-                        val fits = below + p.height + margin * 3 <= constraints.maxHeight
-                        val y = if (fits) below else maxOf(margin * 3, a.top.roundToInt() - gap - p.height)
-                        origin = TransformOrigin(((a.center.x - x) / p.width).coerceIn(0f, 1f), if (fits) 0f else 1f)
-                        layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
-                    }
-                    .graphicsLayer {
-                        val v = progress.value
-                        scaleX = 0.5f + 0.5f * v; scaleY = 0.5f + 0.5f * v
-                        alpha = (v * 1.6f).coerceIn(0f, 1f)
-                        transformOrigin = origin
-                    }
-                    .glassShadow(28.dp, blur = 28.dp, y = 10.dp, alpha = 0.22f)
-                    .glass(backdrop, GlassStyle.menu(), 28.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .width(250.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 8.dp),
-            ) {
-                val anyIcon = state.items.any { it.icon != null }
-                val anyCheck = state.items.any { it.checked }
-                state.items.forEach { item ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { state.close(); item.onClick() }.heightIn(min = 46.dp).padding(horizontal = 18.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val color = if (item.destructive) Red else AppTheme.palette.label
-                        if (anyCheck) {
-                            Box(Modifier.width(28.dp)) { if (item.checked) Icon(Icons.Filled.Check, null, tint = color, modifier = Modifier.size(18.dp)) }
-                        }
-                        if (anyIcon) {
-                            Box(Modifier.width(32.dp)) { item.icon?.let { Icon(it, null, tint = color, modifier = Modifier.size(20.dp)) } }
-                        }
-                        Text(item.title, color = color, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Remembers where an element is so a menu can open from it: `val anchor = rememberMenuAnchor()`. */
-class MenuAnchor { internal var coordinates: LayoutCoordinates? = null
-    val bounds: Rect get() = coordinates?.takeIf { it.isAttached }?.boundsInRoot() ?: Rect.Zero
-}
-
-@Composable
-fun rememberMenuAnchor() = remember { MenuAnchor() }
-
-fun Modifier.menuAnchor(anchor: MenuAnchor) = onGloballyPositioned { anchor.coordinates = it }
-
-// endregion
 // region Switch and segmented control
 
 /** iOS-style switch: the thumb swells into a droplet while it is pressed. */
 @Composable
-fun LiquidSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+fun LiquidSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit) {
+    val palette = AppTheme.palette
+    val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val on by animateFloatAsState(if (checked) 1f else 0f, spring(0.75f, 500f), label = "switch")
     val press by animateFloatAsState(if (pressed) 1f else 0f, spring(0.6f, 500f), label = "thumb")
-    val track = lerp(AppTheme.palette.fill, Green, on.coerceIn(0f, 1f))
+    val track = lerp(palette.fill, palette.green, on.coerceIn(0f, 1f))
     Box(
         Modifier.size(64.dp, 28.dp).background(track, CircleShape)
-            .clickable(source, indication = null, role = Role.Switch) { onChange(!checked) }
-            .semantics { selected = checked },
+            .clickable(source, indication = null, role = Role.Switch) {
+                haptics.toggle(!checked)
+                onChange(!checked)
+            }
+            .semantics { contentDescription = label; toggleableState = if (checked) ToggleableState.On else ToggleableState.Off },
     ) {
         Box(
             Modifier.padding(2.dp).size(38.dp, 24.dp)
                 .graphicsLayer { translationX = 22.dp.toPx() * on; scaleX = 1f + 0.18f * press; scaleY = 1f + 0.35f * press }
-                .glassShadow(blur = 4.dp, y = 1.dp, alpha = 0.2f)
+                .glassShadow(softness = 3.dp, y = 1.dp, alpha = 0.16f)
                 .background(Color.White, CircleShape),
         )
     }
@@ -412,21 +293,26 @@ fun LiquidSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 /** Capsule segmented control whose thumb slides between options. */
 @Composable
 fun <T> LiquidSegmented(options: List<T>, selection: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
-    val index by animateFloatAsState(options.indexOf(selection).toFloat(), spring(0.78f, 420f), label = "segment")
-    BoxWithConstraints(modifier.fillMaxWidth().height(36.dp).background(AppTheme.palette.fill, CircleShape).padding(2.dp)) {
+    val palette = AppTheme.palette
+    val haptics = rememberHaptics()
+    val index by animateFloatAsState(options.indexOf(selection).toFloat(), Motion.selection(), label = "segment")
+    BoxWithConstraints(modifier.fillMaxWidth().height(34.dp).background(palette.fill, CircleShape).padding(2.dp)) {
         val item = maxWidth / options.size
         Box(
             Modifier.width(item).fillMaxHeight().graphicsLayer { translationX = item.toPx() * index }
-                .glassShadow(blur = 6.dp, y = 2.dp, alpha = 0.12f).background(AppTheme.palette.segment, CircleShape),
+                .glassShadow(softness = 4.dp, y = 1.dp, alpha = 0.10f).background(palette.segment, CircleShape),
         )
         Row(Modifier.fillMaxSize()) {
             options.forEach { option ->
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(option) },
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Tab) {
+                            if (option != selection) haptics.tick()
+                            onSelect(option)
+                        }
+                        .semantics { selected = option == selection },
                     contentAlignment = Alignment.Center,
-                ) {
-                    Text(label(option), fontSize = 14.sp, fontWeight = if (option == selection) FontWeight.SemiBold else FontWeight.Medium, color = AppTheme.palette.label)
-                }
+                ) { Label(label(option), if (option == selection) Type.style(14f, 600, 18f) else Type.style(14f, 500, 18f)) }
             }
         }
     }

@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ splash icon: the receipt from the iOS launch screen, inset to fit the 160dp icon circle. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/launch_receipt"
-    android:insetLeft="36dp" android:insetRight="36dp"
-    android:insetTop="32dp" android:insetBottom="32dp" />
+<!-- The receipt at 135 x 155 dp in the middle of the 288 dp square of the system's launch screen. The margins are part of
+     the picture: the system draws it into a square of its own size, where margins in dp would squeeze it. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:gravity="fill" android:src="@drawable/splash_receipt" />

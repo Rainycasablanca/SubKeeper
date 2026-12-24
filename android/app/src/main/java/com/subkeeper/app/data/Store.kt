@@ -25,7 +25,7 @@ internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 /** User preferences. Each property is Compose state backed by SharedPreferences. */
 object Settings {
     const val DEFAULT_CURRENCY = "CNY"
-    const val DEFAULT_ACCENT = "#0E8A9E"
+    const val DEFAULT_ACCENT = "#007AFF"
     const val DEFAULT_REMINDER_MINUTES = 9 * 60
     val reminderDayOptions = listOf(0, 1, 2, 3, 5, 7)
 
@@ -39,6 +39,8 @@ object Settings {
         private set
     var defaultReminderDays by mutableIntStateOf(1)
         private set
+    var allSort by mutableStateOf(AllSort.CATEGORY)
+        private set
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -46,6 +48,7 @@ object Settings {
         themeHex = prefs.getString("themeColor", DEFAULT_ACCENT)!!
         reminderMinutes = prefs.getInt("reminderMinutes", DEFAULT_REMINDER_MINUTES)
         defaultReminderDays = prefs.getInt("defaultReminderDays", 1)
+        allSort = AllSort.from(prefs.getString("allSort", null))
         L10n.preference = AppLanguage.from(prefs.getString("appLanguage", null))
     }
 
@@ -54,6 +57,15 @@ object Settings {
     fun updateReminderMinutes(m: Int) { reminderMinutes = m; prefs.edit().putInt("reminderMinutes", m).apply() }
     fun updateDefaultReminderDays(d: Int) { defaultReminderDays = d; prefs.edit().putInt("defaultReminderDays", d).apply() }
     fun updateLanguage(language: AppLanguage) { L10n.preference = language; prefs.edit().putString("appLanguage", language.raw).apply() }
+
+    fun updateAllSort(sort: AllSort) { allSort = sort; prefs.edit().putString("allSort", sort.raw).apply() }
+
+    /** True the first time it is asked. Whoever picks another icon by hand later keeps it. */
+    fun takeBrandLogoTurn(): Boolean {
+        if (prefs.getBoolean("hasBrandLogos", false)) return false
+        prefs.edit().putBoolean("hasBrandLogos", true).apply()
+        return true
+    }
 
     fun reminderDayTitle(days: Int): String =
         if (days == 0) t("扣费当天", "On the billing day")
@@ -95,8 +107,9 @@ object SubscriptionStore {
         onChange?.invoke()
     }
 
-    /** Existing subscriptions whose name matches a template pick up its official logo or card face. */
+    /** Existing subscriptions whose name matches a template pick up its official logo or card face, once. */
     fun applyBrandLogos() {
+        if (!Settings.takeBrandLogoTurn()) return
         val byName = Templates.all.associateBy { it.name }
         var changed = false
         items.toList().forEachIndexed { i, s ->
@@ -123,6 +136,9 @@ object Templates {
     }
 
     fun named(name: String) = all.first { it.name == name }
+
+    /** A well-known name, however it is capitalized. */
+    fun known(name: String) = all.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
 }
 
 @Serializable
@@ -145,7 +161,7 @@ object Rates {
 
     val sourceSummary: String
         get() = if (ecbDate.isEmpty()) t("尚未获取汇率", "Rates not loaded yet")
-        else t("欧洲央行参考汇率 · $ecbDate", "ECB · $ecbDate")
+        else t("欧洲央行参考汇率 · $ecbDate", "ECB reference rates · $ecbDate")
 
     fun init(context: Context) {
         ecbDate = "2026-12-18"

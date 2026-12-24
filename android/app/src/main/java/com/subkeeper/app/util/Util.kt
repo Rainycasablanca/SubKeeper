@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
@@ -64,6 +65,9 @@ object Money {
         return (if (amount < -0.005) "-" else "") + symbol(code) + nf.format(abs(amount))
     }
 
+    /** For overviews where cents would only be noise. */
+    fun whole(amount: Double, code: String) = format(Math.round(amount).toDouble(), code)
+
     fun number(value: Double, minFraction: Int, maxFraction: Int): String =
         NumberFormat.getNumberInstance(L10n.locale).apply {
             minimumFractionDigits = minFraction
@@ -87,26 +91,39 @@ object DateText {
         }
     }
 
-    fun monthDay(date: LocalDate): String =
-        if (L10n.isEnglish) date.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
-        else "${date.monthValue}月${date.dayOfMonth}日"
+    private fun pattern(date: java.time.temporal.TemporalAccessor, english: String) = DateTimeFormatter.ofPattern(english, Locale.US).format(date)
 
-    fun full(date: LocalDate): String {
-        val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, L10n.locale)
-        return if (L10n.isEnglish) date.format(DateTimeFormatter.ofPattern("EEE, MMMM d, yyyy", Locale.US))
-        else "${date.year}年${date.monthValue}月${date.dayOfMonth}日 $weekday"
+    /** 12月24日 / Dec 24 */
+    fun monthDay(date: LocalDate): String = if (L10n.isEnglish) pattern(date, "MMM d") else "${date.monthValue}月${date.dayOfMonth}日"
+
+    /** 12月24日 星期四 / Thursday, Dec 24 */
+    fun today(date: LocalDate = LocalDate.now()): String {
+        val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, L10n.locale)
+        return if (L10n.isEnglish) "$weekday, ${monthDay(date)}" else "${monthDay(date)} $weekday"
     }
 
-    fun monthTitle(date: LocalDate): String =
-        if (L10n.isEnglish) date.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
-        else "${date.year}年${date.monthValue}月"
+    /** Close days are named, further ones are dated: whichever is quicker to grasp. */
+    fun near(date: LocalDate, from: LocalDate = LocalDate.now()): String {
+        val days = daysBetween(from, date)
+        return when {
+            days in 0..1 || (days == 2 && !L10n.isEnglish) -> relative(date, from)
+            days in 2..6 -> date.dayOfWeek.getDisplayName(TextStyle.SHORT, L10n.locale)
+            else -> monthDay(date)
+        }
+    }
 
-    fun yearMonth(date: LocalDate): String =
-        if (L10n.isEnglish) date.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.US))
-        else "${date.year}年${date.monthValue}月"
+    /** 2月 / February */
+    fun monthName(month: YearMonth): String = if (L10n.isEnglish) pattern(month, "MMMM") else "${month.monthValue}月"
 
-    fun shortMonth(date: LocalDate): String =
-        if (L10n.isEnglish) date.format(DateTimeFormatter.ofPattern("MMM", Locale.US)) else "${date.monthValue}月"
+    fun monthTitle(month: YearMonth): String = if (L10n.isEnglish) pattern(month, "MMMM yyyy") else "${month.year}年${month.monthValue}月"
+
+    /** 2026/12/24 / 12/24/2026 */
+    fun numeric(date: LocalDate): String =
+        if (L10n.isEnglish) "${date.monthValue}/${date.dayOfMonth}/${date.year}" else "${date.year}/${date.monthValue}/${date.dayOfMonth}"
+
+    fun full(date: LocalDate): String =
+        if (L10n.isEnglish) pattern(date, "EEE, MMMM d, yyyy")
+        else "${date.year}年${date.monthValue}月${date.dayOfMonth}日 ${date.dayOfWeek.getDisplayName(TextStyle.SHORT, L10n.locale)}"
 }
 
 fun colorFromHex(hex: String): Color {

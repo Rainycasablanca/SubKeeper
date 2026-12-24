@@ -7,7 +7,6 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(ExchangeRateStore.self) private var rates
     @Query private var subscriptions: [Subscription]
 
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
@@ -23,131 +22,97 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    // Menu pickers keep the tint they were created with, so rebuild them when the theme changes.
-                    Picker(L10n.t("语言", "Language"), selection: $languageRaw) {
-                        ForEach(AppLanguage.allCases) { language in
-                            Text(language.title).tag(language.rawValue)
+                Group {
+                    Section { about }
+
+                    Section {
+                        // Menu pickers keep the tint they were created with, so rebuild them when the theme changes.
+                        Picker(selection: $languageRaw) {
+                            ForEach(AppLanguage.allCases) { language in
+                                Text(language.title).tag(language.rawValue)
+                            }
+                        } label: {
+                            SettingLabel(L10n.t("语言", "Language"), symbol: "globe", color: .blue)
                         }
-                    }
-                    .id("language-\(themeHex)")
-                    CurrencyPickerLink(title: L10n.t("统计币种", "Display currency"), selection: $baseCurrency)
+                        .id("language-\(themeHex)")
+                        Picker(selection: $baseCurrency) {
+                            ForEach(CurrencyCatalog.currencies) { currency in
+                                Text(currency.code).tag(currency.code)
+                            }
+                        } label: {
+                            SettingLabel(L10n.t("统计币种", "Currency"), symbol: "banknote.fill", color: .green)
+                        }
                         .id("currency-\(themeHex)")
-                    NavigationLink {
-                        ThemeColorView(themeHex: $themeHex)
-                    } label: {
-                        LabeledContent(L10n.t("主题色", "Theme color")) {
-                            HStack(spacing: 6) {
-                                Text(ThemeColorView.name(for: themeHex))
-                                Circle().fill(Color(hex: themeHex)).frame(width: 14, height: 14)
+                        NavigationLink {
+                            CurrencyConverterView()
+                        } label: {
+                            SettingLabel(L10n.t("汇率换算", "Converter"), symbol: "arrow.left.arrow.right", color: .orange)
+                        }
+                        NavigationLink {
+                            ThemeColorView(themeHex: $themeHex)
+                        } label: {
+                            LabeledContent {
+                                Circle().fill(Color(hex: themeHex)).frame(width: 18, height: 18)
+                                    .accessibilityLabel(ThemeColorView.name(for: themeHex))
+                            } label: {
+                                SettingLabel(L10n.t("主题色", "Theme color"), symbol: "paintpalette.fill", color: .purple)
                             }
                         }
+                    } footer: {
+                        Text(L10n.t(
+                            "合计金额按欧洲央行每个工作日公布的参考汇率折算。",
+                            "Totals are converted with the ECB reference rates published each working day."
+                        ))
                     }
-                    NavigationLink {
-                        CurrencyConverterView()
-                    } label: {
-                        Text(L10n.t("汇率换算", "Currency converter"))
-                    }
-                } header: {
-                    Text(L10n.t("通用", "General"))
-                } footer: {
-                    Text(L10n.t(
-                        "所有合计金额会按最新汇率折算为该币种。",
-                        "All totals are converted into this currency with the latest rates."
-                    ))
-                }
 
-                Section {
-                    LabeledContent(L10n.t("汇率来源", "Rate source"), value: rates.sourceSummary)
-                    Button {
-                        Task { await rates.refresh() }
-                    } label: {
-                        if rates.isRefreshing {
-                            ProgressView()
-                        } else {
-                            Text(L10n.t("更新汇率", "Update rates"))
+                    Section {
+                        LabeledContent {
+                            notificationStatusView
+                        } label: {
+                            SettingLabel(L10n.t("通知", "Notifications"), symbol: "bell.badge.fill", color: .red)
                         }
-                    }
-                    .disabled(rates.isRefreshing)
-                    if let lastError = rates.lastError {
-                        Text(lastError)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text(L10n.t("汇率", "Exchange rates"))
-                } footer: {
-                    Text(L10n.t(
-                        "支持人民币、美元、英镑和欧元。换算使用欧洲央行每个工作日公布的参考汇率。",
-                        "Supports CNY, USD, GBP and EUR. Conversion uses the ECB reference rates published each working day."
-                    ))
-                }
-
-                Section {
-                    LabeledContent(L10n.t("通知权限", "Notifications"), value: statusText)
-                    switch notificationStatus {
-                    case .notDetermined:
-                        Button(L10n.t("开启通知", "Enable notifications")) {
-                            Task {
-                                await NotificationScheduler.requestAuthorization()
-                                notificationStatus = await NotificationScheduler.authorizationStatus()
+                        DatePicker(selection: reminderTime, displayedComponents: .hourAndMinute) {
+                            SettingLabel(L10n.t("提醒时间", "Reminder time"), symbol: "clock.fill", color: .indigo)
+                        }
+                        Picker(selection: $defaultReminderDays) {
+                            ForEach(AppSettings.reminderDayOptions, id: \.self) { days in
+                                Text(AppSettings.reminderDayTitle(days)).tag(days)
                             }
+                        } label: {
+                            SettingLabel(L10n.t("默认提前", "Default lead"), symbol: "calendar.badge.clock", color: .teal)
                         }
-                    case .denied:
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            Link(L10n.t("前往系统设置开启", "Open Settings"), destination: url)
-                        }
-                    default:
-                        EmptyView()
+                        .id("reminder-\(themeHex)")
+                    } footer: {
+                        Text(L10n.t(
+                            "每个订阅都可以单独设置要不要提醒、提前几天。",
+                            "Each subscription can have its own reminder."
+                        ))
                     }
-                    DatePicker(L10n.t("提醒时间", "Reminder time"), selection: reminderTime, displayedComponents: .hourAndMinute)
-                    Picker(L10n.t("新订阅默认提醒", "Default reminder"), selection: $defaultReminderDays) {
-                        ForEach(AppSettings.reminderDayOptions, id: \.self) { days in
-                            Text(AppSettings.reminderDayTitle(days)).tag(days)
+
+                    Section {
+                        ShareLink(item: CSVExport(subscriptions: subscriptions, baseCurrency: baseCurrency), preview: SharePreview(L10n.t("订阅清单.csv", "subscriptions.csv"))) {
+                            SettingLabel(L10n.t("导出为 CSV", "Export CSV"), symbol: "square.and.arrow.up", color: .gray)
                         }
+                        .disabled(subscriptions.isEmpty)
+                        Button {
+                            if subscriptions.isEmpty {
+                                SampleData.insert(into: context)
+                            } else {
+                                isConfirmingSample = true
+                            }
+                        } label: {
+                            SettingLabel(L10n.t("载入示例数据", "Load sample data"), symbol: "sparkles", color: .cyan)
+                        }
+                        Button(role: .destructive) {
+                            isConfirmingClear = true
+                        } label: {
+                            Text(L10n.t("清空所有数据", "Delete all data")).foregroundStyle(subscriptions.isEmpty ? Theme.tertiary : .red)
+                        }
+                        .disabled(subscriptions.isEmpty)
                     }
-                    .id("reminder-\(themeHex)")
-                } header: {
-                    Text(L10n.t("扣费提醒", "Billing reminders"))
-                } footer: {
-                    Text(L10n.t(
-                        "每个订阅可以单独设置是否提醒以及提前几天。提醒会在 App 打开时自动更新。",
-                        "Each subscription can set its own reminder. Reminders refresh when the app opens."
-                    ))
+                    .foregroundStyle(.primary)
                 }
-
-                Section(L10n.t("数据", "Data")) {
-                    ShareLink(item: CSVExport(subscriptions: subscriptions, baseCurrency: baseCurrency), preview: SharePreview(L10n.t("订阅清单.csv", "subscriptions.csv"))) {
-                        Text(L10n.t("导出为 CSV", "Export CSV"))
-                    }
-                    .disabled(subscriptions.isEmpty)
-
-                    Button {
-                        if subscriptions.isEmpty {
-                            SampleData.insert(into: context)
-                        } else {
-                            isConfirmingSample = true
-                        }
-                    } label: {
-                        Text(L10n.t("载入示例数据", "Load sample data"))
-                    }
-
-                    Button(role: .destructive) {
-                        isConfirmingClear = true
-                    } label: {
-                        Text(L10n.t("清空所有数据", "Delete all data"))
-                    }
-                    .disabled(subscriptions.isEmpty)
-                }
-
-                Section {
-                    LabeledContent(L10n.t("订阅数量", "Subscriptions"), value: "\(subscriptions.count)")
-                    LabeledContent(L10n.t("版本", "Version"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
-                } header: {
-                    Text(L10n.t("关于", "About"))
-                } footer: {
-                    Text(L10n.t("订阅管家 · 所有数据只保存在这台设备上。", "SubKeeper · All data stays on this device."))
-                }
+                .listRowBackground(Theme.surface)
             }
             .scrollContentBackground(.hidden)
             .canvasBackground()
@@ -164,25 +129,70 @@ struct SettingsView: View {
             }
             .confirmationDialog(L10n.t("用示例数据替换当前所有订阅？", "Replace all subscriptions with sample data?"), isPresented: $isConfirmingSample, titleVisibility: .visible) {
                 Button(L10n.t("替换", "Replace"), role: .destructive) {
-                    try? context.delete(model: Subscription.self)
+                    deleteAll()
                     SampleData.insert(into: context)
                 }
             }
             .confirmationDialog(L10n.t("清空所有订阅？", "Delete all subscriptions?"), isPresented: $isConfirmingClear, titleVisibility: .visible) {
-                Button(L10n.t("清空", "Delete"), role: .destructive) {
-                    try? context.delete(model: Subscription.self)
-                }
+                Button(L10n.t("清空", "Delete"), role: .destructive) { deleteAll() }
             } message: {
                 Text(L10n.t("此操作无法撤销，建议先导出 CSV 备份。", "This can't be undone. Export a CSV backup first."))
             }
         }
     }
 
-    private var statusText: String {
+    private var about: some View {
+        HStack(spacing: 14) {
+            Image("LaunchReceipt")
+                .resizable()
+                .scaledToFit()
+                .padding(5)
+                .frame(width: 62, height: 62)
+                .background(
+                    LinearGradient(colors: [Color(hex: "#FBF8F2"), Color(hex: "#EBE4D8")], startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.t("订阅管家", "SubKeeper")).font(.title3.weight(.semibold))
+                Text(L10n.t("版本 \(version)，\(activeCount) 个订阅", "Version \(version), \(activeCount) \(activeCount == 1 ? "subscription" : "subscriptions")"))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+                Text(L10n.t("所有数据只保存在这台设备上", "All data stays on this device"))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One by one: a batch delete goes straight to the database, and pages that are open might not notice.
+    private func deleteAll() {
+        for subscription in subscriptions { context.delete(subscription) }
+        try? context.save()
+    }
+
+    private var activeCount: Int { subscriptions.filter { !$0.isPaused }.count }
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
+
+    /// Says whether reminders can arrive, or offers the one step that turns them on.
+    @ViewBuilder
+    private var notificationStatusView: some View {
         switch notificationStatus {
-        case .authorized, .provisional, .ephemeral: L10n.t("已开启", "On")
-        case .denied: L10n.t("已关闭", "Off")
-        default: L10n.t("未设置", "Not set")
+        case .notDetermined:
+            Button(L10n.t("开启", "Turn on")) {
+                Task {
+                    await NotificationScheduler.requestAuthorization()
+                    notificationStatus = await NotificationScheduler.authorizationStatus()
+                }
+            }
+        case .denied:
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                Link(L10n.t("去系统设置开启", "Open Settings"), destination: url)
+            }
+        default:
+            Text(L10n.t("已开启", "On"))
         }
     }
 
@@ -199,8 +209,33 @@ struct SettingsView: View {
     }
 }
 
+/// A row title with a small colored icon, the way the system's own Settings app does it.
+private struct SettingLabel: View {
+    let title: String
+    let symbol: String
+    let color: Color
+
+    init(_ title: String, symbol: String, color: Color) {
+        self.title = title
+        self.symbol = symbol
+        self.color = color
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                .accessibilityHidden(true)
+            Text(title).foregroundStyle(.primary)
+        }
+    }
+}
+
 /// Theme color picker, one level below Settings so it doesn't crowd the main list.
-private struct ThemeColorView: View {
+struct ThemeColorView: View {
     @Binding var themeHex: String
 
     static func name(for hex: String) -> String {
@@ -212,32 +247,35 @@ private struct ThemeColorView: View {
 
     var body: some View {
         Form {
-            Section {
-                ForEach(Theme.accentPresets, id: \.hex) { preset in
-                    Button {
-                        withAnimation(Theme.Motion.calm) { themeHex = preset.hex }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Circle().fill(Color(hex: preset.hex)).frame(width: 22, height: 22)
-                            Text(L10n.t(preset.zh, preset.en)).foregroundStyle(.primary)
-                            Spacer()
-                            if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
-                                Image(systemName: "checkmark").fontWeight(.semibold)
+            Group {
+                Section {
+                    ForEach(Theme.accentPresets, id: \.hex) { preset in
+                        Button {
+                            withAnimation(Theme.Motion.calm) { themeHex = preset.hex }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Circle().fill(Color(hex: preset.hex)).frame(width: 22, height: 22)
+                                Text(L10n.t(preset.zh, preset.en)).foregroundStyle(Color.primary)
+                                Spacer()
+                                if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
+                                    Image(systemName: "checkmark").fontWeight(.semibold)
+                                }
                             }
                         }
                     }
                 }
-            }
-            Section {
-                ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: colorBinding, supportsOpacity: false)
-                if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
-                    Button(L10n.t("恢复默认颜色", "Restore default color")) {
-                        withAnimation(Theme.Motion.calm) { themeHex = Theme.defaultAccentHex }
+                Section {
+                    ColorPicker(L10n.t("自定义颜色", "Custom color"), selection: colorBinding, supportsOpacity: false)
+                    if themeHex.caseInsensitiveCompare(Theme.defaultAccentHex) != .orderedSame {
+                        Button(L10n.t("恢复默认颜色", "Restore default color")) {
+                            withAnimation(Theme.Motion.calm) { themeHex = Theme.defaultAccentHex }
+                        }
                     }
+                } footer: {
+                    Text(L10n.t("按钮、图表和选中的项目都用这个颜色。", "Buttons, charts and selections use this color."))
                 }
-            } footer: {
-                Text(L10n.t("整条河都会换成这个颜色。", "The whole river takes this color."))
             }
+            .listRowBackground(Theme.surface)
         }
         .scrollContentBackground(.hidden)
         .canvasBackground()

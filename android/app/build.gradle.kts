@@ -99,7 +99,8 @@ abstract class SharedAssetsTask : DefaultTask() {
         val logos = out.resolve("logos").apply { mkdirs() }
         catalog.get().asFile.listFiles()!!.filter { it.name.endsWith(".imageset") }.forEach { set ->
             val base = set.name.removeSuffix(".imageset")
-            val png = set.listFiles()!!.filter { it.extension == "png" }.maxByOrNull { it.length() } ?: return@forEach
+            // Decoding looks at the content, so photos saved as JPEG can keep the .png name used for lookups.
+            val png = set.listFiles()!!.filter { it.extension == "png" || it.extension == "jpg" }.maxByOrNull { it.length() } ?: return@forEach
             when {
                 base.startsWith("card-") -> png.copyTo(cards.resolve(base.removePrefix("card-") + ".png"))
                 base.startsWith("logo-") -> png.copyTo(logos.resolve(base.removePrefix("logo-") + ".png"))
@@ -141,7 +142,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.navigation:navigation-compose:2.8.9")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
