@@ -52,15 +52,13 @@ struct CurrencyConverterView: View {
 
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     if let rate = ExchangeRateStore.unitRate(from: fromCode, to: toCode) {
-                        Text("1 \(fromCode) = \(rate.formatted(.number.precision(.fractionLength(2...6)).locale(L10n.locale))) \(toCode)")
+                        Text("1 \(fromCode) = \(rate.formatted(.number.precision(.fractionLength(2...4)).locale(L10n.locale))) \(toCode)")
                             .font(.headline)
                             .monospacedDigit()
+                            .foregroundStyle(Color.primary)
                     }
                     Text(rates.lastError ?? rates.sourceSummary)
-                    Text(L10n.t(
-                        "参考汇率由欧洲央行每个工作日公布，实际扣款以账单为准。",
-                        "Reference rates are published by the ECB each working day. Your statement is what counts."
-                    ))
+                    Text(L10n.t("实际扣款以账单为准。", "Your statement is what counts."))
                 }
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondary)

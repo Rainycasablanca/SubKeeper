@@ -251,7 +251,7 @@ struct ThemeColorView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 Circle().fill(Color(hex: preset.hex)).frame(width: 22, height: 22)
-                                Text(L10n.t(preset.zh, preset.en)).foregroundStyle(.primary)
+                                Text(L10n.t(preset.zh, preset.en)).foregroundStyle(Color.primary)
                                 Spacer()
                                 if preset.hex.caseInsensitiveCompare(themeHex) == .orderedSame {
                                     Image(systemName: "checkmark").fontWeight(.semibold)

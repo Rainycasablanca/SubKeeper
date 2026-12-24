@@ -242,6 +242,7 @@ private struct ShelfTile: View {
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text(L10n.t("\(DateText.near(charge.date))，\(price)", "\(DateText.near(charge.date)), \(price)"))
                     .font(.subheadline)
                     .foregroundStyle(charge.endsTrial ? AnyShapeStyle(Tone.soon) : AnyShapeStyle(Theme.secondary))
