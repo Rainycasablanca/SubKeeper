@@ -46,6 +46,8 @@ jobs:
           BUILD=$(sed -nE 's/^ *CURRENT_PROJECT_VERSION: *"([^"]+)".*/\1/p' project.yml | head -1)
           TAG="v$VERSION"
           NOTES="SubKeeper $VERSION (build $BUILD), unsigned IPA built from ${GITHUB_SHA::7}. Changes: see the commit history."
+          # Notes written by hand, as long as they are about this version.
+          if head -1 .github/release-notes.md 2>/dev/null | grep -qF "$VERSION"; then NOTES=$(cat .github/release-notes.md); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" SubKeeper.ipa --clobber
             gh release edit "$TAG" --title "SubKeeper $VERSION" --notes "$NOTES"
