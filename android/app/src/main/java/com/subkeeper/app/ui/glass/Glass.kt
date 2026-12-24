@@ -99,6 +99,16 @@ data class GlassStyle(
             tint = if (isSystemInDarkTheme()) Color(0xFF242426).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.70f),
         )
 
+        /** Questions and pickers: calm enough to read and work on. */
+        @Composable
+        fun panel() = GlassStyle(
+            blur = 26.dp, bevel = 18.dp, refraction = 24.dp, dispersion = 0f,
+            tint = if (isSystemInDarkTheme()) Color(0xFF242426).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f),
+        )
+
+        /** The blur under the clock and the buttons at the top. No lens, no rim. */
+        fun edge(page: Color) = GlassStyle(blur = 12.dp, refraction = 0.dp, dispersion = 0f, saturation = 1f, tint = page.copy(alpha = 0.72f), rim = 0f)
+
         /** The clear droplet that rides over the tab bar while it is being dragged. */
         val droplet = GlassStyle(blur = 0.dp, bevel = 14.dp, refraction = 11.dp, dispersion = 0.04f, zoom = 1.14f, saturation = 1.1f, tint = Color.White.copy(alpha = 0.05f))
 
@@ -151,6 +161,21 @@ fun Modifier.glass(backdrops: List<Backdrop>, style: GlassStyle, corner: Dp = Dp
 @Composable
 fun Modifier.glass(backdrop: Backdrop, style: GlassStyle = GlassStyle.regular(), corner: Dp = Dp.Infinity): Modifier =
     glass(remember(backdrop) { listOf(backdrop) }, style, corner)
+
+/** The same drop of glass on a plain page, where there is nothing behind it to bend. */
+@Composable
+fun Modifier.plate(tint: Color, corner: Dp = Dp.Infinity): Modifier {
+    val dark = isSystemInDarkTheme()
+    val path = remember { Path() }
+    return drawWithContent {
+        val radius = minOf(corner.takeIf { it != Dp.Infinity }?.toPx() ?: Float.MAX_VALUE, size.minDimension / 2)
+        path.rewind()
+        path.addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius)))
+        drawPath(path, tint)
+        drawRim(path, 1f, dark)
+        drawContent()
+    }
+}
 
 /** Light catching the rim: brightest at the top left, a weaker bounce at the bottom right. */
 private fun DrawScope.drawRim(path: Path, strength: Float, dark: Boolean) {

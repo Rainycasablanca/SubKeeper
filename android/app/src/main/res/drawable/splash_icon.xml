@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ splash icon: the receipt from the iOS launch screen, inset to fit the 160dp icon circle. -->
+<!-- The receipt at 135 x 155 dp on the 288 dp canvas of the system splash screen, so it fits its 192 dp circle.
+     The opening animation starts with exactly the same picture. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/launch_receipt"
-    android:insetLeft="36dp" android:insetRight="36dp"
-    android:insetTop="32dp" android:insetBottom="32dp" />
+    android:insetLeft="76.5dp" android:insetRight="76.5dp"
+    android:insetTop="66.5dp" android:insetBottom="66.5dp" />

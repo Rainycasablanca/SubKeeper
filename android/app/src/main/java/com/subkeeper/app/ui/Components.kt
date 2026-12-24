@@ -1,272 +1,208 @@
 package com.subkeeper.app.ui
 
-import android.content.Context
-import android.graphics.BitmapFactory
-import android.util.LruCache
+import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.subkeeper.app.util.DateText
-import com.subkeeper.app.util.colorFromHex
-import java.time.LocalDate
+import com.subkeeper.app.util.Money
+import kotlin.math.roundToInt
 
-object Artwork {
-    private val cache = LruCache<String, ImageBitmap>(160)
-    private val missing = HashSet<String>()
-
-    fun load(context: Context, path: String): ImageBitmap? {
-        cache.get(path)?.let { return it }
-        if (path in missing) return null
-        val bitmap = runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it) } }.getOrNull()
-        return if (bitmap == null) { missing += path; null } else bitmap.asImageBitmap().also { cache.put(path, it) }
-    }
-
-    fun cardPath(icon: String) = if (icon.startsWith("card:")) "cards/${icon.removePrefix("card:")}.png" else null
-    fun logoPath(icon: String) = if (icon.startsWith("logo:")) "logos/${icon.removePrefix("logo:")}.png" else null
-}
-
-/** Material stand-ins for the SF Symbols the iOS app uses. */
-fun symbolVector(name: String): ImageVector? = when (name) {
-    "creditcard.fill" -> Icons.Filled.CreditCard
-    "play.rectangle.fill" -> Icons.Filled.SmartDisplay
-    "tv.fill" -> Icons.Filled.Tv
-    "film.fill" -> Icons.Filled.Movie
-    "music.note" -> Icons.Filled.MusicNote
-    "headphones" -> Icons.Filled.Headphones
-    "sparkles" -> Icons.Filled.AutoAwesome
-    "brain.head.profile" -> Icons.Filled.Psychology
-    "cpu.fill" -> Icons.Filled.Memory
-    "terminal.fill" -> Icons.Filled.Terminal
-    "chevron.left.forwardslash.chevron.right" -> Icons.Filled.Code
-    "paintbrush.pointed.fill" -> Icons.Filled.Brush
-    "icloud.fill" -> Icons.Filled.Cloud
-    "externaldrive.fill" -> Icons.Filled.Storage
-    "lock.shield.fill" -> Icons.Filled.Security
-    "key.fill" -> Icons.Filled.Key
-    "gamecontroller.fill" -> Icons.Filled.SportsEsports
-    "trophy.fill" -> Icons.Filled.EmojiEvents
-    "book.fill" -> Icons.AutoMirrored.Filled.MenuBook
-    "newspaper.fill" -> Icons.Filled.Newspaper
-    "graduationcap.fill" -> Icons.Filled.School
-    "character.book.closed.fill" -> Icons.Filled.Translate
-    "heart.fill" -> Icons.Filled.Favorite
-    "figure.run" -> Icons.AutoMirrored.Filled.DirectionsRun
-    "dumbbell.fill" -> Icons.Filled.FitnessCenter
-    "leaf.fill" -> Icons.Filled.Eco
-    "cart.fill" -> Icons.Filled.ShoppingCart
-    "bag.fill" -> Icons.Filled.ShoppingBag
-    "car.fill" -> Icons.Filled.DirectionsCar
-    "fork.knife" -> Icons.Filled.Restaurant
-    "house.fill" -> Icons.Filled.Home
-    "bolt.fill" -> Icons.Filled.Bolt
-    "wifi" -> Icons.Filled.Wifi
-    "phone.fill" -> Icons.Filled.Phone
-    "envelope.fill" -> Icons.Filled.Email
-    "camera.fill" -> Icons.Filled.PhotoCamera
-    "photo.fill" -> Icons.Filled.Photo
-    "globe" -> Icons.Filled.Public
-    "airplane" -> Icons.Filled.Flight
-    "pawprint.fill" -> Icons.Filled.Pets
-    "gift.fill" -> Icons.Filled.CardGiftcard
-    "star.fill" -> Icons.Filled.Star
-    "briefcase.fill" -> Icons.Filled.Work
-    "antenna.radiowaves.left.and.right" -> Icons.Filled.CellTower
-    "shield.lefthalf.filled" -> Icons.Filled.Shield
-    "square.grid.2x2.fill" -> Icons.Filled.GridView
-    else -> null
-}
-
-fun isSymbol(icon: String) = !icon.startsWith("logo:") && !icon.startsWith("card:") && icon.length > 2 && symbolVector(icon) != null
-
-private val grayscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-
-/** Rounded app-icon tile showing a card face, a brand logo, a symbol or a short monogram. */
+/** A symbol without a description: the control around it speaks for it. */
 @Composable
-fun IconTile(icon: String, colorHex: String, size: Dp = 44.dp, desaturate: Boolean = false, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val color = colorFromHex(colorHex)
-    val filter = if (desaturate) grayscale else null
-    val card = remember(icon) { Artwork.cardPath(icon)?.let { Artwork.load(context, it) } }
-    if (card != null) {
-        // Cards are a bit wider than the square tile but centered on the same point,
-        // so in lists they line up with the app icons above and below.
-        val aspect = card.width.toFloat() / maxOf(card.height, 1)
-        val w = if (aspect < 1) size * 1.05f * aspect else size * 1.3f
-        val h = w / aspect
-        Box(modifier.size(size), contentAlignment = Alignment.Center) {
-            Image(
-                card, null, colorFilter = filter, contentScale = ContentScale.Fit,
-                modifier = Modifier.size(w, h)
-                    .shadow(size * 0.1f, RoundedCornerShape(minOf(w, h) * 0.08f), ambientColor = Color.Black.copy(0.3f))
-                    .clip(RoundedCornerShape(minOf(w, h) * 0.08f)),
-            )
-        }
-        return
+fun Symbol(vector: ImageVector, tint: Color, size: Dp, modifier: Modifier = Modifier) = Icon(vector, null, modifier.size(size), tint)
+
+/** Softens a layer where the phone can. [radius] in pixels. */
+fun GraphicsLayerScope.blur(radius: Float) {
+    renderEffect = if (radius > 0.5f && Build.VERSION.SDK_INT >= 31) BlurEffect(radius, radius, TileMode.Decal) else null
+}
+
+/** Gives a little under the finger, instead of the ripple Android would draw. */
+fun Modifier.pressable(
+    label: String? = null, enabled: Boolean = true, shrink: Float = 0.965f, role: Role? = Role.Button,
+    onLongClick: (() -> Unit)? = null, onClick: () -> Unit,
+): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) shrink else 1f, Motion.press(), label = "press")
+    val haptics = LocalHapticFeedback.current
+    graphicsLayer { scaleX = scale; scaleY = scale }
+        .combinedClickable(
+            source, indication = null, enabled = enabled, role = role, hapticFeedbackEnabled = false,
+            onLongClick = onLongClick?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); it() } }, onClick = onClick,
+        )
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+}
+
+/** A tap without any visible reaction, for things that react in their own way. */
+fun Modifier.tappable(label: String? = null, enabled: Boolean = true, role: Role? = Role.Button, onClick: () -> Unit) = pressable(label, enabled, 1f, role, onClick = onClick)
+
+private fun GraphicsLayerScope.shrink(scale: Float) {
+    scaleX = scale; scaleY = scale
+    transformOrigin = TransformOrigin(0f, 0f)
+}
+
+/** Shrinks the whole thing when there isn't enough room for it. */
+fun Modifier.fitWidth() = layout { measurable, constraints ->
+    val placeable = measurable.measure(Constraints(maxHeight = constraints.maxHeight))
+    val scale = if (constraints.hasBoundedWidth) minOf(1f, constraints.maxWidth / placeable.width.coerceAtLeast(1).toFloat()) else 1f
+    val lines = listOf<AlignmentLine>(FirstBaseline, LastBaseline).filter { placeable[it] != AlignmentLine.Unspecified }.associateWith { (placeable[it] * scale).roundToInt() }
+    layout((placeable.width * scale).roundToInt(), (placeable.height * scale).roundToInt(), lines) { placeable.placeWithLayer(0, 0) { shrink(scale) } }
+}
+
+/** Lets a line of text get smaller, down to [least], before it is cut off. */
+fun Modifier.shrinksToFit(least: Float) = layout { measurable, constraints ->
+    val natural = if (constraints.hasBoundedWidth) measurable.maxIntrinsicWidth(constraints.maxHeight) else 0
+    if (natural <= constraints.maxWidth) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
-    val shape = RoundedCornerShape(size * 0.28f)
-    val logo = remember(icon) { Artwork.logoPath(icon)?.let { Artwork.load(context, it) } }
+    val scale = maxOf(least, constraints.maxWidth / natural.toFloat())
+    val placeable = measurable.measure(Constraints(maxWidth = (constraints.maxWidth / scale).toInt()))
+    layout((placeable.width * scale).roundToInt().coerceAtMost(constraints.maxWidth), (placeable.height * scale).roundToInt()) { placeable.placeWithLayer(0, 0) { shrink(scale) } }
+}
+
+/** How far away the eye is from something that turns. Android counts this in steps of 72 pixels. */
+fun GraphicsLayerScope.eyeAt(distance: Dp) { cameraDistance = distance.toPx() / 72 }
+
+// region Buttons
+
+/** The one thing to do on a page. */
+@Composable
+fun PrimaryButton(title: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val palette = AppTheme.palette
+    val alpha by animateFloatAsState(if (enabled) 1f else 0.4f, label = "enabled")
     Box(
-        modifier.size(size)
-            .shadow(size * 0.12f, shape, ambientColor = color, spotColor = color.copy(0.5f))
-            .clip(shape)
-            .background(if (logo != null) Color.Transparent else color),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (logo != null) {
-            Image(logo, null, colorFilter = filter, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
-        } else {
-            Box(Modifier.size(size).background(Brush.verticalGradient(listOf(Color.White.copy(0.28f), Color.Transparent))))
-            val vector = symbolVector(icon)
-            if (vector != null && icon.length > 2) {
-                Icon(vector, null, tint = Color.White, modifier = Modifier.size(size * 0.5f))
-            } else {
-                val text = icon.take(2)
-                Text(
-                    text, color = Color.White, fontWeight = FontWeight.Black, maxLines = 1,
-                    fontSize = (size.value * if (text.length > 1) 0.36f else 0.5f).sp,
-                )
+        modifier.fillMaxWidth().pressable(enabled = enabled, onClick = onClick).graphicsLayer { this.alpha = alpha }.height(54.dp).background(palette.accent, CircleShape),
+        Alignment.Center,
+    ) { Label(title, Type.headline, color = palette.onAccent) }
+}
+
+@Composable
+fun FilterChip(title: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = AppTheme.palette
+    val back by animateColorAsState(if (selected) palette.accent else palette.surface, tween(160), label = "chip")
+    val front by animateColorAsState(if (selected) palette.onAccent else palette.label, tween(160), label = "chip")
+    Box(
+        Modifier.pressable(onClick = onClick).semantics { this.selected = selected }.padding(vertical = 3.dp).height(38.dp).clip(CircleShape).background(back).padding(horizontal = 14.dp),
+        Alignment.Center,
+    ) { Label(title, Type.subheadMedium, color = front) }
+}
+
+// endregion
+// region Figures
+
+/** Text whose characters roll to their new value one by one, the way iOS counts. Lines up from the right. */
+@Composable
+fun RollingText(text: String, value: Double, style: androidx.compose.ui.text.TextStyle, color: Color = AppTheme.palette.label, modifier: Modifier = Modifier) {
+    var last by remember { mutableStateOf(value) }
+    var up by remember { mutableStateOf(true) }
+    if (value != last) { up = value > last; last = value }
+    // Places stay for a while after the text got shorter, so the last digits can leave.
+    val places = remember { intArrayOf(0) }
+    places[0] = maxOf(places[0], text.length)
+    // Figures on their way in or out must not move the line they stand on.
+    val measurer = rememberTextMeasurer()
+    val still = remember(style, measurer) { measurer.measure("0", style) }
+    val line = Modifier.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val lines = mapOf<AlignmentLine, Int>(FirstBaseline to still.firstBaseline.roundToInt(), LastBaseline to still.lastBaseline.roundToInt())
+        layout(placeable.width, still.size.height, lines) { placeable.place(0, 0) }
+    }
+    Row(modifier.then(line).clearAndSetSemantics { contentDescription = text }) {
+        for (place in places[0] - 1 downTo 0) key(place) {
+            AnimatedContent(
+                text.getOrNull(text.length - 1 - place),
+                transitionSpec = {
+                    val sign = if (up) 1 else -1
+                    (slideInVertically(Motion.count()) { (it * 0.55f * sign).toInt() } + fadeIn(tween(260)) togetherWith
+                        slideOutVertically(Motion.count()) { (-it * 0.55f * sign).toInt() } + fadeOut(tween(180)))
+                        .using(SizeTransform(clip = false) { _, _ -> Motion.of(0.45f, 1f) })
+                },
+                label = "digit",
+            ) { char ->
+                val haze by transition.animateFloat({ tween(260) }, label = "haze") { if (it == EnterExitState.Visible) 0f else 6f }
+                BasicText(char?.toString() ?: "", Modifier.graphicsLayer { blur(haze * density) }, style, color = { color }, maxLines = 1, softWrap = false)
             }
         }
     }
 }
 
+/** The one figure a page is about: large whole units, a small currency sign, quiet cents. */
 @Composable
-fun SymbolIcon(name: String, tint: Color, size: Dp = 18.dp) {
-    Icon(symbolVector(name) ?: Icons.Filled.Circle, null, tint = tint, modifier = Modifier.size(size))
-}
-
-@Composable
-fun CardBox(
-    modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(16.dp),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(AppTheme.palette.card).padding(padding),
-        content = content,
-    )
-}
-
-@Composable
-fun SectionHeader(title: String, subtitle: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.Bottom) {
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AppTheme.palette.label)
-        if (subtitle != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(subtitle, fontSize = 15.sp, color = AppTheme.palette.secondary, modifier = Modifier.padding(bottom = 2.dp))
+fun AmountDisplay(amount: Double, code: String, size: Float = 70f, modifier: Modifier = Modifier, rolls: Boolean = true) {
+    val text = Money.format(amount, code)
+    val digits = text.indexOfFirst { it.isDigit() }.coerceAtLeast(0)
+    val point = text.lastIndexOf('.').let { if (it < 0) text.length else it }
+    val whole = text.substring(digits, point)
+    // Long amounts step down as a whole, so the three sizes keep their proportions.
+    val scaled = size * if (whole.length > 7) 0.74f else if (whole.length > 5) 0.88f else 1f
+    val large = Type.style(scaled, 600, scaled * 1.2f, -0.03f)
+    val small = Type.style(scaled * 0.56f, 600, scaled * 0.68f, -0.01f)
+    val palette = AppTheme.palette
+    Row(modifier.fitWidth().clearAndSetSemantics { contentDescription = text }) {
+        Label(text.substring(0, digits), small, Modifier.alignByBaseline().padding(end = (scaled * 0.03f).dp))
+        if (rolls) {
+            RollingText(whole, amount, large, palette.label, Modifier.alignByBaseline())
+            RollingText(text.substring(point), amount, small, palette.tertiary, Modifier.alignByBaseline())
+        } else {
+            Label(whole, large, Modifier.alignByBaseline())
+            Label(text.substring(point), small, Modifier.alignByBaseline(), palette.tertiary)
         }
-        Spacer(Modifier.weight(1f))
-        trailing()
     }
 }
 
-@Composable
-fun TextAction(title: String, onClick: () -> Unit) {
-    Text(
-        title, color = AppTheme.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 2.dp),
-    )
-}
-
-@Composable
-fun Badge(text: String, color: Color = AppTheme.accent, icon: ImageVector? = null) {
-    Row(
-        Modifier.clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.size(11.dp))
-        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-fun FilterChip(title: String, symbol: String? = null, color: Color = AppTheme.accent, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) color else AppTheme.palette.card, label = "chip")
-    val fg = if (selected) Color.White else AppTheme.palette.label
-    Row(
-        Modifier.clip(CircleShape).background(bg).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        if (symbol != null) SymbolIcon(symbol, fg, 14.dp)
-        Text(title, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-/** Days-until label that turns orange, then red, as the payment approaches. */
-@Composable
-fun DueLabel(date: LocalDate) {
-    val days = DateText.daysBetween(LocalDate.now(), date)
-    val color = when {
-        days <= 1 -> Color(0xFFFF3B30)
-        days <= 3 -> Color(0xFFFF9500)
-        else -> AppTheme.palette.secondary
-    }
-    Text(DateText.relative(date), color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-fun Divider(start: Dp = 0.dp, end: Dp = 0.dp) {
-    HorizontalDivider(Modifier.padding(start = start, end = end), thickness = 0.5.dp, color = AppTheme.palette.separator)
-}
-
-@Composable
-fun SingleLine(text: String, modifier: Modifier = Modifier, color: Color = AppTheme.palette.label, size: Int = 15, weight: FontWeight = FontWeight.Normal) {
-    Text(text, modifier, color = color, fontSize = size.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-@Composable
-fun Gap(height: Dp) = Spacer(Modifier.height(height))
-
-val Orange = Color(0xFFFF9500)
-val Red = Color(0xFFFF3B30)
-val Green = Color(0xFF34C759)
-val Blue = Color(0xFF007AFF)
-val Purple = Color(0xFFAF52DE)
-val Indigo = Color(0xFF5856D6)
-val Pink = Color(0xFFFF2D55)
+// endregion
