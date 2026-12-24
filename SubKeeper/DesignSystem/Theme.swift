@@ -252,10 +252,21 @@ extension View {
         #endif
     }
 
-    /// A sheet that grows out of the button that opened it, where the system supports it.
+    /// A sheet that grows out of the round button that opened it, where the system supports it.
     @ViewBuilder
-    func zoomSource(id: String, in namespace: Namespace.ID) -> some View {
-        if #available(iOS 18.0, *) { matchedTransitionSource(id: id, in: namespace) } else { self }
+    func zoomSource(id: String, in namespace: Namespace.ID, radius: CGFloat) -> some View {
+        if #available(iOS 26.0, *) {
+            matchedTransitionSource(id: id, in: namespace)
+        } else if #available(iOS 18.0, *) {
+            // Cuts the button off at its square frame, shadow included, unless told otherwise.
+            matchedTransitionSource(id: id, in: namespace) { source in
+                source
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+            }
+        } else {
+            self
+        }
     }
 
     @ViewBuilder

@@ -207,20 +207,9 @@ struct WalletView<MenuContent: View>: View {
     }
 
     private var fan: some View {
-        // Tilting the phone lets the cards slide against each other, as they do in a real wallet.
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || deck.lifted != nil)) { timeline in
-            // Level while a card is out: it takes off and lands exactly where it stands in the wallet.
-            fanned(leaning: deck.lifted == nil ? tilt.lean(at: timeline.date, swaysWithoutSensor: false) : (0, 0))
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-    }
-
-    private func fanned(leaning lean: (x: Double, y: Double)) -> some View {
         ZStack(alignment: .top) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 let key = Wallet.key(card.id)
-                // Cards further in front move further.
-                let depth = CGFloat(index + 1) / CGFloat(cards.count)
                 let turn = Wallet.turn(index, of: cards.count)
                 Button { openCard(card, turn) } label: {
                     CardArt(icon: card.icon, width: Wallet.cardWidth)
@@ -231,8 +220,9 @@ struct WalletView<MenuContent: View>: View {
                 .contextMenu { menu(card) }
                 .tracked(key)
                 .opacity(deck.hidden.contains(key) ? 0 : 1)
-                .modifier(Turn(degrees: turn + lean.x * 0.10 * Double(depth)).ignoredByLayout())
-                .modifier(Shift(x: CGFloat(lean.x) * 0.55 * depth, y: CGFloat(lean.y) * 0.35 * depth).ignoredByLayout())
+                // Cards further in front move further. All are level while one is out: it takes off and lands exactly
+                // where it stands in the wallet.
+                .modifier(Sliding(source: tilt, turn: turn, depth: CGFloat(index + 1) / CGFloat(cards.count), isLevel: deck.lifted != nil))
                 .modifier(Shift(y: deck.lifted == card.id ? -Wallet.lift : 0).ignoredByLayout())
                 .modifier(Shift(y: hasRisen || reduceMotion ? 0 : 66).ignoredByLayout())
                 .animation(Theme.Motion.pop.delay(0.14 + Double(index) * 0.06), value: hasRisen)
@@ -292,6 +282,24 @@ struct WalletView<MenuContent: View>: View {
         .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.horizontal, 18) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Tilting the phone lets the cards slide against each other, as they do in a real wallet.
+private struct Sliding: ViewModifier {
+    let source: TiltSource
+    let turn: Double
+    let depth: CGFloat
+    let isLevel: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || isLevel)) { timeline in
+            let lean = isLevel ? (x: 0, y: 0) : source.lean(at: timeline.date, swaysWithoutSensor: false)
+            content
+                .modifier(Turn(degrees: turn + lean.x * 0.10 * Double(depth)).ignoredByLayout())
+                .modifier(Shift(x: CGFloat(lean.x) * 0.55 * depth, y: CGFloat(lean.y) * 0.35 * depth).ignoredByLayout())
+        }
     }
 }
 

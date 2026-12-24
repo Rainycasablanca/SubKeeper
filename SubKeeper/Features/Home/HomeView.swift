@@ -226,7 +226,7 @@ struct HomeView: View {
                     .floatingGlass(in: Circle())
             }
             .buttonStyle(PressableStyle())
-            .zoomSource(id: "add", in: namespace)
+            .zoomSource(id: "add", in: namespace, radius: 31)
             .accessibilityLabel(L10n.t("添加订阅", "Add subscription"))
         }
         .padding(.horizontal, 20)
