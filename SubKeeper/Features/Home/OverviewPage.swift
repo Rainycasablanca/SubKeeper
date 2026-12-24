@@ -158,7 +158,9 @@ private struct UpcomingShelf: View {
     let width: CGFloat
     let open: (Subscription, String) -> Void
     @Environment(Deck.self) private var deck
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var popped: UUID?
+    @State private var tilt = TiltSource()
 
     private static let gap: CGFloat = 14
 
@@ -178,7 +180,7 @@ private struct UpcomingShelf: View {
                     ForEach(Array(charges.enumerated()), id: \.element.id) { index, charge in
                         // A weekly payment appears several times; only the first one is the icon that travels.
                         let isFirst = charges.firstIndex { $0.subscription.id == charge.subscription.id } == index
-                        ShelfTile(charge: charge, key: isFirst ? HomeTab.overview.key(charge.subscription.id) : "shelf|\(charge.id)", width: tileWidth, open: open)
+                        ShelfTile(charge: charge, key: isFirst ? HomeTab.overview.key(charge.subscription.id) : "shelf|\(charge.id)", width: tileWidth, tilt: index < 6 ? tilt : nil, open: open)
                             .scaleEffect(popped == charge.subscription.id ? 1.05 : 1)
                             .id(charge.id)
                             .scrollTransition(.interactive, axis: .horizontal) { content, phase in
@@ -196,7 +198,11 @@ private struct UpcomingShelf: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .scrollClipDisabled()
             .onChange(of: deck.justAdded) { _, added in show(added, scroller) }
-            .onAppear { show(deck.justAdded, scroller) }
+            .onAppear {
+                show(deck.justAdded, scroller)
+                if !reduceMotion { tilt.start() }
+            }
+            .onDisappear { tilt.stop() }
         }
     }
 
@@ -221,6 +227,8 @@ private struct ShelfTile: View {
     let charge: Charge
     let key: String
     let width: CGFloat
+    /// Only the first few lean with the phone. The others are out of sight most of the time.
+    let tilt: TiltSource?
     let open: (Subscription, String) -> Void
 
     var body: some View {
@@ -237,8 +245,14 @@ private struct ShelfTile: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                TrackedIcon(subscription: subscription, key: key, size: 84)
-                    .frame(maxWidth: .infinity)
+                Group {
+                    if let tilt {
+                        TrackedIcon(subscription: subscription, key: key, size: 84).modifier(Leaning(source: tilt))
+                    } else {
+                        TrackedIcon(subscription: subscription, key: key, size: 84)
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
             .padding(18)
             .padding(.bottom, 4)

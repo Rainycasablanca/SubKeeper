@@ -107,6 +107,21 @@ private struct Sheen: View {
     }
 }
 
+/// Lets something small lean along with the phone, just a few degrees.
+struct Leaning: ViewModifier {
+    let source: TiltSource
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { timeline in
+            let lean = source.lean(at: timeline.date, swaysWithoutSensor: false)
+            content
+                .rotation3DEffect(.degrees(lean.x * 0.5), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                .rotation3DEffect(.degrees(-lean.y * 0.5), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+        }
+    }
+}
+
 /// How the phone is held, relative to how it was held a moment ago.
 @MainActor
 final class TiltSource {
@@ -118,6 +133,7 @@ final class TiltSource {
     private var began = Date.now
     private var rest: (x: Double, y: Double)?
     private var last: (x: Double, y: Double) = (0, 0)
+    private var lastDate: Date?
 
     /// Starting again while running makes the current way of holding the phone the new level.
     func start() {
@@ -148,12 +164,19 @@ final class TiltSource {
         }
         // Before the first reading and after the last one, it stays as it is.
         guard isRunning, let gravity = Self.manager.deviceMotion?.gravity else { return last }
+        // Several things can share one source; they all get the same answer for the same frame.
+        guard lastDate != date else { return last }
+        lastDate = date
         var rest = self.rest ?? (x: gravity.x, y: gravity.y)
         // The resting position follows slowly, so any way of holding the phone becomes level again.
         rest.x += (gravity.x - rest.x) * 0.012
         rest.y += (gravity.y - rest.y) * 0.012
         self.rest = rest
-        last = (min(max((gravity.x - rest.x) * 62, -20), 20), min(max((gravity.y - rest.y) * 48, -14), 14))
+        // In steps too small to see, so that a phone lying still causes no work at all.
+        last = (
+            (min(max((gravity.x - rest.x) * 62, -20), 20) * 10).rounded() / 10,
+            (min(max((gravity.y - rest.y) * 48, -14), 14) * 10).rounded() / 10
+        )
         return last
     }
 }
