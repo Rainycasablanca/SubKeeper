@@ -20,19 +20,50 @@ final class Touch: XCTestCase {
         drag((row.minX + 20, row.midY + 10), (row.maxX - 12, row.midY + 10), hold: 0.4)
         picture("bars-dragged", after: 0.8)
         XCTAssertNotEqual(bars.value as? String, before, "sliding across the bars picks another month")
-
-        drag((row.midX, row.midY), (row.midX, row.midY - 260))
-        picture("scrolled-from-the-bars", after: 1)
-        XCTAssertLessThan(title.frame.minY, top - 60, "a finger that starts on the bars can still scroll")
-
-        button("总览").tap()
-        picture("tab-tapped-again", after: 1.2)
-        XCTAssertEqual(title.frame.minY, top, accuracy: 3, "tapping the current tab goes back to the top")
+        XCTAssertEqual(title.frame.minY, top, accuracy: 3)
 
         let shelf = starting("iCloud+").frame
         drag((shelf.maxX - 10, shelf.midY), (shelf.minX - 100, shelf.midY))
         picture("shelf-swiped", after: 1.2)
         XCTAssertLessThan(starting("iCloud+").frame.minX, shelf.minX - 60, "the shelf follows a swipe")
+    }
+
+    /// On a small phone every page is longer than the screen. Runs there and only there.
+    func testSmallPhone() {
+        start("small")
+        let title = text("本月还要付"), top = title.frame.minY
+        drag((180, 430), (180, 180))
+        picture("overview-scrolled", after: 1)
+        let down = title.frame.minY
+        XCTAssertLessThan(down, top - 60)
+        let bars = any("每月支出").frame
+        drag((bars.midX, bars.midY), (bars.midX + 6, bars.midY + 170))
+        picture("scrolled-from-the-bars", after: 1)
+        XCTAssertGreaterThan(title.frame.minY, down + 60, "a finger that starts on the bars can still scroll")
+        drag((180, 430), (180, 180))
+        wait(1)
+        button("总览").tap()
+        picture("tab-tapped-again", after: 1.4)
+        XCTAssertEqual(title.frame.minY, top, accuracy: 3, "tapping the current tab goes back to the top")
+
+        button("日历").tap()
+        wait(1.8)
+        let year = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' 年'")).firstMatch, before = year.frame.minY
+        drag((180, 450), (186, 200))
+        picture("calendar-scrolled", after: 1)
+        XCTAssertLessThan(year.frame.minY, before - 25, "a finger that starts on a day can still scroll")
+
+        button("订阅").tap()
+        wait(1.8)
+        point(110, text("信用卡").frame.minY - 40).tap()
+        wait(2)
+        picture("card", after: 0)
+        let name = text("招商银行经典版白金卡"), place = name.frame.minY
+        drag((187, 200), (190, 40))
+        picture("scrolled-from-the-card", after: 1)
+        XCTAssertLessThan(name.frame.minY, place - 60, "a finger that starts on the card can still scroll")
+        button("返回").tap()
+        picture("card-back", after: 1.8)
     }
 
     func test2Detail() {
@@ -97,17 +128,20 @@ final class Touch: XCTestCase {
         picture("start", after: 1.6)
         let first = month
         drag((330, 420), (90, 424))
-        picture("next-month", after: 1.4)
+        picture("next-month", after: 1.6)
         let second = month
         XCTAssertNotEqual(first, second, "a swipe turns the month")
+        XCTAssert(day.hasPrefix(second), "the day below belongs to the new month: \(day)")
         drag((90, 420), (330, 424))
         wait(1)
         XCTAssertEqual(month, first, "and back again")
         drag((90, 420), (330, 424), velocity: .fast)
         picture("month-before", after: 1.4)
         XCTAssertNotEqual(month, first)
+        let chosen = day
         drag((230, 420), (200, 420), velocity: .slow, hold: 0.3)
         picture("moved-a-little", after: 1.2)
+        XCTAssertEqual(day, chosen, "the end of a drag is not a tap")
         button("今天").tap()
         picture("today", after: 1.4)
         XCTAssertEqual(month, first)
@@ -116,10 +150,13 @@ final class Touch: XCTestCase {
         drag((330, 420), (90, 420), velocity: .fast)
         drag((330, 420), (90, 420), velocity: .fast)
         picture("two-swipes", after: 1.6)
+        XCTAssert(day.hasPrefix(month), "the day below belongs to the month above: \(day)")
         button("今天").tap()
         wait(1.2)
+        point(300, 420).tap()
+        picture("day-tapped", after: 1)
 
-        starting("Netflix", or: "iCloud+").tap()
+        starting("Netflix", or: "Claude").tap()
         picture("detail", after: 1.6)
         button("返回").tap()
         picture("detail-closed", after: 1.4)
@@ -168,18 +205,18 @@ final class Touch: XCTestCase {
         starting("健身房").press(forDuration: 1.2)
         wait(0.8)
         button("删除").tap()
-        picture("question", after: 1)
+        picture("question", after: 2.4)
         app.buttons.matching(NSPredicate(format: "label == '删除'")).allElementsBoundByIndex.last?.tap()
-        picture("deleted", after: 1.4)
+        picture("deleted", after: 1.6)
         XCTAssertFalse(starting("健身房").exists, "deleting takes it off the list")
 
         button("搜索").tap()
         wait(0.8)
         app.textFields.firstMatch.typeText("net")
-        picture("search", after: 1)
+        picture("search", after: 3)
         XCTAssert(starting("Netflix").exists)
         button("取消搜索").tap()
-        picture("search-closed", after: 1)
+        picture("search-closed", after: 2.4)
 
         button("排序").tap()
         picture("sort-menu", after: 0.8)
@@ -204,14 +241,14 @@ final class Touch: XCTestCase {
     func test8Add() {
         start("add")
         button("添加订阅").tap()
-        picture("catalog", after: 1.6)
+        picture("catalog", after: 3)
         let field = app.searchFields.firstMatch
         field.tap()
         field.typeText("Disney")
-        picture("found", after: 1)
+        picture("found", after: 2)
         starting("Disney+").tap()
-        picture("editor", after: 1.4)
-        button("添加").tap()
+        picture("editor", after: 2)
+        addButton.tap()
         picture("adding-1", after: 0.5)
         picture("adding-2", after: 0.5)
         picture("adding-3", after: 0.8)
@@ -225,21 +262,25 @@ final class Touch: XCTestCase {
         field.typeText("百夫长")
         picture("cards-found", after: 1.2)
         starting("招商银行").tap()
-        picture("card-editor", after: 1.4)
-        button("添加").tap()
-        picture("card-1", after: 0.6)
-        picture("card-2", after: 0.5)
-        picture("card-3", after: 0.6)
-        picture("card-4", after: 2)
+        picture("card-editor", after: 2)
+        addButton.tap()
+        for number in 1...5 { picture("card-\(number)", after: 0.4) }
+        picture("card-in-the-wallet", after: 3)
+        XCTAssert(starting("招商银行运通百夫长白金卡").exists, "the new card is in the list below the wallet")
+    }
+
+    /// The way back carries the same word.
+    private var addButton: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == '添加'")).allElementsBoundByIndex.max { $0.frame.width < $1.frame.width } ?? button("添加")
     }
 
     func test9Everything() {
         start("everything")
         button("设置").tap()
         picture("settings", after: 1.4)
-        button("主题色").tap()
-        wait(1)
-        button("玫红").tap()
+        starting("主题色").tap()
+        wait(1.4)
+        starting("玫红").tap()
         picture("theme", after: 1)
         app.navigationBars.buttons.firstMatch.tap()
         wait(0.8)
@@ -301,6 +342,11 @@ final class Touch: XCTestCase {
 
     private func starting(_ label: String, or other: String? = nil) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", label, other ?? label)).firstMatch
+    }
+
+    /// The day whose payments are listed below the month.
+    private var day: String {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+月[0-9]+日，.*")).firstMatch.label
     }
 
     private var month: String {

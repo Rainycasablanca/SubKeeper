@@ -341,3 +341,78 @@ extension View {
         font(.headline).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
     }
 }
+
+// MARK: - Sideways drags
+
+enum SidewaysDrag {
+    /// Where the finger is, and how far it has come.
+    case moved(to: CGPoint, by: CGSize)
+    /// Lifted. This is how far it would have coasted.
+    case ended(toward: CGFloat)
+    /// Taken away by the system.
+    case cancelled
+}
+
+extension View {
+    /// Only begins when the finger sets off sideways. Up and down still scrolls the page, even from the same spot,
+    /// and a button underneath doesn't take the end of the drag for a tap.
+    @ViewBuilder
+    func onSidewaysDrag(_ action: @escaping (SidewaysDrag) -> Void) -> some View {
+        if #available(iOS 18.0, *) { gesture(SidewaysPan(action: action)) } else { modifier(SidewaysDragBefore18(action: action)) }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let action: (SidewaysDrag) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let moved = pan.translation(in: pan.view)
+        switch pan.state {
+        case .began, .changed: action(.moved(to: context.converter.localLocation, by: CGSize(width: moved.x, height: moved.y)))
+        case .ended: action(.ended(toward: moved.x + pan.velocity(in: pan.view).x * 0.25))
+        case .cancelled, .failed: action(.cancelled)
+        default: break
+        }
+    }
+}
+
+/// iOS 17 has no way to use UIKit's own recognizers here, but there scrolling wins over a drag all by itself.
+private struct SidewaysDragBefore18: ViewModifier {
+    private enum Grip { case undecided, sideways, other }
+
+    let action: (SidewaysDrag) -> Void
+    @GestureState private var grip = Grip.undecided
+
+    func body(content: Content) -> some View {
+        content
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 10)
+                    .updating($grip) { value, grip, _ in
+                        guard grip == .undecided else { return }
+                        grip = abs(value.translation.width) > abs(value.translation.height) ? .sideways : .other
+                    }
+                    .onChanged { if grip == .sideways { action(.moved(to: $0.location, by: $0.translation)) } }
+                    .onEnded { if grip == .sideways { action(.ended(toward: $0.predictedEndTranslation.width)) } }
+            )
+            // Also after a regular end, when there is nothing left to undo.
+            .onChange(of: grip) { old, new in if old == .sideways, new == .undecided { action(.cancelled) } }
+    }
+}

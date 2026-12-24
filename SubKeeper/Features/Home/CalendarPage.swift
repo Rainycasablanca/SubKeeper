@@ -24,11 +24,7 @@ struct CalendarPage: View {
     @State private var month: Date
     @State private var selected: Date
     @State private var pull = Pull()
-    @GestureState private var grip = Grip.undecided
     @Namespace private var namespace
-
-    /// The first few points of a drag decide whether it turns the page or scrolls it.
-    private enum Grip { case undecided, sideways, other }
 
     private let calendar = Calendar.current
     private static let rowHeight: CGFloat = 60
@@ -94,11 +90,7 @@ struct CalendarPage: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
                 .tile()
                 .contentShape(Rectangle())
-                .simultaneousGesture(turning)
-                .onChange(of: grip) { _, grip in
-                    // Interrupted by the system before the finger was lifted.
-                    if grip == .undecided, pull.x != 0 { withAnimation(Theme.Motion.flow) { pull.x = 0 } }
-                }
+                .onSidewaysDrag(turn)
                 .padding(.top, 18)
                 .entrance(3)
 
@@ -154,24 +146,13 @@ struct CalendarPage: View {
         .frame(width: pageWidth - 20, height: CGFloat(rows) * Self.rowHeight, alignment: .topLeading)
     }
 
-    private var turning: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($grip) { value, grip, _ in
-                guard grip == .undecided else { return }
-                grip = abs(value.translation.width) > abs(value.translation.height) ? .sideways : .other
-            }
-            .onChanged { value in
-                if grip == .sideways { pull.x = value.translation.width }
-            }
-            .onEnded { value in
-                guard pull.x != 0 else { return }
-                let goal = value.predictedEndTranslation.width
-                if abs(goal) > width / 3 {
-                    step(goal < 0 ? 1 : -1)
-                } else {
-                    withAnimation(Theme.Motion.flow) { pull.x = 0 }
-                }
-            }
+    /// The months follow the finger. Far or fast enough, and the next one takes over.
+    private func turn(_ phase: SidewaysDrag) {
+        switch phase {
+        case .moved(_, let distance): pull.x = distance.width
+        case .ended(let goal) where abs(goal) > width / 3: step(goal < 0 ? 1 : -1)
+        default: if pull.x != 0 { withAnimation(Theme.Motion.flow) { pull.x = 0 } }
+        }
     }
 
     private func grid(of item: Date, today: Date) -> some View {
@@ -199,7 +180,8 @@ struct CalendarPage: View {
     private func cell(_ day: Date, charges: [Charge], today: Date, isShown: Bool, isChosen: Bool) -> some View {
         let isPast = day < today
         return Button {
-            if isShown { withAnimation(Theme.Motion.selection) { selected = day } }
+            // Not while the month is being pulled along.
+            if isShown, pull.x == 0 { withAnimation(Theme.Motion.selection) { selected = day } }
         } label: {
             VStack(spacing: 4) {
                 Text("\(calendar.component(.day, from: day))")

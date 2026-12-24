@@ -86,8 +86,10 @@ struct SubscriptionsPage: View {
                     let key = HomeTab.subscriptions.key(subscription.id)
                     Button { open(subscription, key) } label: {
                         SubscriptionRow(subscription: subscription, key: key, isFirst: index == 0, detail: schedule(of: subscription))
+                            .tileRow(isFirst: index == 0, isLast: index == group.items.count - 1)
                     }
                     .buttonStyle(PressableStyle())
+                    .liftsAsTile()
                     .contextMenu { menu(subscription) }
                 }
             }
@@ -225,6 +227,7 @@ struct WalletView<MenuContent: View>: View {
                         .shadow(color: .black.opacity(0.18), radius: 9, y: 3)
                 }
                 .buttonStyle(PressableStyle())
+                .liftsAsTile(cornerRadius: Wallet.cardWidth * 0.046)
                 .contextMenu { menu(card) }
                 .tracked(key)
                 .opacity(deck.hidden.contains(key) ? 0 : 1)
@@ -253,15 +256,18 @@ struct WalletView<MenuContent: View>: View {
             }
             .font(.headline)
             .lineLimit(1)
+            .padding(.horizontal, 18)
             .frame(height: 54)
             .accessibilityAddTraits(.isHeader)
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                Button { openCard(card, Wallet.turn(index, of: cards.count)) } label: { line(card) }
-                    .buttonStyle(PressableStyle())
-                    .contextMenu { menu(card) }
+                Button { openCard(card, Wallet.turn(index, of: cards.count)) } label: {
+                    line(card).tileRow(isFirst: false, isLast: index == cards.count - 1)
+                }
+                .buttonStyle(PressableStyle())
+                .liftsAsTile()
+                .contextMenu { menu(card) }
             }
         }
-        .padding(.horizontal, 18)
         .tile()
     }
 
@@ -281,8 +287,9 @@ struct WalletView<MenuContent: View>: View {
                 .layoutPriority(1)
         }
         .lineLimit(1)
+        .padding(.horizontal, 18)
         .frame(minHeight: 64)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.horizontal, 18) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

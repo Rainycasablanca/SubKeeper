@@ -299,7 +299,7 @@ private struct YearBars: View {
 
     @Environment(Deck.self) private var deck
     @State private var selected: Int
-    @GestureState private var finger: CGFloat?
+    @State private var finger: CGFloat?
     @State private var hasGrown = false
 
     private let height: CGFloat = 92
@@ -350,14 +350,11 @@ private struct YearBars: View {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture { pick(at: $0.x, width: proxy.size.width) }
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 8)
-                                .updating($finger) { value, finger, _ in
-                                    guard finger != nil || abs(value.translation.width) > abs(value.translation.height) else { return }
-                                    finger = value.location.x / max(proxy.size.width, 1) * CGFloat(plan.months.count) - 0.5
-                                }
-                                .onChanged { if finger != nil { pick(at: $0.location.x, width: proxy.size.width) } }
-                        )
+                        .onSidewaysDrag { phase in
+                            guard case .moved(let place, _) = phase else { return finger = nil }
+                            finger = place.x / max(proxy.size.width, 1) * CGFloat(plan.months.count) - 0.5
+                            pick(at: place.x, width: proxy.size.width)
+                        }
                 }
             }
         }

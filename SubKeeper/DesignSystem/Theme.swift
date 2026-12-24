@@ -185,6 +185,19 @@ extension View {
         }
     }
 
+    /// A row inside a tile brings its own share of the white, so that a long press lifts a whole tile.
+    func tileRow(isFirst: Bool, isLast: Bool) -> some View {
+        let (top, bottom) = (isFirst ? Theme.cornerRadius : 0, isLast ? Theme.cornerRadius : 0)
+        return background(Theme.surface, in: UnevenRoundedRectangle(
+            topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous
+        ))
+    }
+
+    /// How a long press lifts it off the page. Goes right before `contextMenu`.
+    func liftsAsTile(cornerRadius: CGFloat = 24) -> some View {
+        contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+
     func card(padding: CGFloat = 16) -> some View {
         modifier(CardBackground(padding: padding))
     }

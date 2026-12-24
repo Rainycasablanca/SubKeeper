@@ -16,8 +16,7 @@ struct FloatingObject<Content: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var source = TiltSource()
-    /// Swings back on its own, also when scrolling takes the finger away.
-    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.75, dampingFraction: 0.52))) private var drag: CGSize = .zero
+    @State private var drag: CGSize = .zero
     @State private var strength: Double = 0
 
     var body: some View {
@@ -30,13 +29,14 @@ struct FloatingObject<Content: View>: View {
         }
         .rotation3DEffect(.degrees(drag.width), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
         .rotation3DEffect(.degrees(-drag.height), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 6).updating($drag) { value, drag, transaction in
-                guard isActive, !reduceMotion else { return }
-                transaction.animation = .interactiveSpring(response: 0.25, dampingFraction: 0.8)
-                drag = CGSize(width: limit(value.translation.width / 6, 28), height: limit(value.translation.height / 7, 18))
+        .onSidewaysDrag { phase in
+            guard isActive, !reduceMotion, case .moved(_, let distance) = phase else {
+                return withAnimation(.spring(response: 0.75, dampingFraction: 0.52)) { drag = .zero }
             }
-        )
+            withAnimation(.interactiveSpring(response: 0.25, dampingFraction: 0.8)) {
+                drag = CGSize(width: limit(distance.width / 6, 28), height: limit(distance.height / 7, 18))
+            }
+        }
         .onChange(of: isActive, initial: true) { _, isActive in
             if isActive { source.start() } else { source.stop() }
             withAnimation(.easeInOut(duration: isActive ? 1.2 : 0.2)) { strength = isActive && !reduceMotion ? 1 : 0 }
