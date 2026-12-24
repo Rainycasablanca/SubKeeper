@@ -143,7 +143,7 @@ final class TiltSource {
         isRunning = true
         Self.users += 1
         guard !Self.manager.isDeviceMotionActive else { return }
-        Self.manager.deviceMotionUpdateInterval = 1.0 / 100
+        Self.manager.deviceMotionUpdateInterval = 1.0 / 60
         Self.manager.startDeviceMotionUpdates()
     }
 
