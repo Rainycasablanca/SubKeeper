@@ -215,6 +215,11 @@ final class Touch: XCTestCase {
         app.textFields.firstMatch.typeText("net")
         picture("search", after: 3)
         XCTAssert(starting("Netflix").exists)
+        starting("Netflix").tap()
+        picture("search-result-open", after: 2.4)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard leaves with the search field")
+        button("返回").tap()
+        picture("search-result-closed", after: 1.8)
         button("取消搜索").tap()
         picture("search-closed", after: 2.4)
 

@@ -86,22 +86,26 @@ struct OverviewPage: View {
     /// Black for the fact, gray for what follows from it.
     static func sentence(ahead: [Charge], next: Charge?) -> (lead: String, rest: String) {
         guard let first = ahead.first ?? next else { return (L10n.t("没有要扣的费用。", "Nothing coming up."), "") }
-        let when = DateText.relative(first.date)
+        let when = DateText.relative(first.date), firstName = unbroken(first.subscription.name)
         guard !ahead.isEmpty else {
-            return (L10n.t("下一笔是 \(first.subscription.name)。", "Next is \(first.subscription.name)."),
+            return (L10n.t("下一笔是 \(firstName)。", "Next is \(firstName)."),
                     L10n.t("\(DateText.monthDay(first.date))，\(when)。", " \(DateText.monthDay(first.date)), \(when.lowercased())."))
         }
         var names: [String] = []
-        for charge in ahead.dropFirst() where charge.subscription.id != first.subscription.id && !names.contains(charge.subscription.name) {
-            names.append(charge.subscription.name)
+        for charge in ahead.dropFirst() where charge.subscription.id != first.subscription.id {
+            let name = unbroken(charge.subscription.name)
+            if !names.contains(name) { names.append(name) }
         }
         let lead = L10n.t("接下来 \(ahead.count) 笔。", ahead.count == 1 ? "One payment to go." : "\(ahead.count) payments to go.")
-        let opening = L10n.t("\(when)是 \(first.subscription.name)", " \(first.subscription.name) \(when.lowercased())")
+        let opening = L10n.t("\(when)是 \(firstName)", " \(firstName) \(when.lowercased())")
         guard !names.isEmpty else { return (lead, opening + L10n.t("。", ".")) }
         let listed = names.prefix(3).joined(separator: L10n.t("、", ", "))
         let more = names.count > 3 ? L10n.t("等", " and more") : ""
         return (lead, opening + L10n.t("，\n月底前还有 \(listed)\(more)。", ", then \(listed)\(more)."))
     }
+
+    /// A name like Claude Pro stays on one line.
+    private static func unbroken(_ name: String) -> String { name.replacingOccurrences(of: " ", with: "\u{00A0}") }
 
     // MARK: - Year
 

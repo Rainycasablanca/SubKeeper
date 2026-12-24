@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 /// One screen with three pages, a glass bar below and everything that travels above them.
 struct HomeView: View {
@@ -34,11 +35,16 @@ struct HomeView: View {
             ZStack(alignment: .bottom) {
                 page(width: min(proxy.size.width, Self.maxWidth))
                 if !subscriptions.isEmpty {
-                    bar
-                        // Sits as low as the system's own tab bar, inside the home indicator's margin.
-                        .padding(.bottom, proxy.safeAreaInsets.bottom > 0 ? -10 : Theme.Space.m)
-                        .modifier(Shift(y: deck.isRevealed ? 0 : 140))
-                        .animation(Theme.Motion.pop, value: deck.isRevealed)
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        bar
+                            // Sits as low as the system's own tab bar, inside the home indicator's margin.
+                            .padding(.bottom, proxy.safeAreaInsets.bottom > 0 ? -10 : Theme.Space.m)
+                            .modifier(Shift(y: deck.isRevealed ? 0 : 140))
+                            .animation(Theme.Motion.pop, value: deck.isRevealed)
+                    }
+                    // Stays down when the keyboard comes up in front of it.
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
@@ -151,6 +157,7 @@ struct HomeView: View {
 
     private func open(_ subscription: Subscription, key: String) {
         guard detail == nil else { return }
+        putKeyboardAway()
         detail = DetailRequest(subscription: subscription, sourceKey: key)
     }
 
@@ -159,11 +166,17 @@ struct HomeView: View {
         let key = Wallet.key(subscription.id)
         guard detail == nil, deck.lifted == nil else { return }
         guard !reduceMotion else { return open(subscription, key: key) }
+        putKeyboardAway()
         withAnimation(Theme.Motion.rise) { deck.lifted = subscription.id }
         Task {
             await Theme.pause(Theme.Motion.riseTime)
             detail = DetailRequest(subscription: subscription, sourceKey: key, lift: Wallet.lift, turn: turn)
         }
+    }
+
+    /// Search results are opened while the search field still has the keyboard.
+    private func putKeyboardAway() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func finishClosing(_ request: DetailRequest) {
@@ -273,14 +286,7 @@ struct HomeView: View {
         NotificationCenter.default.post(name: DetailView.closeForDemo, object: nil)
         await Theme.pause(1.4)
         go(to: .overview)
-        await Theme.pause(1.2)
-        if let template = ServiceTemplate.all.first(where: { $0.name == "Disney+" }) {
-            let added = SubscriptionDraft(template: template).makeSubscription()
-            added.startDate = Calendar.current.date(byAdding: .day, value: 4, to: .now) ?? .now
-            context.insert(added)
-            didAdd(added)
-        }
-        await Theme.pause(3.4)
+        await Theme.pause(1.6)
         if let template = ServiceTemplate.all.first(where: { $0.icon == "card:chase-reserve" }) {
             let added = SubscriptionDraft(template: template).makeSubscription()
             added.startDate = Calendar.current.date(byAdding: .day, value: 120, to: .now) ?? .now

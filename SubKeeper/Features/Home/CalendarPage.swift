@@ -5,6 +5,9 @@ import SwiftUI
 @MainActor @Observable
 private final class Pull {
     var x: CGFloat = 0
+    /// Lifting the finger at the end of a pull must not count as a tap on the day below it.
+    @ObservationIgnored var lastMoved = Date.distantPast
+    var isOver: Bool { x == 0 && Date.now.timeIntervalSince(lastMoved) > 0.15 }
 }
 
 private struct Pulled: ViewModifier {
@@ -148,6 +151,7 @@ struct CalendarPage: View {
 
     /// The months follow the finger. Far or fast enough, and the next one takes over.
     private func turn(_ phase: SidewaysDrag) {
+        pull.lastMoved = .now
         switch phase {
         case .moved(_, let distance): pull.x = distance.width
         case .ended(let goal) where abs(goal) > width / 3: step(goal < 0 ? 1 : -1)
@@ -180,8 +184,7 @@ struct CalendarPage: View {
     private func cell(_ day: Date, charges: [Charge], today: Date, isShown: Bool, isChosen: Bool) -> some View {
         let isPast = day < today
         return Button {
-            // Not while the month is being pulled along.
-            if isShown, pull.x == 0 { withAnimation(Theme.Motion.selection) { selected = day } }
+            if isShown, pull.isOver { withAnimation(Theme.Motion.selection) { selected = day } }
         } label: {
             VStack(spacing: 4) {
                 Text("\(calendar.component(.day, from: day))")
