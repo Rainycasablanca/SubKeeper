@@ -205,4 +205,33 @@ struct HomeTests {
         #expect(search.cards.isEmpty && search.groups.flatMap(\.items).count == 1)
         #expect(AllContents(subscriptions: samples, sort: .name, search: "没有这个", currency: "CNY").isEmpty)
     }
+
+    /// Whatever order the database returns, the lists look the same.
+    @Test func equalPricesKeepTheirOrder() {
+        for sort in AllSort.allCases {
+            let forward = AllContents(subscriptions: samples, sort: sort, search: "", currency: "CNY")
+            let backward = AllContents(subscriptions: samples.reversed(), sort: sort, search: "", currency: "CNY")
+            #expect(forward.cards.map(\.name) == backward.cards.map(\.name))
+            #expect(forward.groups.map(\.title) == backward.groups.map(\.title))
+            #expect(forward.groups.map { $0.items.map(\.name) } == backward.groups.map { $0.items.map(\.name) })
+        }
+    }
+
+    /// A pulled card has to be clear of the cards in front of it, or it would seem to jump through them when it takes off.
+    @Test func pulledCardClearsTheWallet() {
+        let height = Double(CardArt.height(for: Wallet.cardWidth)), width = Double(Wallet.cardWidth)
+        /// How far the corners of a leaning card reach above and below its center.
+        func reach(_ degrees: Double) -> Double {
+            let angle = abs(degrees) * .pi / 180
+            return height / 2 * cos(angle) + width / 2 * sin(angle)
+        }
+        for count in 2...20 {
+            for index in 0..<count {
+                let bottom = Double(Wallet.drop(index, of: count) - Wallet.lift) + reach(Wallet.turn(index, of: count))
+                for other in (index + 1)..<max(count, index + 1) {
+                    #expect(bottom <= Double(Wallet.drop(other, of: count)) - reach(Wallet.turn(other, of: count)))
+                }
+            }
+        }
+    }
 }
