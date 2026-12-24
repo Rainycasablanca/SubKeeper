@@ -3,6 +3,7 @@ package com.subkeeper.app.ui.detail
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.BackEventCompat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -48,11 +49,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -97,8 +97,10 @@ import com.subkeeper.app.ui.glass.rememberBackdrop
 import com.subkeeper.app.ui.home.Home
 import com.subkeeper.app.ui.home.LocalDeck
 import com.subkeeper.app.ui.home.lerp
+import com.subkeeper.app.ui.home.roomyLayer
 import com.subkeeper.app.ui.home.shiftedBy
 import com.subkeeper.app.ui.pressable
+import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.tabular
 import com.subkeeper.app.ui.tile
 import com.subkeeper.app.util.DateText
@@ -129,17 +131,16 @@ fun DetailPage(request: DetailRequest, today: LocalDate, edit: () -> Unit, onCov
     val overlays = LocalOverlays.current
     val context = LocalContext.current
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val reduceMotion = LocalReduceMotion.current
     val palette = AppTheme.palette
     val scope = rememberCoroutineScope()
     @Suppress("UNUSED_VARIABLE") val rates = Rates.revision
 
     // Stays readable while it flies home, even if it has just been deleted elsewhere.
-    var last by remember { mutableStateOf(SubscriptionStore.get(request.id)) }
-    val current = SubscriptionStore.items.firstOrNull { it.id == request.id }
-    if (current != null) last = current
-    val s = last ?: return LaunchedEffect(Unit) { onClosed() }
+    val last = remember { arrayOf(SubscriptionStore.get(request.id)) }
+    SubscriptionStore.items.firstOrNull { it.id == request.id }?.let { last[0] = it }
+    val s = last[0] ?: return LaunchedEffect(Unit) { onClosed() }
 
     val size = remember(s.icon) {
         if (s.isCard) CardArt.displayWidth(context, s.icon).let { DpSize(it, it / CardArt.ASPECT) } else DpSize(148.dp, 148.dp)
@@ -182,7 +183,7 @@ fun DetailPage(request: DetailRequest, today: LocalDate, edit: () -> Unit, onCov
         if (!isOpen) return@LaunchedEffect
         isSettled = true
         // The object lands with a soft tap.
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        haptics.softTick()
         onCovered(true)
     }
 
@@ -210,6 +211,8 @@ fun DetailPage(request: DetailRequest, today: LocalDate, edit: () -> Unit, onCov
         }
     }
 
+    // A second press while it is on its way home would leave the app.
+    BackHandler(enabled = !isOpen) { }
     // The way back everyone knows, only that the object itself comes along with the finger.
     PredictiveBackHandler(enabled = isOpen) { events ->
         var from: Float? = null
@@ -229,7 +232,7 @@ fun DetailPage(request: DetailRequest, today: LocalDate, edit: () -> Unit, onCov
     /** Just for fun: a card turns over in the air, an app icon bounces. */
     fun tap() {
         if (!isSettled || reduceMotion) return
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        haptics.tick()
         scope.launch {
             if (s.isCard) angle.animateTo((Math.round(angle.targetValue / 360f) + 1) * 360f, Motion.of(0.72f, 0.86f))
             else { squash.animateTo(0.9f, tween(100, easing = Motion.easeOut)); squash.animateTo(1f, spring(0.42f, 224f)) }
@@ -248,7 +251,7 @@ fun DetailPage(request: DetailRequest, today: LocalDate, edit: () -> Unit, onCov
             Ambience(s) { haze.value * 0.5f * (1 - pulled) }
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.padding(top = StageTop).fillMaxWidth().height(StageHeight).zIndex(1f), Alignment.Center) {
-                    Box(Modifier.size(size).onGloballyPositioned { spot ->
+                    Box(Modifier.size(size).clearAndSetSemantics { }.onGloballyPositioned { spot ->
                         val frame = deck.locate(spot) ?: return@onGloballyPositioned
                         live[0] = frame
                         if (rest == null) rest = frame
@@ -317,8 +320,8 @@ fun DetailPage(request: DetailRequest, today: LocalDate, edit: () -> Unit, onCov
 @Composable
 private fun Modifier.rises(progress: Animatable<Float, *>): Modifier {
     val way = with(LocalDensity.current) { 24.dp.toPx() }
-    return shiftedBy { Offset(0f, (1 - progress.value) * way) }.graphicsLayer {
-        alpha = progress.value.coerceIn(0f, 1f)
+    return shiftedBy { Offset(0f, (1 - progress.value) * way) }.roomyLayer {
+        alpha = if (progress.value > 0.99f) 1f else progress.value.coerceIn(0f, 1f)
         blur((1 - progress.value) * 6 * density)
     }
 }

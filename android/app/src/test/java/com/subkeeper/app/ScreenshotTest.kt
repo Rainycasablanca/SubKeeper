@@ -238,4 +238,37 @@ class ScreenshotTest {
         pass(1500)
         shoot("zh-31-next-month")
     }
+
+    /** Rows glide when the order changes, a sheet grows out of its button, a confirmation drops in. */
+    @Test fun changes() {
+        start()
+        var frame = 0
+        fun film(name: String, vararg steps: Long) { for (step in steps) { pass(step); shoot("change-%02d-$name".format(frame++)) } }
+        tap("订阅", then = 1800)
+        node("健身房月卡").performTouchInput { longClick(durationMillis = 900) }
+        pass(700)
+        node("暂停").performClick(); film("pause", 120, 80, 100, 160)
+        pass(1500)
+        tap("排序", then = 700)
+        node("名称").performClick(); film("sort", 100, 80, 100, 160)
+        pass(1500)
+        node("添加订阅").performClick(); film("add", 60, 60, 80, 100, 160)
+        pass(1000)
+        tap("Disney+")
+        node("添加").performClick(); film("added", 100, 100, 150, 150, 200, 250, 300, 500)
+        pass(2500)
+        film("rest", 10)
+    }
+
+    @Test fun addingCard() {
+        start()
+        tap("添加订阅")
+        node("搜索服务", 0).performTextInput("运通")
+        pass(900)
+        shoot("card-00-search")
+        tap("招商银行运通百夫长白金卡")
+        node("添加").performClick()
+        var frame = 1
+        for (step in listOf<Long>(300, 200, 200, 300, 300, 200, 150, 200, 300, 400)) { pass(step); shoot("card-%02d".format(frame++)) }
+    }
 }

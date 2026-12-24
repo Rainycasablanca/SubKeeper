@@ -94,9 +94,22 @@ class Overlays internal constructor() {
 
     internal class Panel(val title: String, val content: @Composable (close: () -> Unit) -> Unit)
 
+    /** Runs once the menu is gone. */
+    internal var afterMenu: (() -> Unit)? = null
+
     fun menu(anchor: Rect, items: List<GlassMenuItem>, lifted: LiftedPiece? = null) { isMenuClosing = false; menu = OpenMenu(anchor, items, lifted) }
     fun closeMenu() { if (menu != null) isMenuClosing = true }
-    internal fun clearMenu() { menu = null; isMenuClosing = false }
+    internal fun clearMenu() {
+        menu = null; isMenuClosing = false
+        afterMenu?.invoke()
+        afterMenu = null
+    }
+
+    internal fun choose(item: GlassMenuItem) {
+        // What was picked up settles back first. Only then the page may change below it.
+        if (lifted != null) afterMenu = item.onClick else item.onClick()
+        closeMenu()
+    }
 
     /** Something to fill in or decide, in the middle of the screen. */
     fun panel(title: String, content: @Composable (close: () -> Unit) -> Unit) { isPanelClosing = false; panel = Panel(title, content) }
@@ -204,7 +217,7 @@ private fun MenuLayer(state: Overlays, backdrop: Backdrop, lift: Animatable<Floa
                 val pressed by source.collectIsPressedAsState()
                 Row(
                     Modifier.fillMaxWidth().background(if (pressed) palette.label.copy(alpha = 0.07f) else Color.Transparent)
-                        .clickable(source, indication = null, role = Role.Button) { state.closeMenu(); item.onClick() }
+                        .clickable(source, indication = null, role = Role.Button) { state.choose(item) }
                         .semantics { if (anyCheck) selected = item.checked }
                         .heightIn(min = 46.dp).padding(horizontal = 18.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

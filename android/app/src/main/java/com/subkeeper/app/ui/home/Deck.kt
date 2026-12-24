@@ -2,8 +2,10 @@ package com.subkeeper.app.ui.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -19,15 +21,18 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.subkeeper.app.data.Subscription
 import com.subkeeper.app.ui.Glyphs
 import com.subkeeper.app.ui.IconTile
@@ -77,6 +82,8 @@ class Deck {
     var lastAmount: Double? = null
     /** False until the opening has handed over to the page. */
     var isRevealed by mutableStateOf(false)
+    /** The detail page hides everything behind it. Nothing there needs to move. */
+    var isCovered by mutableStateOf(false)
     /** Goes up when the current page should return to its top. */
     var topCalls by mutableIntStateOf(0)
 
@@ -180,20 +187,35 @@ fun Modifier.shiftedBy(offset: () -> Offset): Modifier = drawWithContent {
     if (x == 0f && y == 0f) drawContent() else translate(x, y) { this@drawWithContent.drawContent() }
 }
 
+/** True once a page has brought in its blocks. Whatever turns up later is simply there. */
+val LocalPageIsSettled = staticCompositionLocalOf { { false } }
+
+/**
+ * Gives a layer more room than the layout knows of. While something fades, everything outside of its layer is cut off:
+ * soft shadows, or a card that has been pulled up.
+ */
+fun Modifier.roomyLayer(edge: Dp = 24.dp, top: Dp = edge, block: GraphicsLayerScope.() -> Unit) = layout { measurable, constraints ->
+    val (e, t) = edge.roundToPx() to top.roundToPx()
+    val placeable = measurable.measure(constraints.offset(e * 2, e + t))
+    layout(placeable.width - e * 2, placeable.height - e - t) { placeable.place(-e, -t) }
+}.graphicsLayer(block).padding(start = edge, end = edge, top = top, bottom = edge)
+
 /** Blocks of a page rise into focus one after the other. */
 @Composable
-fun Modifier.entrance(index: Int): Modifier {
+fun Modifier.entrance(index: Int, roomAbove: Dp = 24.dp): Modifier {
     val deck = LocalDeck.current
     val reduceMotion = LocalReduceMotion.current
-    val progress = remember { Animatable(0f) }
+    val isSettled = LocalPageIsSettled.current
+    val progress = remember { Animatable(if (isSettled()) 1f else 0f) }
     LaunchedEffect(deck.isRevealed) {
-        if (!deck.isRevealed) return@LaunchedEffect
+        if (!deck.isRevealed || progress.value == 1f) return@LaunchedEffect
         delay(index * 40L)
         progress.animateTo(1f, Motion.calm())
     }
     val rise = with(LocalDensity.current) { if (reduceMotion) 0f else 26.dp.toPx() }
-    return shiftedBy { Offset(0f, (1 - progress.value) * rise) }.graphicsLayer {
-        alpha = progress.value.coerceIn(0f, 1f)
+    return shiftedBy { Offset(0f, (1 - progress.value) * rise) }.roomyLayer(top = roomAbove) {
+        // The last hundredth would take as long as all the rest.
+        alpha = if (progress.value > 0.99f) 1f else progress.value.coerceIn(0f, 1f)
         if (!reduceMotion) blur((1 - progress.value) * 8 * density)
     }
 }
@@ -202,7 +224,11 @@ fun Modifier.entrance(index: Int): Modifier {
 @Stable
 class Places(private val scope: CoroutineScope) {
     internal var page: LayoutCoordinates? = null
-    private class Place(var at: Offset) { val shift = Animatable(Offset.Zero, Offset.VectorConverter) }
+    private class Place(var at: Offset) {
+        /** How far it still is from where the layout has already put it. */
+        var shift by mutableStateOf(Offset.Zero)
+        var job: Job? = null
+    }
     private val places = HashMap<Any, Place>()
 
     internal fun put(key: Any, coordinates: LayoutCoordinates) {
@@ -214,19 +240,22 @@ class Places(private val scope: CoroutineScope) {
         val jump = place.at - now
         if (jump.getDistance() < 1f) return
         place.at = now
-        scope.launch {
-            place.shift.snapTo(place.shift.value + jump)
-            place.shift.animateTo(Offset.Zero, Motion.calm())
-        }
+        // At once, or it would show up at its new place for one frame.
+        place.shift += jump
+        place.job?.cancel()
+        place.job = scope.launch { animate(Offset.VectorConverter, place.shift, Offset.Zero, animationSpec = Motion.calm()) { value, _ -> place.shift = value } }
     }
 
-    internal fun shift(key: Any): Offset = places[key]?.shift?.value ?: Offset.Zero
+    fun shift(key: Any): Offset = places[key]?.shift ?: Offset.Zero
 
     /** Drops everything that isn't on the page any more. */
     fun keepOnly(keys: Set<Any>) { places.keys.retainAll(keys) }
 }
 
 fun Modifier.placesOf(places: Places): Modifier = onPlaced { places.page = it }
+
+/** Only takes note of the place, for something that does the gliding itself. */
+fun Modifier.noted(places: Places, key: Any): Modifier = onPlaced { places.put(key, it) }
 
 /** Glides to wherever the layout puts it next. Things are recognized by [key], even when they move to another group. */
 fun Modifier.glides(places: Places, key: Any): Modifier = onPlaced { places.put(key, it) }.shiftedBy { places.shift(key) }

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -109,31 +111,44 @@ object Tile {
     val radius = 28.dp
 }
 
-/** A tile: plain white, large corners, hardly any shadow. When its content grows or shrinks, the tile follows smoothly. */
+/** A tile: plain white, large corners, hardly any shadow. */
 @Composable
 fun Modifier.tile(radius: Dp = Tile.radius): Modifier {
+    val surface = AppTheme.palette.surface
+    return drawTile(surface, radius, { it.height }) { 0f }
+}
+
+/** A tile that takes its time when its content grows, shrinks or moves on. [shift] says how far it still has to go. */
+@Composable
+fun Modifier.glidingTile(shift: () -> Float = { 0f }): Modifier {
     val surface = AppTheme.palette.surface
     val scope = rememberCoroutineScope()
     val height = remember { Animatable(-1f) }
     return this
         .onSizeChanged { size ->
             val target = size.height.toFloat()
-            if (height.targetValue != target) scope.launch { if (height.value < 0) height.snapTo(target) else height.animateTo(target, Motion.calm()) }
-        }
-        .drawWithCache {
-            val paint = shadowPaint(0.045f, 10.dp.toPx())
-            val r = radius.toPx()
-            val dy = 6.dp.toPx()
-            var path: Path? = null
-            var made = -1f
-            onDrawBehind {
-                val h = if (height.value < 0) size.height else height.value
-                if (h != made) { path = squirclePath(Size(size.width, h), r); made = h }
-                val corner = minOf(r, h / 2, size.width / 2)
-                if (drawsSoftShadows) drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, dy, size.width, h + dy, corner, corner, paint) }
-                drawPath(path!!, surface)
+            if (height.targetValue != target) scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                if (height.value < 0) height.snapTo(target) else height.animateTo(target, Motion.calm())
             }
         }
+        .drawTile(surface, Tile.radius, { if (height.value < 0) it.height else height.value }, shift)
+}
+
+private fun Modifier.drawTile(surface: Color, radius: Dp, height: (Size) -> Float, shift: () -> Float) = drawWithCache {
+    val paint = shadowPaint(0.045f, 10.dp.toPx())
+    val r = radius.toPx()
+    val drop = 6.dp.toPx()
+    var path: Path? = null
+    var made = -1f
+    onDrawBehind {
+        val h = height(size)
+        if (h != made) { path = squirclePath(Size(size.width, h), r); made = h }
+        val corner = minOf(r, h / 2, size.width / 2)
+        translate(0f, shift()) {
+            if (drawsSoftShadows) drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, drop, size.width, h + drop, corner, corner, paint) }
+            drawPath(path!!, surface)
+        }
+    }
 }
 
 /** A row inside a tile brings its own share of the white, so that a long press lifts a whole piece. */

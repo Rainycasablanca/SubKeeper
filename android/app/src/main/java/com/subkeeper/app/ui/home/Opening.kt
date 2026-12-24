@@ -34,10 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
@@ -56,6 +54,7 @@ import com.subkeeper.app.ui.PrimaryButton
 import com.subkeeper.app.ui.Type
 import com.subkeeper.app.ui.blur
 import com.subkeeper.app.ui.glass.CircleButton
+import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.rememberTilt
 import com.subkeeper.app.util.L10n.t
 import kotlinx.coroutines.CoroutineScope
@@ -76,7 +75,7 @@ private class Piece(val subscription: Subscription, val size: Dp, val angle: Flo
 fun Opening(list: List<Subscription>, today: LocalDate, bounds: Rect, onReveal: () -> Unit, onFinish: () -> Unit) {
     val deck = LocalDeck.current
     val reduceMotion = LocalReduceMotion.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     var stage by remember { mutableIntStateOf(0) }
     val slots = remember { HashMap<String, Rect?>() }
     val pieces = remember { if (reduceMotion) emptyList() else makePieces(list, today) }
@@ -101,7 +100,7 @@ fun Opening(list: List<Subscription>, today: LocalDate, bounds: Rect, onReveal: 
         launch { delay(140); hop.animateTo(-46f, tween(240, easing = CubicBezierEasing(0.2f, 0.6f, 0.4f, 1f))) }
         delay(340)
         launch { gone.animateTo(1f, tween(280, easing = Motion.easeOut)) }
-        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        haptics.bump()
         stage = 1
         delay(if (pieces.isEmpty()) 120 else 1000)
         for (piece in pieces) slots[piece.key] = deck.frames[piece.key]?.takeIf { bounds.contains(it.center) }
@@ -189,7 +188,7 @@ fun EmptyHome(openSettings: () -> Unit, modifier: Modifier = Modifier, add: (Rec
     var button by remember { mutableStateOf<Rect?>(null) }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(modifier.fillMaxSize(), Alignment.TopCenter) {
-        CircleButton(Glyphs.gear, t("设置", "Settings"), Modifier.align(Alignment.TopEnd).padding(top = top + 6.dp, end = Home.margin), glyph = 23.dp, onClick = openSettings)
+        CircleButton(Glyphs.gear, t("设置", "Settings"), Modifier.align(Alignment.TopEnd).padding(top = top + 6.dp, end = Home.margin), glyph = 22.dp, onClick = openSettings)
         Column(Modifier.widthIn(max = Home.maxWidth).fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(50.dp).weight(1f))
             LogoCloud(Modifier.fillMaxWidth().height(380.dp))

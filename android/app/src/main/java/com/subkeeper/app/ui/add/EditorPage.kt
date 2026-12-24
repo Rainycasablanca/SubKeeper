@@ -85,6 +85,7 @@ import com.subkeeper.app.ui.tabular
 import com.subkeeper.app.util.DateText
 import com.subkeeper.app.util.L10n.t
 import com.subkeeper.app.util.colorFromHex
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /** Everything about one subscription. A new one ends with a large button, an existing one is saved at the top. */
@@ -106,7 +107,12 @@ fun EditorPage(draft: Draft, existing: Subscription?, cancel: () -> Unit, onFini
         onFinish(saved)
     }
 
-    LaunchedEffect(Unit) { if (draft.name.isEmpty() && existing == null) runCatching { nameField.requestFocus() } }
+    LaunchedEffect(Unit) {
+        if (draft.name.isNotEmpty() || existing != null) return@LaunchedEffect
+        // The keyboard comes up once the page has arrived.
+        delay(380)
+        runCatching { nameField.requestFocus() }
+    }
 
     SheetPage(
         if (existing == null) t("添加订阅", "New subscription") else t("编辑订阅", "Edit subscription"),

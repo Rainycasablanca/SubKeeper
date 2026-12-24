@@ -44,10 +44,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +63,7 @@ import com.subkeeper.app.ui.Type
 import com.subkeeper.app.ui.eyeAt
 import com.subkeeper.app.ui.glass.PanelButton
 import com.subkeeper.app.ui.pressable
+import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.tabular
 import com.subkeeper.app.ui.tappable
 import com.subkeeper.app.util.DateText
@@ -160,7 +159,7 @@ private val WheelRow = 36.dp
 @Composable
 fun <T> Wheel(options: List<T>, selection: T, label: (T) -> String, width: Dp, onSelect: (T) -> Unit) {
     val palette = AppTheme.palette
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val visible = 5
     val state = rememberLazyListState(options.indexOf(selection).coerceAtLeast(0))
@@ -168,7 +167,7 @@ fun <T> Wheel(options: List<T>, selection: T, label: (T) -> String, width: Dp, o
     val current by remember { derivedStateOf { (state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > row / 2) 1 else 0).coerceIn(options.indices) } }
     val select by rememberUpdatedState(onSelect)
     LaunchedEffect(state) {
-        snapshotFlow { current }.distinctUntilChanged().drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick); select(options[it]) }
+        snapshotFlow { current }.distinctUntilChanged().drop(1).collect { haptics.softTick(); select(options[it]) }
     }
     Box(Modifier.size(width, WheelRow * visible).semantics { stateDescription = label(options[current]) }, Alignment.Center) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(WheelRow).clip(Squircle(10.dp)).background(palette.label.copy(alpha = 0.07f)))

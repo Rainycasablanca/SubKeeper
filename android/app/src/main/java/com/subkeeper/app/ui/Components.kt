@@ -43,12 +43,10 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -78,11 +76,11 @@ fun Modifier.pressable(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) shrink else 1f, Motion.press(), label = "press")
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     graphicsLayer { scaleX = scale; scaleY = scale }
         .combinedClickable(
             source, indication = null, enabled = enabled, role = role, hapticFeedbackEnabled = false,
-            onLongClick = onLongClick?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); it() } }, onClick = onClick,
+            onLongClick = onLongClick?.let { { haptics.hold(); it() } }, onClick = onClick,
         )
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
 }

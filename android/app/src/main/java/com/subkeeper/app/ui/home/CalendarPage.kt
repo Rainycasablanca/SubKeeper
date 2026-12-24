@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +46,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -71,10 +76,11 @@ import com.subkeeper.app.ui.Tile
 import com.subkeeper.app.ui.Type
 import com.subkeeper.app.ui.glass.CapsuleButton
 import com.subkeeper.app.ui.glass.CircleButton
+import com.subkeeper.app.ui.glidingTile
 import com.subkeeper.app.ui.pressable
+import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.squirclePath
 import com.subkeeper.app.ui.tabular
-import com.subkeeper.app.ui.tappable
 import com.subkeeper.app.ui.tile
 import com.subkeeper.app.util.DateText
 import com.subkeeper.app.util.L10n
@@ -98,7 +104,7 @@ private fun firstDay(month: YearMonth, charges: List<Charge>, today: LocalDate):
 fun CalendarPage(list: List<Subscription>, today: LocalDate, width: Dp, open: (Subscription, String) -> Unit) {
     val palette = AppTheme.palette
     val currency = Settings.baseCurrency
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     @Suppress("UNUSED_VARIABLE") val rates = Rates.revision
     val start = remember { YearMonth.from(today) }
@@ -153,7 +159,7 @@ fun CalendarPage(list: List<Subscription>, today: LocalDate, width: Dp, open: (S
                     val isShown = page == pager.currentPage
                     val due = remember(list, own, today) { Charges.month(list, own, today) }
                     Month(own, due, today, isShown, if (isShown) selected else firstDay(own, due, today), (width - Home.margin * 2 - 20.dp) / 7) { day ->
-                        if (isShown && day != selected) { picked = day; haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+                        if (isShown && day != selected) { picked = day; haptics.tick() }
                     }
                 }
             }
@@ -169,6 +175,7 @@ private fun Month(month: YearMonth, charges: List<Charge>, today: LocalDate, isS
     val weeks = remember(month, firstWeekday) { MonthGrid(month, firstWeekday).weeks }
     val byDay = remember(charges) { charges.groupBy { it.date } }
     val place = weeks.indexOfFirst { chosen in it }.coerceAtLeast(0).let { row -> Offset(weeks[row].indexOf(chosen).coerceAtLeast(0).toFloat(), row.toFloat()) }
+    val choose by rememberUpdatedState(pick)
     val mark = remember(month) { Animatable(place, Offset.VectorConverter) }
     LaunchedEffect(place) { mark.animateTo(place, Motion.selection()) }
     Column(
@@ -178,10 +185,12 @@ private fun Month(month: YearMonth, charges: List<Charge>, today: LocalDate, isS
             translate(mark.value.x * cell.toPx() + (cell.toPx() - size.width) / 2, mark.value.y * RowHeight.toPx() + 1.dp.toPx()) {
                 drawPath(squirclePath(size, 16.dp.toPx()), palette.label.copy(alpha = 0.075f))
             }
-        }.then(if (isShown) Modifier else Modifier.clearAndSetSemantics { }),
+        }.then(if (isShown) Modifier else Modifier.clearAndSetSemantics { }).pointerInput(weeks) {
+            detectTapGestures { at -> weeks.getOrNull((at.y / RowHeight.toPx()).toInt())?.getOrNull((at.x / cell.toPx()).toInt())?.let { choose(it) } }
+        },
     ) {
         for (week in weeks) Row {
-            for (day in week) if (day == null) Box(Modifier.size(cell, RowHeight)) else Day(day, byDay[day].orEmpty(), today, isShown, day == chosen, cell) { pick(day) }
+            for (day in week) if (day == null) Box(Modifier.size(cell, RowHeight)) else Day(day, byDay[day].orEmpty(), today, isShown, day == chosen, cell) { choose(day) }
         }
     }
 }
@@ -191,8 +200,14 @@ private fun Day(day: LocalDate, charges: List<Charge>, today: LocalDate, isShown
     val palette = AppTheme.palette
     val isPast = day.isBefore(today)
     Column(
-        Modifier.size(width, RowHeight).tappable(DateText.full(day), onClick = pick)
-            .semantics { selected = isChosen; stateDescription = charges.joinToString { it.subscription.name } }.padding(top = 7.dp),
+        // The month takes the taps; this is for whoever has the screen read out.
+        Modifier.size(width, RowHeight).semantics(mergeDescendants = true) {
+            role = Role.Button
+            contentDescription = DateText.full(day)
+            selected = isChosen
+            stateDescription = charges.joinToString { it.subscription.name }
+            onClick { pick(); true }
+        }.padding(top = 7.dp),
         Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
     ) {
         Box(Modifier.widthIn(min = 29.dp).height(22.dp).then(if (day == today) Modifier.background(palette.accent, CircleShape) else Modifier).padding(horizontal = 5.dp).clearAndSetSemantics { }, Alignment.Center) {
@@ -219,7 +234,7 @@ private fun DayPanel(charges: List<Charge>, day: LocalDate, today: LocalDate, cu
             Label(t("${DateText.monthDay(day)}，$relative", "${DateText.monthDay(day)}, ${relative.lowercase()}"), Type.headline)
             if (charges.isNotEmpty()) Label(Money.format(Charges.total(charges, currency), currency), Type.headline.tabular, color = palette.secondary)
         }
-        Box(Modifier.fillMaxWidth().tile()) {
+        Box(Modifier.fillMaxWidth().glidingTile()) {
             AnimatedContent(
                 day to charges,
                 transitionSpec = {

@@ -1,5 +1,6 @@
 package com.subkeeper.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -152,6 +153,8 @@ fun SheetHost(state: SheetState) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp
     val focus = LocalFocusManager.current
     val density = LocalDensity.current
+    // A second press while it is on its way down belongs to it, too.
+    BackHandler(enabled = state.shown.targetValue < 1f) { }
     PredictiveBackHandler(enabled = state.shown.targetValue == 1f) { events ->
         try {
             events.collect { event -> state.pull.snapTo(event.progress * 90 * density.density) }

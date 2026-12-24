@@ -32,8 +32,12 @@ cut() { wait $FILMING 2>/dev/null; sleep 1; adb pull "/sdcard/$FILM.mp4" "$OUT/$
 adb install -r "$APK" || exit 1
 adb logcat -c
 adb shell cmd locale set-app-locales $PKG --locales zh-CN 2>/dev/null
+# The emulator's own launcher tends to hang on these machines. Its "isn't responding" box would swallow every touch.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure show_first_crash_dialog 0
 # Swiping from the edge goes back, as on most phones.
-adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural 2>/dev/null; sleep 2
+adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural 2>/dev/null; sleep 20
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 
 film 0-first-launch 8; adb shell am start -W -n $PKG/.MainActivity; cut
 shot 01-empty
@@ -103,7 +107,26 @@ adb shell cmd uimode night no; sleep 2
 read -r x y rest <<< "$(find "总览")"; read -r x2 y2 rest <<< "$(find "日历")"
 [ -n "${x:-}" ] && { adb shell input motionevent DOWN "$x" "$y"; sleep 0.3; adb shell input motionevent MOVE $(((x + x2) / 2)) "$y"; adb shell input motionevent MOVE "$x2" "$y"; sleep 0.6; shot 24-droplet; adb shell input motionevent UP "$x2" "$y"; sleep 2; }
 
-adb shell dumpsys gfxinfo $PKG | sed -n 1,40p > "$OUT/gfxinfo.txt"
+# How long the app itself needs for one frame while scrolling. The drawing is done by the processor here, so only the
+# first figure says something about a real phone.
+tap "订阅" 0 2
+adb shell dumpsys gfxinfo $PKG reset >/dev/null
+for i in 1 2 3 4; do adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*3/10)) 350; done
+for i in 1 2 3 4; do adb shell input swipe $((W/2)) $((H*3/10)) $((W/2)) $((H*7/10)) 350; done
+adb shell dumpsys gfxinfo $PKG framestats > "$OUT/framestats.txt"
+python3 - "$OUT/framestats.txt" <<'PY' | tee "$OUT/frames.txt"
+import sys
+rows, head = [], None
+for line in open(sys.argv[1]):
+    c = line.strip().split(',')
+    if c[0] == 'Flags': head = c
+    elif head and len(c) == len(head) and c[0].isdigit():
+        r = dict(zip(head, map(int, filter(None, c))))
+        if r['Flags'] == 0: rows.append(((r['SyncQueued'] - r['HandleInputStart']) / 1e6, (r['FrameCompleted'] - r['SyncStart']) / 1e6))
+for name, k in (('app', 0), ('drawing', 1)):
+    v = sorted(r[k] for r in rows)
+    if v: print(name, 'ms per frame: half below %.1f, nine of ten below %.1f, worst %.1f, frames %d' % (v[len(v) // 2], v[len(v) * 9 // 10], v[-1], len(v)))
+PY
 adb logcat -d > "$OUT/logcat.txt"
 grep -A40 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -80 | tee "$OUT/crash.txt"
 echo "steps not found: $missed"

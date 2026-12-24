@@ -172,7 +172,7 @@ fun Modifier.plate(tint: Color, corner: Dp = Dp.Infinity): Modifier {
         path.rewind()
         path.addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius)))
         drawPath(path, tint)
-        drawRim(path, 1f, dark)
+        drawRim(path, if (dark) 0.8f else 0.45f, dark)
         drawContent()
     }
 }

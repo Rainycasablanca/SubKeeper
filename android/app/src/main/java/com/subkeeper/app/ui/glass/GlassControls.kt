@@ -51,10 +51,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -72,6 +70,7 @@ import com.subkeeper.app.ui.Motion
 import com.subkeeper.app.ui.Symbol
 import com.subkeeper.app.ui.Type
 import com.subkeeper.app.ui.drawsSoftShadows
+import com.subkeeper.app.ui.rememberHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -158,7 +157,7 @@ object TabBar {
 @Composable
 fun LiquidTabBar(tabs: List<GlassTab>, selected: Int, backdrop: Backdrop, item: Dp, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val position = remember { Animatable(selected.toFloat()) }
     val lift = remember { Animatable(0f) }
     var held by remember { mutableStateOf(false) }
@@ -192,7 +191,7 @@ fun LiquidTabBar(tabs: List<GlassTab>, selected: Int, backdrop: Backdrop, item: 
                             val now = at(change.position.x)
                             if (now.roundToInt() != over) {
                                 over = now.roundToInt()
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                haptics.tick()
                             }
                             scope.launch { position.animateTo(now, spring(0.85f, 1400f)) }
                         }
@@ -268,7 +267,7 @@ fun LiquidTabBar(tabs: List<GlassTab>, selected: Int, backdrop: Backdrop, item: 
 @Composable
 fun LiquidSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit) {
     val palette = AppTheme.palette
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val on by animateFloatAsState(if (checked) 1f else 0f, spring(0.75f, 500f), label = "switch")
@@ -277,7 +276,7 @@ fun LiquidSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit) {
     Box(
         Modifier.size(64.dp, 28.dp).background(track, CircleShape)
             .clickable(source, indication = null, role = Role.Switch) {
-                haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                haptics.toggle(!checked)
                 onChange(!checked)
             }
             .semantics { contentDescription = label; toggleableState = if (checked) ToggleableState.On else ToggleableState.Off },
@@ -295,7 +294,7 @@ fun LiquidSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit) {
 @Composable
 fun <T> LiquidSegmented(options: List<T>, selection: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
     val palette = AppTheme.palette
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val index by animateFloatAsState(options.indexOf(selection).toFloat(), Motion.selection(), label = "segment")
     BoxWithConstraints(modifier.fillMaxWidth().height(34.dp).background(palette.fill, CircleShape).padding(2.dp)) {
         val item = maxWidth / options.size
@@ -308,7 +307,7 @@ fun <T> LiquidSegmented(options: List<T>, selection: T, label: (T) -> String, mo
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
                         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Tab) {
-                            if (option != selection) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            if (option != selection) haptics.tick()
                             onSelect(option)
                         }
                         .semantics { selected = option == selection },

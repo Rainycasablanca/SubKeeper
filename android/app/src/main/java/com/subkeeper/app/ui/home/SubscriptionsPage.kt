@@ -64,6 +64,7 @@ import com.subkeeper.app.ui.glass.liftable
 import com.subkeeper.app.ui.glass.menu
 import com.subkeeper.app.ui.glass.menuAnchor
 import com.subkeeper.app.ui.glass.rememberMenuAnchor
+import com.subkeeper.app.ui.glidingTile
 import com.subkeeper.app.ui.rememberTilt
 import com.subkeeper.app.ui.tabular
 import com.subkeeper.app.ui.tile
@@ -96,7 +97,7 @@ fun SubscriptionsPage(
     val active = list.filter { !it.isPaused }
     val monthly = active.sumOf { it.monthlyCost(currency) }
     val contents = remember(list, sort, search, currency, today, rates) { AllContents(list, sort, search, currency, today) }
-    SideEffect { places.keepOnly((contents.cards.map { it.id } + contents.groups.flatMap { g -> g.items.map { it.id } + g.title } + listOf("wallet", "split")).toSet()) }
+    SideEffect { places.keepOnly((contents.cards.map { it.id } + contents.groups.flatMap { g -> g.items.map { it.id } + "head ${g.title}" + "tile ${g.title}" } + "split").toSet()) }
 
     fun actions(s: Subscription) = listOf(
         GlassMenuItem(if (s.isPaused) t("恢复", "Resume") else t("暂停", "Pause"), if (s.isPaused) Glyphs.play else Glyphs.pause) { onTogglePause(s) },
@@ -127,7 +128,7 @@ fun SubscriptionsPage(
             Label(t("平均每月 ${Money.format(monthly, currency)}。", "${Money.format(monthly, currency)} a month on average."), Type.headline, Modifier.entrance(2), lines = 2)
 
             if (contents.cards.isNotEmpty()) key("wallet") {
-                WalletView(contents.cards, currency, width - Home.margin * 2, Modifier.padding(top = 16.dp).entrance(3), places, openCard, ::actions)
+                WalletView(contents.cards, currency, width - Home.margin * 2, Modifier.padding(top = 16.dp).entrance(3, roomAbove = Wallet.lift + 24.dp), places, openCard, ::actions)
             }
             if (contents.isEmpty) Column(Modifier.fillMaxWidth().padding(top = 72.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 Symbol(Glyphs.search, AppTheme.palette.tertiary, 44.dp)
@@ -136,7 +137,7 @@ fun SubscriptionsPage(
             }
             contents.groups.forEachIndexed { index, group ->
                 key(group.title) {
-                    Section(group, currency, Modifier.padding(top = 26.dp).entrance(4 + index).glides(places, group.title)) {
+                    Section(group, currency, places, Modifier.padding(top = 26.dp).entrance(4 + index)) {
                         group.items.forEachIndexed { at, s ->
                             key(s.id) {
                                 val gone by animateFloatAsState(if (deck.leaving == s.id) 0f else 1f, tween(180), label = "leaving")
@@ -162,10 +163,11 @@ private fun scheduleOf(s: Subscription, today: LocalDate): String {
 }
 
 @Composable
-private fun Section(group: AllContents.Group, currency: String, modifier: Modifier, rows: @Composable () -> Unit) {
+private fun Section(group: AllContents.Group, currency: String, places: Places, modifier: Modifier, rows: @Composable () -> Unit) {
     val palette = AppTheme.palette
     Column(modifier, Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp)) {
+        // Heading, tile and rows each find their own way when the order changes.
+        Row(Modifier.fillMaxWidth().glides(places, "head ${group.title}").padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp)) {
             Label(group.title, Type.headline, Modifier.alignByBaseline())
             Label(group.share, Type.subhead, Modifier.alignByBaseline().weight(1f), palette.secondary)
             if (group.amount != null) {
@@ -173,7 +175,7 @@ private fun Section(group: AllContents.Group, currency: String, modifier: Modifi
                 Label(t("每月 $amount", "$amount / mo"), Type.callout.tabular, Modifier.alignByBaseline(), palette.secondary)
             }
         }
-        Column(Modifier.fillMaxWidth().tile()) { rows() }
+        Column(Modifier.fillMaxWidth().noted(places, "tile ${group.title}").glidingTile { places.shift("tile ${group.title}").y }) { rows() }
     }
 }
 
@@ -230,8 +232,8 @@ private fun WalletView(
 ) {
     val deck = LocalDeck.current
     // All cards are level while one is out: it takes off and lands exactly where it stands in the wallet.
-    val tilt = rememberTilt(deck.lifted == null)
-    Column(modifier.width(width).glides(places, "wallet")) {
+    val tilt = rememberTilt(deck.lifted == null && !deck.isCovered)
+    Column(modifier.width(width)) {
         Box(Modifier.fillMaxWidth().height(Wallet.peek), Alignment.TopCenter) {
             cards.forEachIndexed { index, card ->
                 key(card.id) { WalletCard(card, index, cards.size, width, { tilt.x }, { tilt.y }, actions) { openCard(card, Wallet.turn(index, cards.size)) } }
@@ -275,7 +277,7 @@ private fun WalletCard(card: Subscription, index: Int, count: Int, width: Dp, le
 private fun Fees(cards: List<Subscription>, currency: String, places: Places, actions: (Subscription) -> List<GlassMenuItem>, openCard: (Int) -> Unit) {
     val deck = LocalDeck.current
     val palette = AppTheme.palette
-    Column(Modifier.fillMaxWidth().tile()) {
+    Column(Modifier.fillMaxWidth().glidingTile()) {
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 18.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Label(t("信用卡", "Credit cards"), Type.headline)
             val yearly = Money.whole(cards.sumOf { it.yearlyCost(currency) }, currency)
@@ -292,7 +294,7 @@ private fun Fees(cards: List<Subscription>, currency: String, places: Places, ac
                         Column(Modifier.weight(1f)) {
                             Label(card.name, Type.bodyMedium)
                             val day = card.nextPaymentDate()?.let { DateText.monthDay(it) } ?: ""
-                            Label(t("${card.cycle.title}，$day", "${card.cycle.title}, $day"), Type.subhead, Modifier.padding(top = 1.dp), palette.secondary)
+                            Label(t("${card.cycle.title}，$day", "${card.cycle.title}, $day"), Type.subhead, Modifier, palette.secondary)
                         }
                         Label(Money.format(card.price, card.currencyCode), Type.bodyMedium.tabular)
                     }
@@ -315,7 +317,7 @@ fun SubscriptionRow(s: Subscription, today: LocalDate, key: String, isFirst: Boo
             TrackedIcon(s, key, 42.dp, gray = s.isPaused)
             Column(Modifier.weight(1f)) {
                 Label(s.name, Type.bodyMedium, color = color)
-                Label(detail, Type.subhead, Modifier.padding(top = 1.dp), if (s.isTrialActive(today)) palette.soon else palette.secondary)
+                Label(detail, Type.subhead, Modifier, if (s.isTrialActive(today)) palette.soon else palette.secondary)
             }
             Label(Money.format(s.price, s.currencyCode), Type.bodyMedium.tabular, color = color)
         }

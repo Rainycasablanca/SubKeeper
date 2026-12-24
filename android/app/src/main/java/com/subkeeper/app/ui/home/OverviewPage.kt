@@ -42,9 +42,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -78,6 +76,7 @@ import com.subkeeper.app.ui.glass.menu
 import com.subkeeper.app.ui.glass.menuAnchor
 import com.subkeeper.app.ui.glass.rememberMenuAnchor
 import com.subkeeper.app.ui.pressable
+import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.rememberTilt
 import com.subkeeper.app.ui.tabular
 import com.subkeeper.app.ui.tile
@@ -121,7 +120,7 @@ fun OverviewPage(list: List<Subscription>, today: LocalDate, width: Dp, openSett
                 CapsuleButton(currency, Modifier.menuAnchor(anchor), label = t("统计币种 $currency", "Display currency $currency")) {
                     overlays.menu(anchor, Currencies.codes.map { code -> GlassMenuItem("$code  ${Currencies.name(code)}", checked = code == currency) { Settings.updateBaseCurrency(code) } })
                 }
-                CircleButton(Glyphs.gear, t("设置", "Settings"), glyph = 23.dp, onClick = openSettings)
+                CircleButton(Glyphs.gear, t("设置", "Settings"), glyph = 22.dp, onClick = openSettings)
             }
             Column(Modifier.padding(top = 16.dp).entrance(1)) {
                 Label(if (ahead.isEmpty()) t("本月付清了", "All paid this month") else t("本月还要付", "Still to pay this month"), Type.title, shrinksTo = 0.8f)
@@ -156,7 +155,9 @@ private fun sentence(ahead: List<Charge>, next: Charge?, today: LocalDate) = bui
         if (names.isEmpty()) append(t("。", "."))
         else {
             val listed = names.take(3).joinToString(t("、", ", ")) + if (names.size > 3) t("等", " and more") else ""
-            append(t("，\n月底前还有 $listed。", ", then $listed."))
+            // Two short lines read well. A long name fills the first one by itself.
+            val turn = if (name.sumOf { (if (it.code > 0x2E80) 2 else 1).toInt() } <= 16) "\n" else ""
+            append(t("，${turn}月底前还有 $listed。", ", then $listed."))
         }
     }
 }
@@ -170,7 +171,7 @@ private val Gap = 14.dp
 private fun Shelf(charges: List<Charge>, today: LocalDate, width: Dp, modifier: Modifier, open: (Subscription, String) -> Unit) {
     val deck = LocalDeck.current
     val scroll = rememberLazyListState()
-    val tilt = rememberTilt(true)
+    val tilt = rememberTilt(!deck.isCovered)
     val popped = remember { Animatable(1f) }
     // One or two payments fill the row. With more, the edge of the third shows that there is something to swipe to.
     val tileWidth = when (charges.size) {
@@ -284,7 +285,7 @@ private val BarHeight = 92.dp
 private fun YearBars(plan: YearPlan, currency: String) {
     val deck = LocalDeck.current
     val palette = AppTheme.palette
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     var selected by remember { mutableIntStateOf(plan.peak) }
     /** Where the finger is, in bars from the left. */
     var finger by remember { mutableStateOf<Float?>(null) }
@@ -296,7 +297,7 @@ private fun YearBars(plan: YearPlan, currency: String) {
 
     fun pick(x: Float) {
         val next = x.toInt().coerceIn(0, plan.months.size - 1)
-        if (next != selected) { selected = next; haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+        if (next != selected) { selected = next; haptics.tick() }
     }
     Column(Modifier.clearAndSetSemantics {
         contentDescription = t("每月支出", "Spending by month")

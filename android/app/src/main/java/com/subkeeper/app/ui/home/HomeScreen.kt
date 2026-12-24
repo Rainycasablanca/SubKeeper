@@ -47,11 +47,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -82,6 +80,7 @@ import com.subkeeper.app.ui.glass.LocalOverlays
 import com.subkeeper.app.ui.glass.TabBar
 import com.subkeeper.app.ui.glass.glassSource
 import com.subkeeper.app.ui.glass.rememberBackdrop
+import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.rememberSheetState
 import com.subkeeper.app.ui.settings.SettingsPage
 import com.subkeeper.app.util.L10n.t
@@ -108,10 +107,12 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
     val scope = rememberCoroutineScope()
     val overlays = LocalOverlays.current
     val reduceMotion = LocalReduceMotion.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val focus = LocalFocusManager.current
     val density = LocalDensity.current
-    val list = SubscriptionStore.items.toList()
+    // The same list as long as nothing changed, so that nothing is drawn again without need.
+    val fresh = SubscriptionStore.items.toList()
+    val list = remember(fresh) { fresh }
     @Suppress("UNUSED_VARIABLE") val rates = Rates.revision
 
     // The app may stay open overnight.
@@ -122,8 +123,6 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
     val pages = remember { mutableStateListOf(Shown(0, tab)) }
     var isOpening by remember { mutableStateOf(opens) }
     var detail by remember { mutableStateOf<DetailRequest?>(null) }
-    /** While the page in front covers everything, the ones behind it needn't be drawn. */
-    var isCovered by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<ToastMessage?>(null) }
     val sheet = rememberSheetState()
     val backdrop = rememberBackdrop()
@@ -157,7 +156,7 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
         fun go(next: HomeTab) {
             // Tapping the current page takes it back to its top, as everywhere on the phone.
             if (next == tab) { deck.topCalls++; return }
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            haptics.tick()
             switchTo(next, !reduceMotion)
         }
 
@@ -174,7 +173,7 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
             val key = Wallet.key(subscription.id)
             if (reduceMotion) return open(subscription, key)
             focus.clearFocus()
-            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            haptics.bump()
             deck.lifted = subscription.id
             scope.launch {
                 delay(Motion.RISE_TIME.toLong())
@@ -222,7 +221,7 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
                     deck.lifted = null
                     delay(300)
                 }
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                haptics.confirm()
                 toast = ToastMessage(subscription.icon, subscription.colorHex, t("已添加，$price", "Added, $price"), subscription.name)
                 delay(2000)
                 if (deck.justAdded == subscription.id) deck.justAdded = null
@@ -255,7 +254,7 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
                 }.background(AppTheme.palette.page).onGloballyPositioned { deck.root = it },
             ) {
                 BackHandler(enabled = tab != HomeTab.OVERVIEW && detail == null && list.isNotEmpty()) { go(HomeTab.OVERVIEW) }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (isCovered) 0f else 1f }.then(if (detail != null || sheet.isOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (deck.isCovered) 0f else 1f }.then(if (detail != null || sheet.isOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
                     if (list.isEmpty()) {
                         EmptyHome(::openSettings, Modifier.onGloballyPositioned { }) { from -> plus = from; openAdd() }
                     } else {
@@ -283,7 +282,7 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
                 detail?.let { request ->
                     key(request) {
                         DetailPage(
-                            request, today, edit = { openEditor(request.id) }, onCovered = { isCovered = it },
+                            request, today, edit = { openEditor(request.id) }, onCovered = { deck.isCovered = it },
                             onClosed = {
                                 deck.hidden -= request.sourceKey
                                 detail = null
@@ -344,7 +343,9 @@ fun PageScroll(content: @Composable ColumnScope.() -> Unit) {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val page = AppTheme.palette.page
-    Box(Modifier.fillMaxSize()) {
+    val isSettled = remember { booleanArrayOf(false) }
+    LaunchedEffect(deck.isRevealed) { if (deck.isRevealed) { delay(700); isSettled[0] = true } }
+    CompositionLocalProvider(LocalPageIsSettled provides remember { { isSettled[0] } }) { Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(top = top + 6.dp, bottom = bottom + Home.barRoom),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -356,7 +357,7 @@ fun PageScroll(content: @Composable ColumnScope.() -> Unit) {
             Modifier.fillMaxWidth().height(top + 10.dp).graphicsLayer { alpha = strip }
                 .background(Brush.verticalGradient(0f to page, solid to page, 1f to page.copy(alpha = 0f))),
         )
-    }
+    } }
 }
 
 /** The line at the top of a page: something quiet on the left, buttons on the right. */

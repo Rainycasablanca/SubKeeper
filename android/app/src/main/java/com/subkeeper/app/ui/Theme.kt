@@ -63,7 +63,7 @@ private fun palette(dark: Boolean, themeHex: String): Palette {
         accent = accent, onAccent = onAccent, soon = Color(0xFFDDA75B), red = Color(0xFFFF453A), green = Color(0xFF30D158),
     ) else Palette(
         isDark = false, page = Color(0xFFF5F5F7), surface = Color.White, fill = Color(0xFFE8E8ED), label = Color.Black,
-        secondary = Color(0xFF6E6E73), tertiary = Color(0xFFAEAEB2), separator = Color(0x4A3C3C43), segment = Color.White,
+        secondary = Color(0xFF6E6E73), tertiary = Color(0xFFAEAEB2), separator = Color(0x2B3C3C43), segment = Color.White,
         accent = accent, onAccent = onAccent, soon = Color(0xFFA66A1B), red = Color(0xFFFF3B30), green = Color(0xFF34C759),
     )
 }

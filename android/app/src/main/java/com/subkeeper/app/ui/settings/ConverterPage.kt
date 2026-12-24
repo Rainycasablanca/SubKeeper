@@ -25,9 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Constraints
@@ -54,6 +52,7 @@ import com.subkeeper.app.ui.glass.menu
 import com.subkeeper.app.ui.glass.menuAnchor
 import com.subkeeper.app.ui.glass.rememberMenuAnchor
 import com.subkeeper.app.ui.pressable
+import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.tabular
 import com.subkeeper.app.ui.tile
 import com.subkeeper.app.util.L10n.t
@@ -65,7 +64,7 @@ import kotlinx.coroutines.launch
 fun ConverterPage() {
     val pages = LocalPages.current
     val palette = AppTheme.palette
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     @Suppress("UNUSED_VARIABLE") val rates = Rates.revision
     var text by rememberSaveable { mutableStateOf("100") }
@@ -102,7 +101,7 @@ fun ConverterPage() {
                         CompositionLocalProvider(LocalBackdrop provides null) {
                             Box(Modifier.padding(end = 20.dp).onLine()) {
                                 CircleButton(Glyphs.sort, t("互换币种", "Swap currencies"), turn = turn) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    haptics.tick()
                                     val old = from; from = to; to = old; swaps++
                                 }
                             }

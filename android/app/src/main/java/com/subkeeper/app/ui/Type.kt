@@ -65,7 +65,7 @@ object Fonts {
 object Type {
     private val made = HashMap<String, TextStyle>()
 
-    fun style(size: Float, weight: Int = 400, line: Float = size * 1.3f, tracking: Float = -0.011f, digits: Boolean = false): TextStyle =
+    fun style(size: Float, weight: Int = 400, line: Float = size * 1.3f, tracking: Float = -0.005f, digits: Boolean = false): TextStyle =
         made.getOrPut("$size/$weight/$line/$tracking/$digits") {
             TextStyle(
                 fontFamily = Fonts.family(weight, size), fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em,
@@ -75,25 +75,25 @@ object Type {
             )
         }
 
-    val pageTitle get() = style(38f, 600, 46f, -0.012f)
-    val largeName get() = style(32f, 600, 40f, -0.012f)
-    val title get() = style(28f, 600, 35f, -0.01f)
-    val title2 get() = style(22f, 600, 28f, -0.01f)
-    val title3 get() = style(20f, 600, 25f, -0.01f)
-    val headline get() = style(17f, 600, 23f)
-    val body get() = style(17f, 400, 22f)
-    val bodyMedium get() = style(17f, 500, 22f)
-    val callout get() = style(16f, 400, 21f)
-    val calloutMedium get() = style(16f, 500, 21f)
-    val calloutBold get() = style(16f, 600, 21f)
-    val subhead get() = style(15f, 400, 20f)
-    val subheadMedium get() = style(15f, 500, 20f)
-    val subheadBold get() = style(15f, 600, 20f)
-    val footnote get() = style(13f, 400, 18f, -0.004f)
-    val footnoteMedium get() = style(13f, 500, 18f, -0.004f)
-    val footnoteBold get() = style(13f, 600, 18f, -0.004f)
-    val captionMedium get() = style(12f, 500, 16f, 0f)
-    val tab get() = style(11f, 600, 14f, 0f)
+    val pageTitle by lazy { style(38f, 600, 46f, -0.004f) }
+    val largeName by lazy { style(32f, 600, 40f, -0.004f) }
+    val title by lazy { style(28f, 600, 35f, 0f) }
+    val title2 by lazy { style(22f, 600, 28f, -0.004f) }
+    val title3 by lazy { style(20f, 600, 25f, -0.004f) }
+    val headline by lazy { style(17f, 600, 23f) }
+    val body by lazy { style(17f, 400, 22f) }
+    val bodyMedium by lazy { style(17f, 500, 22f) }
+    val callout by lazy { style(16f, 400, 21f) }
+    val calloutMedium by lazy { style(16f, 500, 21f) }
+    val calloutBold by lazy { style(16f, 600, 21f) }
+    val subhead by lazy { style(15f, 400, 20f) }
+    val subheadMedium by lazy { style(15f, 500, 20f) }
+    val subheadBold by lazy { style(15f, 600, 20f) }
+    val footnote by lazy { style(13f, 400, 18f, 0f) }
+    val footnoteMedium by lazy { style(13f, 500, 18f, 0f) }
+    val footnoteBold by lazy { style(13f, 600, 18f, 0f) }
+    val captionMedium by lazy { style(12f, 500, 16f, 0f) }
+    val tab by lazy { style(11f, 600, 14f, 0f) }
 }
 
 /** Lines up figures in columns. */
