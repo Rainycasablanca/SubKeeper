@@ -1,0 +1,103 @@
+/*
+ * Frosted Liquid Glass in plain CSS: the tones of the real material, without its bend at the rim.
+ * Brightness is squeezed into a narrow band and colour is not, so text stays readable and the page stays vivid.
+ * Use the React kit (references/react.md) where the bend and the motion matter; this where a few lines must do.
+ *
+ *   <nav class="glass glass--floating" style="border-radius: 31px"> … </nav>
+ *
+ * Nothing between the glass and the page may have its own opacity, filter, mask or backdrop-filter:
+ * the glass would see only as far as that element.
+ */
+:root {
+  --glass-light: blur(10px) saturate(2);
+  /* contrast and brightness squeeze first, saturate brings the colour back: this order never clips. */
+  --glass-dark: blur(10px) contrast(0.43) brightness(0.66) saturate(3.05);
+
+  /* Springs. rise: dialogs, toasts. grow: a menu out of its button. close: back into it.
+     slide: a selection that travels. settle: it lands on a tab. */
+  --glass-rise: linear(0, 0.089, 0.289, 0.52, 0.73, 0.894, 1.006, 1.068, 1.093, 1.092, 1.076, 1.055, 1.034, 1.016, 1.003, 0.996, 0.992, 0.991, 0.992, 0.994, 1);
+  --glass-rise-time: 583ms;
+  --glass-slide: linear(0, 0.056, 0.185, 0.343, 0.501, 0.643, 0.762, 0.855, 0.923, 0.97, 1.001, 1.018, 1.026, 1.028, 1.027, 1.023, 1.018, 1.014, 1.01, 1.007, 1);
+  --glass-slide-time: 524ms;
+  --glass-settle: linear(0, 0.052, 0.171, 0.314, 0.457, 0.587, 0.696, 0.785, 0.853, 0.905, 0.942, 0.967, 0.984, 0.995, 1.001, 1.005, 1.006, 1.006, 1.006, 1.005, 1);
+  --glass-settle-time: 456ms;
+  --glass-grow: linear(0, 0.091, 0.3, 0.546, 0.772, 0.949, 1.065, 1.125, 1.14, 1.126, 1.096, 1.062, 1.03, 1.006, 0.99, 0.982, 0.98, 0.983, 0.987, 0.992, 1);
+  --glass-grow-time: 639ms;
+  --glass-close: linear(0, 0.033, 0.111, 0.212, 0.322, 0.429, 0.528, 0.617, 0.694, 0.759, 0.813, 0.857, 0.893, 0.921, 0.942, 0.959, 0.972, 0.981, 0.988, 0.993, 1);
+  --glass-close-time: 496ms;
+}
+
+.glass {
+  --glass-look: var(--glass-light);
+  --glass-veil: rgb(255 255 255 / 0.5);
+  --glass-shine: rgb(255 255 255 / 0.55);
+  --glass-line: rgb(0 0 0 / 0.1);
+  --glass-shadow: 0 8px 24px rgb(0 0 0 / 0.06);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  color: #1d1d1f;
+  box-shadow: 0 0 0 0.5px var(--glass-line), var(--glass-shadow);
+}
+/* The blur sees only as far as its own box and mirrors there. So it lies on a layer 32px larger than the glass, cut to
+   its shape: colours lean in before they are under it, and nothing sharp shows at the edge. */
+.glass::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -32px;
+  background: var(--glass-veil);
+  -webkit-backdrop-filter: var(--glass-look);
+  backdrop-filter: var(--glass-look);
+}
+/* The light on the rim, over the content's background and under no pointer. */
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 var(--glass-shine);
+  pointer-events: none;
+}
+/* It stands off the page: a tab bar, a round button over content. (A CSS blur is twice the deviation.) */
+.glass--floating { --glass-shadow: 0 8px 48px rgb(0 0 0 / 0.12); }
+
+.glass--dark {
+  --glass-look: var(--glass-dark);
+  --glass-veil: transparent;
+  --glass-shine: rgb(255 255 255 / 0.16);
+  --glass-line: rgb(0 0 0 / 0.3);
+  color: #fff;
+}
+.glass--dark.glass--floating { --glass-shadow: 0 8px 48px rgb(0 0 0 / 0.18); }
+
+@media (prefers-color-scheme: dark) {
+  .glass:not(.glass--light) {
+    --glass-look: var(--glass-dark);
+    --glass-veil: transparent;
+    --glass-shine: rgb(255 255 255 / 0.16);
+    --glass-line: rgb(0 0 0 / 0.3);
+    color: #fff;
+  }
+}
+
+/* No blur, or none wanted: a solid plate, never a see-through one. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { --glass-veil: #f5f5f7; }
+  .glass--dark { --glass-veil: #2a2a2d; }
+  @media (prefers-color-scheme: dark) { .glass:not(.glass--light) { --glass-veil: #2a2a2d; } }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { --glass-veil: #f5f5f7; --glass-look: none; }
+  .glass--dark { --glass-veil: #2a2a2d; --glass-look: none; }
+}
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+  .glass:not(.glass--light) { --glass-veil: #2a2a2d; --glass-look: none; }
+}
+
+/* A pane that rises in place (a dialog, a toast): it only grows about its own middle and fades. */
+.glass-pane { transition: opacity 0.2s ease-out, scale var(--glass-rise-time) var(--glass-rise); }
+.glass-pane[data-state='closed'] { opacity: 0; scale: 0.97; transition: opacity 0.15s cubic-bezier(0.23, 1, 0.32, 1), scale 0.15s cubic-bezier(0.23, 1, 0.32, 1); }
+@starting-style { .glass-pane { opacity: 0; scale: 0.92; } }
+@media (prefers-reduced-motion: reduce) { .glass-pane, .glass-pane[data-state='closed'] { scale: 1; transition: opacity 0.15s ease-out; } }
