@@ -40,6 +40,7 @@ final class Deck {
 
     /// Where each icon rests, in the home coordinate space. Not observed: it changes on every scroll.
     @ObservationIgnored var frames: [String: CGRect] = [:]
+    @ObservationIgnored fileprivate var owners: [String: ObjectIdentifier] = [:]
     @ObservationIgnored private var landing: Task<Void, Never>?
     var hidden: Set<String> = []
     var flights: [Flight] = []
@@ -50,6 +51,10 @@ final class Deck {
     @ObservationIgnored var lastAmount: Double?
     /// False until the opening has handed over to the page.
     var isRevealed = false
+    /// Goes up when the current page should return to its top.
+    private(set) var topCalls = 0
+
+    func scrollToTop() { topCalls += 1 }
 
     /// Notes where everything is and hides it on the page to come. Call before the page changes.
     func prepare(from old: HomeTab, to new: HomeTab, subscriptions: [Subscription], bounds: CGRect) -> [UUID: CGRect] {
@@ -146,6 +151,33 @@ extension View {
     func entrance(_ index: Int) -> some View { modifier(Entrance(index: index)) }
 }
 
+/// Reports where a view is, for as long as it is there. Something paused or deleted has no place to come home to.
+private struct Tracked: ViewModifier {
+    private final class Owner {}
+
+    let key: String
+    @Environment(Deck.self) private var deck
+    @State private var owner = Owner()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { frame in
+                deck.frames[key] = frame
+                deck.owners[key] = ObjectIdentifier(owner)
+            }
+            .onDisappear {
+                // Its successor may have reported already.
+                guard deck.owners[key] == ObjectIdentifier(owner) else { return }
+                deck.frames[key] = nil
+                deck.owners[key] = nil
+            }
+    }
+}
+
+extension View {
+    func tracked(_ key: String) -> some View { modifier(Tracked(key: key)) }
+}
+
 /// An icon that reports where it is and steps aside while its double is travelling.
 struct TrackedIcon: View {
     let subscription: Subscription
@@ -156,7 +188,7 @@ struct TrackedIcon: View {
     var body: some View {
         IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: size)
             .opacity(deck.hidden.contains(key) ? 0 : 1)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { deck.frames[key] = $0 }
+            .tracked(key)
     }
 }
 

@@ -19,6 +19,8 @@ struct HomeView: View {
     @State private var detail: DetailRequest?
     @State private var isAdding = false
     @State private var pendingDeletion: Subscription?
+    /// Kept while the question fades away and the subscription is already gone.
+    @State private var pendingName = ""
     @State private var toast: IslandMessage?
     /// Where icons may fly: everything above the bar.
     @State private var stage: CGRect = .zero
@@ -68,7 +70,7 @@ struct HomeView: View {
                 .zoomDestination(id: "add", in: namespace)
         }
         .confirmationDialog(
-            L10n.t("删除“\(pendingDeletion?.name ?? "")”？", "Delete “\(pendingDeletion?.name ?? "")”?"),
+            L10n.t("删除“\(pendingName)”？", "Delete “\(pendingName)”?"),
             isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
             titleVisibility: .visible
         ) {
@@ -110,7 +112,10 @@ struct HomeView: View {
                 case .subscriptions:
                     SubscriptionsPage(subscriptions: subscriptions, width: width, open: open, openCard: openCard) { subscription in
                         withAnimation(Theme.Motion.calm) { subscription.isPaused.toggle() }
-                    } onDelete: { pendingDeletion = $0 }
+                    } onDelete: {
+                        pendingName = $0.name
+                        pendingDeletion = $0
+                    }
                 }
             }
             .id(tab)
@@ -129,7 +134,8 @@ struct HomeView: View {
     }
 
     private func go(to next: HomeTab) {
-        guard next != tab else { return }
+        // Tapping the current page takes it back to its top, as everywhere on the phone.
+        guard next != tab else { return deck.scrollToTop() }
         guard !reduceMotion else { return tab = next }
         let old = tab
         let origins = deck.prepare(from: old, to: next, subscriptions: subscriptions, bounds: stage)
@@ -176,7 +182,7 @@ struct HomeView: View {
         if !isCard { deck.justAdded = subscription.id } else if !reduceMotion { deck.lifted = subscription.id }
         Task {
             await Theme.pause(0.42)
-            if tab != place { withAnimation(.easeIn(duration: 0.2)) { tab = place } }
+            if tab == place { deck.scrollToTop() } else { withAnimation(.easeIn(duration: 0.2)) { tab = place } }
             let price = Money.format(subscription.price, code: subscription.currencyCode)
             toast = IslandMessage(icon: subscription.icon, colorHex: subscription.colorHex,
                                   title: L10n.t("已添加，\(price)", "Added, \(price)"), text: subscription.name)
@@ -289,7 +295,8 @@ private struct TabStrip: View {
     let select: (HomeTab) -> Void
 
     private static let item = CGSize(width: 84, height: 54)
-    @State private var drag: CGFloat?
+    /// Gesture state, so that it also lets go when the system interrupts the finger.
+    @GestureState private var drag: CGFloat?
 
     private var rest: CGFloat { CGFloat(tab.rawValue) * Self.item.width }
     private var highlighted: HomeTab {
@@ -336,10 +343,9 @@ private struct TabStrip: View {
         .contentShape(Capsule())
         .gesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { drag = position(of: $0.location.x) }
+                .updating($drag) { value, drag, _ in drag = position(of: value.location.x) }
                 .onEnded { value in
                     let target = HomeTab(rawValue: Int((position(of: value.location.x) / Self.item.width).rounded())) ?? tab
-                    drag = nil
                     // Letting go well above or below the bar means "never mind".
                     if (-60...130).contains(value.location.y) { select(target) }
                 }

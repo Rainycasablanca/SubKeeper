@@ -18,6 +18,9 @@ enum AppSettings {
     /// Hex string of the user-chosen accent color.
     static let themeColorKey = "themeColor"
 
+    /// Set once old subscriptions have been given their official logos.
+    static let hasBrandLogosKey = "hasBrandLogos"
+
     static func reminderDayTitle(_ days: Int) -> String {
         if days == 0 { return L10n.t("扣费当天", "On the billing day") }
         return L10n.t("提前 \(days) 天", days == 1 ? "1 day before" : "\(days) days before")

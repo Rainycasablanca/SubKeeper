@@ -251,25 +251,30 @@ extension View {
 /// A page of the home screen: scrolls under the clock and the bar at the bottom.
 struct PageScroll<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(Deck.self) private var deck
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) { content }
-                .padding(.top, 5)
-                .frame(maxWidth: HomeView.maxWidth)
-                .frame(maxWidth: .infinity)
-        }
-        .screenshotAnchor()
-        .scrollDismissesKeyboard(.immediately)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 92) }
-        .overlay(alignment: .top) {
-            // Content fades out under the clock.
-            ZStack(alignment: .top) {
-                Theme.page.ignoresSafeArea(edges: .top).frame(height: 0)
-                LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10)
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) { content }
+                    .padding(.top, 5)
+                    .frame(maxWidth: HomeView.maxWidth)
+                    .frame(maxWidth: .infinity)
+                    .id("page")
             }
-            .allowsHitTesting(false)
+            .screenshotAnchor()
+            .scrollDismissesKeyboard(.immediately)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 92) }
+            .overlay(alignment: .top) {
+                // Content fades out under the clock.
+                ZStack(alignment: .top) {
+                    Theme.page.ignoresSafeArea(edges: .top).frame(height: 0)
+                    LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10)
+                }
+                .allowsHitTesting(false)
+            }
+            .onChange(of: deck.topCalls) { withAnimation(Theme.Motion.calm) { scroller.scrollTo("page", anchor: .top) } }
         }
     }
 }

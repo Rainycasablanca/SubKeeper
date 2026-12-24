@@ -67,7 +67,10 @@ struct RootView: View {
     }
 
     /// Existing subscriptions that still use the old letter or symbol icon pick up the service logo.
+    /// Only once: whoever picks another icon by hand later keeps it.
     private func applyBrandLogos() {
+        guard !UserDefaults.standard.bool(forKey: AppSettings.hasBrandLogosKey) else { return }
+        UserDefaults.standard.set(true, forKey: AppSettings.hasBrandLogosKey)
         let logos = Dictionary(uniqueKeysWithValues: ServiceTemplate.all.map { ($0.name, $0) })
         var changed = false
         for subscription in subscriptions {

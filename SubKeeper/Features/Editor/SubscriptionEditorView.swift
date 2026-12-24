@@ -90,7 +90,7 @@ struct SubscriptionEditorView: View {
 
                 Section(L10n.t("外观", "Appearance")) {
                     NavigationLink {
-                        IconPickerView(icon: $draft.icon, colorHex: draft.colorHex)
+                        IconPickerView(icon: $draft.icon, colorHex: draft.colorHex, faces: faces)
                     } label: {
                         HStack {
                             Text(L10n.t("图标", "Icon"))
@@ -216,6 +216,13 @@ struct SubscriptionEditorView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The card's own picture, so there is a way back after trying another icon.
+    private var faces: [String] {
+        let known = ServiceTemplate.all.first { $0.name == draft.trimmedName }?.icon
+        var seen = Set<String>()
+        return [existing?.icon, known, draft.icon].compactMap { $0 }.filter { $0.hasPrefix("card:") && seen.insert($0).inserted }
+    }
+
     private var colorBinding: Binding<Color> {
         Binding(
             get: { Color(hex: draft.colorHex) },
@@ -228,7 +235,12 @@ struct SubscriptionEditorView: View {
         if existing == nil { context.insert(saved) } else { draft.apply(to: saved) }
         try? context.save()
         if draft.reminderEnabled && !draft.isPaused {
-            Task { await NotificationScheduler.requestAuthorization() }
+            let isNew = existing == nil
+            Task {
+                // The system's question waits until the new subscription has settled in.
+                await Theme.pause(isNew ? 3.6 : 0.6)
+                await NotificationScheduler.requestAuthorization()
+            }
         }
         onFinish(saved)
     }

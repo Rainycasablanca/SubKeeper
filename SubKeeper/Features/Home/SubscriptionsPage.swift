@@ -226,7 +226,7 @@ struct WalletView<MenuContent: View>: View {
                 }
                 .buttonStyle(PressableStyle())
                 .contextMenu { menu(card) }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Deck.space)) } action: { deck.frames[key] = $0 }
+                .tracked(key)
                 .opacity(deck.hidden.contains(key) ? 0 : 1)
                 .modifier(Turn(degrees: turn + lean.x * 0.10 * Double(depth)).ignoredByLayout())
                 .modifier(Shift(x: CGFloat(lean.x) * 0.55 * depth, y: CGFloat(lean.y) * 0.35 * depth).ignoredByLayout())

@@ -3,6 +3,8 @@ import SwiftUI
 struct IconPickerView: View {
     @Binding var icon: String
     let colorHex: String
+    /// The picture of the card this is about, if it is one.
+    var faces: [String] = []
 
     @Environment(\.dismiss) private var dismiss
     @State private var monogram = ""
@@ -18,6 +20,24 @@ struct IconPickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                if !faces.isEmpty {
+                    section(L10n.t("卡面", "Card")) {
+                        HStack(spacing: Theme.Space.l) {
+                            ForEach(faces, id: \.self) { face in
+                                Button { choose(face) } label: {
+                                    CardArt(icon: face, width: 128)
+                                        .overlay {
+                                            if face == icon { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.accent, lineWidth: 3).padding(-5) }
+                                        }
+                                }
+                                .buttonStyle(PressableStyle())
+                                .accessibilityLabel(L10n.t("卡面", "Card"))
+                                .accessibilityAddTraits(face == icon ? .isSelected : [])
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
                 section(L10n.t("文字", "Text")) {
                     HStack(spacing: Theme.Space.m) {
                         IconTile(icon: monogram.isEmpty ? "Aa" : monogram, colorHex: colorHex, size: 52)
@@ -57,7 +77,11 @@ struct IconPickerView: View {
 
     private func useMonogram() {
         guard !trimmedMonogram.isEmpty else { return }
-        icon = trimmedMonogram
+        choose(trimmedMonogram)
+    }
+
+    private func choose(_ item: String) {
+        icon = item
         dismiss()
     }
 
@@ -77,10 +101,7 @@ struct IconPickerView: View {
     private func grid(_ icons: [String]) -> some View {
         LazyVGrid(columns: columns, spacing: 18) {
             ForEach(icons, id: \.self) { item in
-                Button {
-                    icon = item
-                    dismiss()
-                } label: {
+                Button { choose(item) } label: {
                     IconTile(icon: item, colorHex: colorHex, size: 52)
                         .overlay {
                             if item == icon {

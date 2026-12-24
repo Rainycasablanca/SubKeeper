@@ -129,14 +129,12 @@ struct SettingsView: View {
             }
             .confirmationDialog(L10n.t("用示例数据替换当前所有订阅？", "Replace all subscriptions with sample data?"), isPresented: $isConfirmingSample, titleVisibility: .visible) {
                 Button(L10n.t("替换", "Replace"), role: .destructive) {
-                    try? context.delete(model: Subscription.self)
+                    deleteAll()
                     SampleData.insert(into: context)
                 }
             }
             .confirmationDialog(L10n.t("清空所有订阅？", "Delete all subscriptions?"), isPresented: $isConfirmingClear, titleVisibility: .visible) {
-                Button(L10n.t("清空", "Delete"), role: .destructive) {
-                    try? context.delete(model: Subscription.self)
-                }
+                Button(L10n.t("清空", "Delete"), role: .destructive) { deleteAll() }
             } message: {
                 Text(L10n.t("此操作无法撤销，建议先导出 CSV 备份。", "This can't be undone. Export a CSV backup first."))
             }
@@ -167,6 +165,12 @@ struct SettingsView: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    /// One by one: a batch delete goes straight to the database, and pages that are open might not notice.
+    private func deleteAll() {
+        for subscription in subscriptions { context.delete(subscription) }
+        try? context.save()
     }
 
     private var activeCount: Int { subscriptions.filter { !$0.isPaused }.count }
