@@ -1,0 +1,49 @@
+name: Publish IPA
+
+# Attaches an IPA that an earlier "Build IPA" run has already packaged to the release of its version.
+# For days on which GitHub has no Mac free: this runs on Linux.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Number of the "Build IPA" run whose package should be published
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the package and attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -eu
+          VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"([^"]+)".*/\1/p' project.yml | head -1)
+          BUILD=$(sed -nE 's/^ *CURRENT_PROJECT_VERSION: *"([^"]+)".*/\1/p' project.yml | head -1)
+          TAG="v$VERSION"
+          # It has to come from the very source main holds now.
+          SHA=$(gh run view "$RUN_ID" --json headSha -q .headSha)
+          git diff --quiet "$SHA" HEAD -- SubKeeper SubKeeper.xcodeproj project.yml build-ipa.sh || { echo "::error::The iOS source has changed since run $RUN_ID"; exit 1; }
+          gh run download "$RUN_ID" -n SubKeeper-ipa -D package
+          python3 - "$VERSION" "$BUILD" <<'PY'
+          import plistlib, sys, zipfile
+          package = zipfile.ZipFile('package/SubKeeper.ipa')
+          info = plistlib.loads(package.read('Payload/SubKeeper.app/Info.plist'))
+          found = info['CFBundleShortVersionString'], info['CFBundleVersion']
+          print('package', *found)
+          sys.exit(package.testzip() is not None or found != (sys.argv[1], sys.argv[2]))
+          PY
+          gh release upload "$TAG" package/SubKeeper.ipa --clobber
+          if head -1 .github/release-notes.md | grep -qF "$VERSION"; then gh release edit "$TAG" --notes-file .github/release-notes.md; fi
+          echo "Attached the package of run $RUN_ID to $TAG"
