@@ -188,6 +188,7 @@ struct SubscriptionEditorView: View {
         .onAppear {
             if draft.name.isEmpty { focusedField = .name }
         }
+        .onChange(of: draft.name) { withAnimation(Theme.Motion.pop) { draft.adoptKnownLogo() } }
     }
 
     /// The thing itself, its name and what it costs, updated while typing.

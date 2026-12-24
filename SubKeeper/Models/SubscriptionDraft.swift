@@ -2,6 +2,9 @@ import Foundation
 
 /// Editable copy of a subscription used by the editor form.
 struct SubscriptionDraft {
+    /// What everything starts with that is entered by hand.
+    static let plainIcon = "creditcard.fill"
+
     var name = ""
     var priceText = ""
     var currencyCode = AppSettings.defaultCurrency
@@ -9,7 +12,7 @@ struct SubscriptionDraft {
     var count = 1
     var startDate = Calendar.current.startOfDay(for: .now)
     var category: SubscriptionCategory = .other
-    var icon = "creditcard.fill"
+    var icon = Self.plainIcon
     var colorHex = "#6366F1"
     var paymentMethod = ""
     var notes = ""
@@ -68,6 +71,17 @@ struct SubscriptionDraft {
     }
 
     var nextPaymentDate: Date { cycle.nextDate(onOrAfter: .now, anchor: startDate) }
+
+    /// A well-known name typed by hand brings its official logo along, as long as no other icon was chosen.
+    mutating func adoptKnownLogo() {
+        guard icon == Self.plainIcon || icon == adopted?.icon,
+              let known = ServiceTemplate.all.first(where: { $0.name.caseInsensitiveCompare(trimmedName) == .orderedSame }) else { return }
+        if category == .other || category == adopted?.category { category = known.category }
+        if urlString.isEmpty || urlString == adopted?.urlString { urlString = known.urlString }
+        (icon, colorHex, adopted) = (known.icon, known.colorHex, known)
+    }
+
+    private var adopted: ServiceTemplate?
 
     func apply(to subscription: Subscription) {
         subscription.name = trimmedName

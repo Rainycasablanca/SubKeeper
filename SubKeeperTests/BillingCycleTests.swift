@@ -191,6 +191,21 @@ struct HomeTests {
         #expect(!OverviewPage.sentence(ahead: [], next: nil).lead.isEmpty)
     }
 
+    /// Typing a well-known name brings its logo along, but never replaces an icon chosen by hand.
+    @Test func knownNamesBringTheirLogo() {
+        var typed = SubscriptionDraft(currencyCode: "CNY")
+        typed.name = "netflix "
+        typed.adoptKnownLogo()
+        #expect(typed.icon == "logo:netflix" && typed.category == .video)
+        typed.name = "Spotify"
+        typed.adoptKnownLogo()
+        #expect(typed.icon == "logo:spotify" && typed.category == .music)
+        typed.icon = "star.fill"
+        typed.name = "Netflix"
+        typed.adoptKnownLogo()
+        #expect(typed.icon == "star.fill")
+    }
+
     /// Only real credit cards go in the wallet; apps stay in the list, and nothing is lost or shown twice.
     @Test func walletHoldsOnlyRealCards() {
         for sort in AllSort.allCases {
