@@ -153,6 +153,7 @@ struct HomeView: View {
     /// The menu this was chosen from has to be gone before the question comes up. The two would get in each other's way.
     private func askToDelete(_ subscription: Subscription) {
         pendingName = subscription.name
+        if UserDefaults.standard.bool(forKey: "askAtOnce") { return pendingDeletion = subscription }
         Task {
             await Theme.pause(0.45)
             pendingDeletion = subscription

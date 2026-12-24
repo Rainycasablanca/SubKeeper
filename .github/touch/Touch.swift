@@ -10,6 +10,43 @@ final class Touch: XCTestCase {
 
     // MARK: - Tests
 
+    /// Asks to delete something again and again, and always changes its mind.
+    func testAsk() {
+        let atOnce = ProcessInfo.processInfo.environment["ASK_AT_ONCE"] == "YES"
+        start("ask", extra: atOnce ? ["-askAtOnce", "YES"] : [])
+        button("订阅").tap()
+        wait(2)
+        var (round, asked, missed, noMenu) = (0, 0, 0, 0)
+        let until = Date().addingTimeInterval(840)
+        while Date() < until {
+            round += 1
+            starting(round % 2 == 0 ? "健身房" : "Keep").press(forDuration: 1.2)
+            let delete = button("删除")
+            if delete.waitForExistence(timeout: 6) {
+                delete.tap()
+                let question = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '删除后无法恢复'")).firstMatch
+                if question.waitForExistence(timeout: 15) { asked += 1 } else {
+                    missed += 1
+                    picture("missed-\(round)", after: 0)
+                }
+            } else { noMenu += 1 }
+            note("atOnce \(atOnce) round \(round) asked \(asked) missed \(missed) noMenu \(noMenu)")
+            // Anywhere outside takes it back.
+            point(200, 75).tap()
+            wait(1.2)
+            if button("返回").exists { button("返回").tap(); wait(1.8) }
+        }
+        XCTAssertEqual(missed, 0, "\(missed) of \(round) questions never came")
+    }
+
+    private func note(_ line: String) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("touch")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("rounds.txt")
+        let old = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? (old + "\(Date()) \(line)\n").write(to: file, atomically: true, encoding: .utf8)
+    }
+
     func test1Overview() {
         start("overview")
         let title = text("本月还要付"), top = title.frame.minY
@@ -322,11 +359,11 @@ final class Touch: XCTestCase {
 
     // MARK: - Hands and eyes
 
-    private func start(_ name: String, largeText: Bool = false) {
+    private func start(_ name: String, largeText: Bool = false, extra: [String] = []) {
         _ = Self.neverWaitsForIdle
         continueAfterFailure = true
         part = name
-        app.launchArguments = ["-appLanguage", "zh-Hans", "-seedSampleData", "YES", "-skipSplash", "YES"]
+        app.launchArguments = ["-appLanguage", "zh-Hans", "-seedSampleData", "YES", "-skipSplash", "YES"] + extra
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"] }
         app.launch()
         XCTAssert(button("添加订阅").waitForExistence(timeout: 90), "the app doesn't come up")

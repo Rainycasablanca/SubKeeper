@@ -14,6 +14,10 @@ struct SubKeeperApp: App {
 
     init() {
         ExchangeRateStore.bootstrapFallbackRates()
+        // Once a second as long as the main thread is alive.
+        let beat = FileManager.default.temporaryDirectory.appending(path: "heartbeat")
+        try? FileManager.default.removeItem(at: beat)
+        RunLoop.main.add(Timer(timeInterval: 1, repeats: true) { _ in try? Data().write(to: beat) }, forMode: .common)
     }
 
     var body: some Scene {
