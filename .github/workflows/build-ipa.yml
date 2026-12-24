@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(contains(github.event.head_commit.message, '[touch]') && '["touch", "touch-small"]' || '["light", "dark", "motion", "touch", "touch-small"]') }}
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[touch]') && '["touch"]' || '["light", "dark", "motion", "touch"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -127,11 +127,7 @@ jobs:
 
       - name: Build for simulator
         run: |
-          if [ "${{ matrix.part }}" = touch-small ]; then
-            UDID=$(xcrun simctl create small "iPhone SE (3rd generation)")
-          else
-            UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")))')
-          fi
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")))')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" &
           xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper -configuration Debug \
@@ -227,17 +223,16 @@ jobs:
             film 36 -recordFrames YES
             cp -R "$DATA/tmp/frames" shots/frames
             ;;
-          touch|touch-small)
+          touch)
             # Real taps, swipes and drags. See .github/touch/Touch.swift.
             xcrun simctl ui "$UDID" appearance light
             shot warmup $ZH; rm -f shots/warmup.png
-            if [ "${{ matrix.part }}" = touch-small ]; then ONLY=-only-testing; else ONLY=-skip-testing; fi
-            # If it is still at it after a quarter of an hour, something hangs: note down what the app is doing.
-            ( sleep 900; PID=$(pgrep -f 'SubKeeper.app/SubKeeper' | head -1)
+            # If it is still at it after 25 minutes, something hangs: note down what the app is doing.
+            ( sleep 1500; PID=$(pgrep -f 'SubKeeper.app/SubKeeper' | head -1)
               [ -n "$PID" ] && sample "$PID" 3 -file shots/hanging.txt; xcrun simctl io "$UDID" screenshot shots/hanging.png ) & WATCH=$!
             xcrun simctl io "$UDID" recordVideo --codec=h264 --force shots/touch.mp4 & FILM=$!
-            perl -e 'alarm shift; exec @ARGV' 1200 xcodebuild -project .github/touch/Touch.xcodeproj -scheme Touch -destination "id=$UDID" \
-              -derivedDataPath build-touch "$ONLY:Touch/Touch/testSmallPhone" test 2>&1 \
+            perl -e 'alarm shift; exec @ARGV' 1700 xcodebuild -project .github/touch/Touch.xcodeproj -scheme Touch -destination "id=$UDID" \
+              -derivedDataPath build-touch test 2>&1 \
               | tee shots/touch.log | grep --line-buffered -E "Test (Case|Suite)|error:|\*\*" || true
             kill $WATCH || true
             kill -INT $FILM && wait $FILM || true

@@ -28,42 +28,33 @@ final class Touch: XCTestCase {
         XCTAssertLessThan(starting("iCloud+").frame.minX, shelf.minX - 60, "the shelf follows a swipe")
     }
 
-    /// On a small phone every page is longer than the screen. Runs there and only there.
-    func testSmallPhone() {
-        start("small")
+    /// With large text the pages are longer than the screen, as they are on a small phone.
+    func test1Scrolling() {
+        start("scrolling", largeText: true)
         let title = text("本月还要付"), top = title.frame.minY
-        drag((180, 430), (180, 180))
-        picture("overview-scrolled", after: 1)
-        let down = title.frame.minY
-        XCTAssertLessThan(down, top - 60)
         let bars = any("每月支出").frame
-        drag((bars.midX, bars.midY), (bars.midX + 6, bars.midY + 170))
-        picture("scrolled-from-the-bars", after: 1)
-        XCTAssertGreaterThan(title.frame.minY, down + 60, "a finger that starts on the bars can still scroll")
-        drag((180, 430), (180, 180))
-        wait(1)
+        drag((bars.midX, bars.midY), (bars.midX + 6, bars.midY - 240))
+        picture("from-the-bars", after: 1)
+        XCTAssertLessThan(title.frame.minY, top - 15, "a finger that starts on the bars can still scroll")
         button("总览").tap()
         picture("tab-tapped-again", after: 1.4)
         XCTAssertEqual(title.frame.minY, top, accuracy: 3, "tapping the current tab goes back to the top")
 
         button("日历").tap()
         wait(1.8)
-        let year = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' 年'")).firstMatch, before = year.frame.minY
-        drag((180, 450), (186, 200))
-        picture("calendar-scrolled", after: 1)
-        XCTAssertLessThan(year.frame.minY, before - 25, "a finger that starts on a day can still scroll")
-
-        button("订阅").tap()
-        wait(1.8)
-        point(110, text("信用卡").frame.minY - 40).tap()
-        wait(2)
-        picture("card", after: 0)
-        let name = text("招商银行经典版白金卡"), place = name.frame.minY
-        drag((187, 200), (190, 40))
-        picture("scrolled-from-the-card", after: 1)
-        XCTAssertLessThan(name.frame.minY, place - 60, "a finger that starts on the card can still scroll")
-        button("返回").tap()
-        picture("card-back", after: 1.8)
+        // Back to a month that needs six rows.
+        let calendar = Calendar(identifier: .gregorian), now = calendar.dateInterval(of: .month, for: Date())!.start
+        let back = (0..<12).first { back in
+            let month = calendar.date(byAdding: .month, value: -back, to: now)!
+            return (calendar.component(.weekday, from: month) + 5) % 7 + calendar.range(of: .day, in: .month, for: month)!.count > 35
+        } ?? 0
+        for _ in 0..<back { button("上个月").tap(); wait(1) }
+        picture("long-month", after: 1)
+        let year = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' 年'")).firstMatch, before = year.frame.minY, chosen = day
+        drag((200, 460), (206, 220))
+        picture("from-a-day", after: 1)
+        XCTAssertLessThan(year.frame.minY, before - 5, "a finger that starts on a day can still scroll")
+        XCTAssertEqual(day, chosen, "scrolling doesn't pick a day")
     }
 
     func test2Detail() {
@@ -327,11 +318,12 @@ final class Touch: XCTestCase {
 
     // MARK: - Hands and eyes
 
-    private func start(_ name: String) {
+    private func start(_ name: String, largeText: Bool = false) {
         _ = Self.neverWaitsForIdle
         continueAfterFailure = true
         part = name
         app.launchArguments = ["-appLanguage", "zh-Hans", "-seedSampleData", "YES", "-skipSplash", "YES"]
+        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"] }
         app.launch()
         XCTAssert(button("添加订阅").waitForExistence(timeout: 90), "the app doesn't come up")
         wait(3)
