@@ -26,7 +26,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest --tests '*BillingCycleTest*'
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*BillingCycleTest*' --tests '*ChargesTest*'
 
       # The signing key lives in two repository secrets (Settings → Secrets and variables → Actions):
       # ANDROID_KEYSTORE_BASE64 (the release.jks file, base64) and ANDROID_KEYSTORE_PASSWORD.

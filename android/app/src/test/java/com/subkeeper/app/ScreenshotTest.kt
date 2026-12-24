@@ -52,7 +52,7 @@ class ScreenshotTest {
         if (!opens) pass(2600)
     }
 
-    private fun pass(ms: Long) = compose.mainClock.advanceTimeBy(ms)
+    private fun pass(ms: Long) { compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
     private fun shoot(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     private fun node(label: String, index: Int = 0) = compose.onAllNodes(hasContentDescription(label, substring = true) or hasText(label))[index]
     private fun tap(label: String, index: Int = 0, then: Long = 1600) {
@@ -109,10 +109,8 @@ class ScreenshotTest {
         tap("添加订阅")
         shoot("zh-9-add")
         // The chip is far to the right.
-        for (n in compose.onAllNodes(hasText("影音娱乐") or hasText("信用卡年费")).fetchSemanticsNodes()) println("DEBUG ${n.boundsInRoot} ${n.config}")
-        repeat(3) { node("影音娱乐", 1).performTouchInput { swipe(Offset(centerX, centerY), Offset(centerX - 900, centerY), 200) }; pass(900) }
-        for (n in compose.onAllNodes(hasText("影音娱乐") or hasText("信用卡年费")).fetchSemanticsNodes()) println("DEBUG2 ${n.boundsInRoot}")
-        shoot("debug-1")
+        val row = node("影音娱乐", 1).fetchSemanticsNode().boundsInRoot.center
+        repeat(3) { compose.onRoot().performTouchInput { swipe(Offset(width * 0.9f, row.y), Offset(width * 0.1f, row.y), 200) }; pass(900) }
         tap("信用卡年费")
         shoot("zh-10-add-cards")
         tap("招商银行经典版白金卡", 0)
@@ -169,7 +167,7 @@ class ScreenshotTest {
         tap("统计币种")
         shoot("zh-22-menu")
         compose.onRoot().performClick()
-        repeat(6) { pass(100) }
+        pass(200); pass(400)
         tap("订阅", then = 1800)
         node("健身房月卡").performTouchInput { longClick(durationMillis = 900) }
         pass(800)
