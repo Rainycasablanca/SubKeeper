@@ -85,20 +85,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Type-check, also as prepared for filming
+      - name: Type-check
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
           PLATFORM=$(xcrun --sdk iphonesimulator --show-sdk-platform-path)
           check() {
-            xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 6 -D DEBUG -module-name SubKeeper \
+            xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 6 "$@" -module-name SubKeeper \
               -sdk "$SDK" -target x86_64-apple-ios17.0-simulator \
               -external-plugin-path "$PLATFORM/Developer/usr/lib/swift/host/plugins#$PLATFORM/Developer/usr/bin/swift-plugin-server" \
               $(find SubKeeper -name '*.swift')
           }
-          check
+          check            # as it is released
+          check -D DEBUG   # as it is tested
           python3 .github/slowmo.py
-          check
+          check -D DEBUG   # as it is filmed
 
   screenshots:
     # A commit marked [check] only wants to know whether it compiles.
