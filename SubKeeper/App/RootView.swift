@@ -99,7 +99,8 @@ struct RootView: View {
             for subscription in all where !kept.contains(subscription.name) { context.delete(subscription) }
         }
         let count = UserDefaults.standard.integer(forKey: "sampleCards")
-        let faces = ServiceTemplate.all.filter { $0.category == .card }
+        let owned = Set(SampleData.make().map(\.name))
+        let faces = ServiceTemplate.all.filter { $0.category == .card && !owned.contains($0.name) }
         for index in 0..<max(count, 0) {
             let card = SubscriptionDraft(template: faces[index * faces.count / count]).makeSubscription()
             card.startDate = Calendar.current.date(byAdding: .day, value: 9 * index - 200, to: .now) ?? .now
