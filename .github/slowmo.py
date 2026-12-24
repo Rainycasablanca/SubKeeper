@@ -5,7 +5,11 @@ After this script the app understands two launch arguments:
   -slowmo 8          every animation and every pause takes eight times as long
   -recordFrames YES  the app photographs its own window as often as it can, into tmp/frames
 """
-import pathlib, re
+import os, pathlib, re, sys
+
+# It rewrites the sources in place, so it only runs on CI, or on a copy when told so.
+if not os.environ.get("CI") and "--copy" not in sys.argv:
+    sys.exit("This rewrites the sources. Run it on a copy, with --copy.")
 
 root = pathlib.Path("SubKeeper")
 

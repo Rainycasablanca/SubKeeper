@@ -209,12 +209,15 @@ struct DetailView: View {
     @ViewBuilder
     private func face(_ size: CGSize) -> some View {
         FloatingObject(isActive: isSettled, isRaised: isOpen, groundShadow: isCard ? 0.18 : 0,
-                       cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) {
+                       cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) { light in
             if isCard {
-                CardFlip(angle: angle, width: size.width, color: subscription.color) { CardArt(icon: subscription.icon, width: size.width) }
-                    .animation(.spring(response: 0.72, dampingFraction: 0.86), value: angle)
+                CardFlip(angle: angle, width: size.width, color: subscription.color) {
+                    CardArt(icon: subscription.icon, width: size.width).overlay { light }.compositingGroup()
+                }
+                .animation(.spring(response: 0.72, dampingFraction: 0.86), value: angle)
             } else {
                 IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: size.width)
+                    .overlay { light }
                     .scaleEffect(isSquashed ? 0.9 : 1)
             }
         }
@@ -250,9 +253,8 @@ struct DetailView: View {
         guard isOpen else { return }
         rest = live.value
         isSettled = false
+        isOpen = false
         Task {
-            await Theme.pause(0.02)
-            isOpen = false
             await Theme.pause(reduceMotion ? 0.3 : Theme.Motion.homeTime)
             onClosed()
             finish?()

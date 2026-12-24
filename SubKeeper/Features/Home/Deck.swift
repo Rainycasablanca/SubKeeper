@@ -51,7 +51,7 @@ final class Deck {
     /// False until the opening has handed over to the page.
     var isRevealed = false
 
-    /// Hides what is about to travel. Call before the page changes.
+    /// Notes where everything is and hides it on the page to come. Call before the page changes.
     func prepare(from old: HomeTab, to new: HomeTab, subscriptions: [Subscription], bounds: CGRect) -> [UUID: CGRect] {
         landing?.cancel()
         flights = []
@@ -62,7 +62,7 @@ final class Deck {
                 origins[subscription.id] = frame
             }
         }
-        hidden = Set(origins.keys.flatMap { [old.key($0), new.key($0)] })
+        hidden = Set(origins.keys.map(new.key))
         return origins
     }
 

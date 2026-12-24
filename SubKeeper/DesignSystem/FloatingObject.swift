@@ -11,7 +11,8 @@ struct FloatingObject<Content: View>: View {
     let cornerRadius: CGFloat
     /// How strongly light plays on it. A metal card more than a plastic icon.
     let gloss: Double
-    @ViewBuilder let content: Content
+    /// Gets the light, to lay it over the face that is turned towards the viewer.
+    @ViewBuilder let content: (Sheen) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var source = TiltSource()
@@ -21,12 +22,7 @@ struct FloatingObject<Content: View>: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !isActive || reduceMotion)) { timeline in
             let lean = source.lean(at: timeline.date)
-            content
-                .overlay {
-                    Sheen(x: lean.x * strength + drag.width, y: lean.y * strength + drag.height, gloss: gloss * strength)
-                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                        .allowsHitTesting(false)
-                }
+            content(Sheen(x: lean.x * strength + drag.width, y: lean.y * strength + drag.height, gloss: gloss * strength, cornerRadius: cornerRadius))
                 .compositingGroup()
                 .shadow(color: .black.opacity(isRaised ? 0.24 : groundShadow), radius: isRaised ? 26 : 9, x: -lean.x * strength * 0.5, y: isRaised ? 20 : 3)
                 .modifier(Lean(x: lean.x, y: lean.y, strength: strength))
@@ -72,10 +68,11 @@ private struct Lean: ViewModifier, Animatable {
 }
 
 /// A faint rainbow and a soft highlight that slide as the object leans.
-private struct Sheen: View {
+struct Sheen: View {
     let x: Double
     let y: Double
     let gloss: Double
+    let cornerRadius: CGFloat
 
     var body: some View {
         GeometryReader { proxy in
@@ -104,6 +101,8 @@ private struct Sheen: View {
             }
             .position(x: size.width / 2, y: size.height / 2)
         }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .allowsHitTesting(false)
     }
 }
 

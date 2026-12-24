@@ -1,5 +1,19 @@
 import SwiftUI
 
+/// How far a finger has pulled the months sideways. Kept apart from the page, so that following the finger
+/// moves three pictures instead of building the whole page again.
+@MainActor @Observable
+private final class Pull {
+    var x: CGFloat = 0
+}
+
+private struct Pulled: ViewModifier {
+    let pull: Pull
+    let distance: CGFloat
+
+    func body(content: Content) -> some View { content.offset(x: distance + pull.x) }
+}
+
 /// The month as a wall calendar: every logo sits on the day it is billed.
 struct CalendarPage: View {
     let subscriptions: [Subscription]
@@ -9,8 +23,7 @@ struct CalendarPage: View {
     @AppStorage(AppSettings.baseCurrencyKey) private var baseCurrency = AppSettings.defaultCurrency
     @State private var month: Date
     @State private var selected: Date
-    /// How far a finger has pulled the months sideways.
-    @State private var drag: CGFloat = 0
+    @State private var pull = Pull()
     @GestureState private var grip = Grip.undecided
     @Namespace private var namespace
 
@@ -84,7 +97,7 @@ struct CalendarPage: View {
                 .simultaneousGesture(turning)
                 .onChange(of: grip) { _, grip in
                     // Interrupted by the system before the finger was lifted.
-                    if grip == .undecided, drag != 0 { withAnimation(Theme.Motion.flow) { drag = 0 } }
+                    if grip == .undecided, pull.x != 0 { withAnimation(Theme.Motion.flow) { pull.x = 0 } }
                 }
                 .padding(.top, 18)
                 .entrance(3)
@@ -99,7 +112,7 @@ struct CalendarPage: View {
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: Self.turnForDemo)) { _ in
             Task {
-                withAnimation(.easeOut(duration: 0.4)) { drag = -width * 0.45 }
+                withAnimation(.easeOut(duration: 0.4)) { pull.x = -width * 0.45 }
                 await Theme.pause(0.45)
                 step(1)
             }
@@ -133,7 +146,7 @@ struct CalendarPage: View {
                 let distance = calendar.dateComponents([.month], from: month, to: item).month ?? 0
                 grid(of: item, today: today)
                     .frame(width: pageWidth - 20)
-                    .offset(x: CGFloat(distance) * pageWidth + drag)
+                    .modifier(Pulled(pull: pull, distance: CGFloat(distance) * pageWidth))
                     .accessibilityHidden(distance != 0)
                     .transition(.opacity)
             }
@@ -148,28 +161,31 @@ struct CalendarPage: View {
                 grip = abs(value.translation.width) > abs(value.translation.height) ? .sideways : .other
             }
             .onChanged { value in
-                if grip == .sideways { drag = value.translation.width }
+                if grip == .sideways { pull.x = value.translation.width }
             }
             .onEnded { value in
-                guard drag != 0 else { return }
+                guard pull.x != 0 else { return }
                 let goal = value.predictedEndTranslation.width
                 if abs(goal) > width / 3 {
                     step(goal < 0 ? 1 : -1)
                 } else {
-                    withAnimation(Theme.Motion.flow) { drag = 0 }
+                    withAnimation(Theme.Motion.flow) { pull.x = 0 }
                 }
             }
     }
 
-    private func grid(of month: Date, today: Date) -> some View {
-        let charges = Charges.charges(subscriptions, in: calendar.monthInterval(containing: month))
+    private func grid(of item: Date, today: Date) -> some View {
+        let charges = Charges.charges(subscriptions, in: calendar.monthInterval(containing: item))
         let byDay = Dictionary(grouping: charges) { calendar.startOfDay(for: $0.date) }
+        let isShown = item == month
+        // The neighbors already highlight the day that will be selected once they have been pulled in.
+        let chosen = isShown ? selected : Self.firstDay(in: item, subscriptions: subscriptions)
         return VStack(spacing: 0) {
-            ForEach(Array(MonthGrid(month: month, firstWeekday: firstWeekday).weeks.enumerated()), id: \.offset) { _, week in
+            ForEach(Array(MonthGrid(month: item, firstWeekday: firstWeekday).weeks.enumerated()), id: \.offset) { _, week in
                 HStack(spacing: 0) {
                     ForEach(Array(week.enumerated()), id: \.offset) { _, day in
                         if let day {
-                            cell(day, charges: byDay[day] ?? [], today: today)
+                            cell(day, charges: byDay[day] ?? [], today: today, isShown: isShown, isChosen: day == chosen)
                         } else {
                             Color.clear.frame(maxWidth: .infinity).frame(height: Self.rowHeight)
                         }
@@ -179,10 +195,9 @@ struct CalendarPage: View {
         }
     }
 
-    private func cell(_ day: Date, charges: [Charge], today: Date) -> some View {
+    /// `isShown` is false for the neighboring months that wait left and right.
+    private func cell(_ day: Date, charges: [Charge], today: Date, isShown: Bool, isChosen: Bool) -> some View {
         let isPast = day < today
-        // Not true for the neighboring months that wait left and right.
-        let isShown = calendar.isDate(day, equalTo: month, toGranularity: .month)
         return Button {
             if isShown { withAnimation(Theme.Motion.selection) { selected = day } }
         } label: {
@@ -216,7 +231,7 @@ struct CalendarPage: View {
             .frame(height: Self.rowHeight)
             .frame(maxWidth: .infinity)
             .background {
-                if day == selected {
+                if isChosen {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(Color.primary.opacity(0.075))
                         .frame(maxWidth: 46)
@@ -229,13 +244,13 @@ struct CalendarPage: View {
         .buttonStyle(.plain)
         .accessibilityLabel(DateText.full(day))
         .accessibilityValue(charges.map(\.subscription.name).joined(separator: ", "))
-        .accessibilityAddTraits(day == selected ? .isSelected : [])
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
     private func dayPanel(_ charges: [Charge], today: Date) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(L10n.t("\(DateText.monthDayLong(selected))，\(DateText.near(selected))", "\(DateText.monthDayLong(selected)), \(DateText.near(selected))"))
+                Text(L10n.t("\(DateText.monthDayLong(selected))，\(DateText.relative(selected))", "\(DateText.monthDayLong(selected)), \(DateText.relative(selected).lowercased())"))
                 Spacer(minLength: Theme.Space.s)
                 if !charges.isEmpty {
                     Text(Money.format(Charges.total(charges, in: baseCurrency), code: baseCurrency))
@@ -279,7 +294,7 @@ struct CalendarPage: View {
     private func show(_ next: Date) {
         withAnimation(Theme.Motion.flow) {
             month = next
-            drag = 0
+            pull.x = 0
             selected = Self.firstDay(in: next, subscriptions: subscriptions)
         }
     }

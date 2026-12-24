@@ -54,7 +54,10 @@ struct OverviewPage: View {
             if deck.lastAmount == nil {
                 withAnimation(Theme.Motion.count.delay(0.1)) { shownAmount = amount }
             } else {
-                shownAmount = amount
+                // The page arrives with an animation of its own, which must not reach the figures.
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { shownAmount = amount }
             }
             deck.lastAmount = amount
         }
@@ -273,6 +276,22 @@ private struct ShelfTile: View {
 
 // MARK: - Bars
 
+/// A capsule that stands on the ground and grows upwards. Animating a frame would let it grow down from its tip.
+private struct Bar: Shape {
+    var height: CGFloat
+
+    var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let height = max(height, 0)
+        let bar = CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height)
+        return Path(roundedRect: bar, cornerRadius: min(rect.width, height) / 2)
+    }
+}
+
 /// Twelve capsules. A finger sliding across them swells the ones it passes, like the Dock.
 private struct YearBars: View {
     let plan: YearPlan
@@ -309,10 +328,10 @@ private struct YearBars: View {
             HStack(alignment: .bottom, spacing: 0) {
                 ForEach(Array(plan.months.enumerated()), id: \.element.id) { index, item in
                     VStack(spacing: Theme.Space.s) {
-                        Capsule()
+                        Bar(height: hasGrown ? barHeight(item.total, widest) : 0)
                             .fill(index == selected ? Theme.accent : Theme.fill)
-                            .frame(width: 16, height: hasGrown ? barHeight(item.total, widest) : 16)
                             .animation(.spring(response: 0.46, dampingFraction: 0.62).delay(Double(index) * 0.035), value: hasGrown)
+                            .frame(width: 16, height: height)
                             .scaleEffect(x: swell(index), anchor: .bottom)
                             .animation(Theme.Motion.press, value: finger)
                             .animation(.easeOut(duration: 0.2), value: selected)

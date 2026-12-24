@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 
@@ -21,12 +22,13 @@ enum Theme {
         static let flyX = Animation.spring(response: 0.48, dampingFraction: 0.92)
         static let flyY = Animation.spring(response: 0.51, dampingFraction: 0.78)
         /// A card coming up out of the wallet. It stands still at the top, where it changes hands.
-        static let rise = Animation.timingCurve(0.16, 0.8, 0.3, 1, duration: riseTime)
-        static let riseTime = 0.28
+        /// Slows down evenly, like anything thrown upwards.
+        static let rise = Animation.timingCurve(0.33, 0.67, 0.67, 1, duration: riseTime)
+        static let riseTime = 0.24
         /// The way back home. Unlike a spring it ends at a known moment, when the original takes over again.
-        static let homeX = Animation.timingCurve(0.45, 0, 0.2, 1, duration: homeTime)
-        static let homeY = Animation.timingCurve(0.32, 0, 0.16, 1, duration: homeTime)
-        static let homeTime = 0.46
+        static let homeX = Animation.timingCurve(0.5, 0, 0.5, 1, duration: homeTime)
+        static let homeY = Animation.timingCurve(0.38, 0, 0.42, 1, duration: homeTime)
+        static let homeTime = 0.4
     }
 
     /// Waits between two steps of an animation.
@@ -68,17 +70,35 @@ enum Theme {
 
     /// The chosen color, lifted in dark mode so that black or deep blue text stays readable there.
     static func accent(hex: String) -> Color {
-        shade(of: UIColor(Color(hex: hex)), light: { ($0, $1, $2) }, dark: { ($0, $2 > 0.8 ? $1 * 0.96 : $1 * 0.72, max($2, 0.86)) })
+        once("accent" + hex) {
+            shade(of: UIColor(Color(hex: hex)), light: { ($0, $1, $2) }, dark: { ($0, $2 > 0.8 ? $1 * 0.96 : $1 * 0.72, max($2, 0.86)) })
+        }
     }
 
     /// Text on top of the accent: white, or near-black when the accent itself is light.
     static var onAccent: Color {
-        let base = UIColor(Self.accent)
-        return Color(uiColor: UIColor { traits in
-            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            base.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
-            return 0.299 * r + 0.587 * g + 0.114 * b > 0.72 ? UIColor(white: 0.08, alpha: 1) : .white
-        })
+        let hex = accentHex
+        let base = UIColor(accent(hex: hex))
+        return once("onAccent" + hex) {
+            Color(uiColor: UIColor { traits in
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                base.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
+                return 0.299 * r + 0.587 * g + 0.114 * b > 0.72 ? UIColor(white: 0.08, alpha: 1) : .white
+            })
+        }
+    }
+
+    private static let made = OSAllocatedUnfairLock(initialState: [String: Color]())
+
+    /// Hands out the same object every time. SwiftUI takes a new one for a change, and would animate text whose color
+    /// hasn't changed at all.
+    private static func once(_ key: String, make: @Sendable () -> Color) -> Color {
+        made.withLock { colors in
+            if let color = colors[key] { return color }
+            let color = make()
+            colors[key] = color
+            return color
+        }
     }
 
     private typealias HSB = @Sendable (CGFloat, CGFloat, CGFloat) -> (CGFloat, CGFloat, CGFloat)

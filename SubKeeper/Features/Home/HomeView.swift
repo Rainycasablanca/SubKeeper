@@ -20,6 +20,8 @@ struct HomeView: View {
     @State private var isAdding = false
     @State private var pendingDeletion: Subscription?
     @State private var toast: IslandMessage?
+    /// Where icons may fly: everything above the bar.
+    @State private var stage: CGRect = .zero
     #if DEBUG
     @State private var debugSheet: DebugScreen?
     #endif
@@ -27,11 +29,10 @@ struct HomeView: View {
     var body: some View {
         let _ = rates.revision
         GeometryReader { proxy in
-            let bounds = CGRect(origin: .zero, size: proxy.size).insetBy(dx: 0, dy: -20)
             ZStack(alignment: .bottom) {
                 page(width: min(proxy.size.width, Self.maxWidth))
                 if !subscriptions.isEmpty {
-                    bar(bounds: bounds)
+                    bar
                         // Sits as low as the system's own tab bar, inside the home indicator's margin.
                         .padding(.bottom, proxy.safeAreaInsets.bottom > 0 ? -10 : Theme.Space.m)
                         .modifier(Shift(y: deck.isRevealed ? 0 : 140))
@@ -49,11 +50,14 @@ struct HomeView: View {
             }
             .overlay {
                 if isOpening {
-                    OpeningView(subscriptions: subscriptions, bounds: bounds, onReveal: reveal) { isOpening = false }
+                    OpeningView(subscriptions: subscriptions, bounds: stage, onReveal: reveal) { isOpening = false }
                 }
             }
             .coordinateSpace(.named(Deck.space))
             .overlay(alignment: .top) { IslandToast(message: $toast, topInset: proxy.safeAreaInsets.top, width: proxy.size.width) }
+            .onChange(of: proxy.size, initial: true) { _, size in
+                stage = CGRect(x: 0, y: -20, width: size.width, height: size.height - 56)
+            }
         }
         .background(Theme.page.ignoresSafeArea())
         .statusBarHidden(toast != nil)
@@ -121,16 +125,16 @@ struct HomeView: View {
         }
     }
 
-    private func go(to next: HomeTab, bounds: CGRect) {
+    private func go(to next: HomeTab) {
         guard next != tab else { return }
         guard !reduceMotion else { return tab = next }
         let old = tab
-        let origins = deck.prepare(from: old, to: next, subscriptions: subscriptions, bounds: bounds)
+        let origins = deck.prepare(from: old, to: next, subscriptions: subscriptions, bounds: stage)
         withAnimation(.easeIn(duration: 0.2)) { tab = next }
         Task {
             // One layout pass, so the new page knows where its icons are.
             await Theme.pause(0.034)
-            deck.launch(origins, from: old, to: next, subscriptions: subscriptions, bounds: bounds)
+            deck.launch(origins, from: old, to: next, subscriptions: subscriptions, bounds: stage)
         }
     }
 
@@ -182,9 +186,9 @@ struct HomeView: View {
 
     // MARK: - Bar
 
-    private func bar(bounds: CGRect) -> some View {
+    private var bar: some View {
         HStack {
-            TabStrip(tab: tab) { go(to: $0, bounds: bounds) }
+            TabStrip(tab: tab) { go(to: $0) }
             Spacer(minLength: Theme.Space.m)
             Button { isAdding = true } label: {
                 Image(systemName: "plus")
@@ -237,17 +241,16 @@ struct HomeView: View {
 
     /// Walks through every journey an icon can make, for the CI video.
     private func demo() async {
-        let bounds = CGRect(x: 0, y: 0, width: 440, height: 860)
         await Theme.pause(1.2)
         if let first = Charges.near(subscriptions).first?.subscription { open(first, key: HomeTab.overview.key(first.id)) }
         await Theme.pause(1.8)
         NotificationCenter.default.post(name: DetailView.closeForDemo, object: "pull")
         await Theme.pause(1.6)
-        go(to: .calendar, bounds: bounds)
+        go(to: .calendar)
         await Theme.pause(1.4)
         NotificationCenter.default.post(name: CalendarPage.turnForDemo, object: nil)
         await Theme.pause(1.6)
-        go(to: .subscriptions, bounds: bounds)
+        go(to: .subscriptions)
         await Theme.pause(1.4)
         if let firstCard { openCard(firstCard, turn: Wallet.turn(0, of: 2)) }
         await Theme.pause(2)
@@ -255,7 +258,7 @@ struct HomeView: View {
         await Theme.pause(1)
         NotificationCenter.default.post(name: DetailView.closeForDemo, object: nil)
         await Theme.pause(1.4)
-        go(to: .overview, bounds: bounds)
+        go(to: .overview)
         await Theme.pause(1.2)
         if let template = ServiceTemplate.all.first(where: { $0.name == "Disney+" }) {
             let added = SubscriptionDraft(template: template).makeSubscription()
@@ -294,11 +297,11 @@ private struct TabStrip: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(HomeTab.allCases) { item in
-                VStack(spacing: 3) {
-                    Image(systemName: item.symbol).font(.system(size: 20, weight: .semibold)).frame(height: 24)
-                    Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                // Two copies trade places. Recoloring a single symbol makes it vanish for a moment.
+                ZStack {
+                    label(item).foregroundStyle(Color.primary).opacity(item == highlighted ? 0 : 1)
+                    label(item).foregroundStyle(Theme.accent).opacity(item == highlighted ? 1 : 0)
                 }
-                .foregroundStyle(item == highlighted ? Theme.accent : Color.primary)
                 .animation(.easeOut(duration: 0.2), value: highlighted)
                 .frame(width: Self.item.width, height: Self.item.height)
                 .contentShape(Rectangle())
@@ -338,6 +341,13 @@ private struct TabStrip: View {
                     if (-60...130).contains(value.location.y) { select(target) }
                 }
         )
+    }
+
+    private func label(_ item: HomeTab) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: item.symbol).font(.system(size: 20, weight: .semibold)).frame(height: 24)
+            Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
     }
 
     private func position(of x: CGFloat) -> CGFloat {
