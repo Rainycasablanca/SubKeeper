@@ -11,6 +11,7 @@ struct FloatingObject<Content: View>: View {
     let cornerRadius: CGFloat
     /// How strongly light plays on it. A metal card more than a plastic icon.
     let gloss: Double
+    let onTap: () -> Void
     /// Gets the light, to lay it over the face that is turned towards the viewer.
     @ViewBuilder let content: (Sheen) -> Content
 
@@ -29,6 +30,9 @@ struct FloatingObject<Content: View>: View {
         }
         .rotation3DEffect(.degrees(drag.width), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
         .rotation3DEffect(.degrees(-drag.height), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+        // The finger holds on to the place, not to the picture that turns away under it.
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
         .onSidewaysDrag { phase in
             guard isActive, !reduceMotion, case .moved(_, let distance) = phase else {
                 return withAnimation(.spring(response: 0.75, dampingFraction: 0.52)) { drag = .zero }

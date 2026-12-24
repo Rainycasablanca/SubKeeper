@@ -347,8 +347,8 @@ extension View {
 enum SidewaysDrag {
     /// Where the finger is, and how far it has come.
     case moved(to: CGPoint, by: CGSize)
-    /// Lifted. This is how far it would have coasted.
-    case ended(toward: CGFloat)
+    /// Lifted this far along, and headed for there.
+    case ended(at: CGFloat, toward: CGFloat)
     /// Taken away by the system.
     case cancelled
 }
@@ -356,25 +356,39 @@ enum SidewaysDrag {
 extension View {
     /// Only begins when the finger sets off sideways. Up and down still scrolls the page, even from the same spot,
     /// and a button underneath doesn't take the end of the drag for a tap.
+    /// `fromLeftEdge` is for going back: anywhere else the finger belongs to what it touches.
     @ViewBuilder
-    func onSidewaysDrag(_ action: @escaping (SidewaysDrag) -> Void) -> some View {
-        if #available(iOS 18.0, *) { gesture(SidewaysPan(action: action)) } else { modifier(SidewaysDragBefore18(action: action)) }
+    func onSidewaysDrag(fromLeftEdge: Bool = false, _ action: @escaping (SidewaysDrag) -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            gesture(SidewaysPan(fromLeftEdge: fromLeftEdge, action: action))
+        } else {
+            modifier(SidewaysDragBefore18(fromLeftEdge: fromLeftEdge, action: action))
+        }
     }
 }
 
+/// How close to the edge of the screen a finger has to set off to go back.
+private let edgeWidth: CGFloat = 30
+
 @available(iOS 18.0, *)
 private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let fromLeftEdge: Bool
     let action: (SidewaysDrag) -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let fromLeftEdge: Bool
+
+        init(fromLeftEdge: Bool) { self.fromLeftEdge = fromLeftEdge }
+
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
-            let velocity = pan.velocity(in: pan.view)
-            return abs(velocity.x) > abs(velocity.y)
+            let velocity = pan.velocity(in: nil)
+            guard abs(velocity.x) > abs(velocity.y) else { return false }
+            return !fromLeftEdge || (velocity.x > 0 && pan.location(in: nil).x - pan.translation(in: nil).x < edgeWidth)
         }
     }
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(fromLeftEdge: fromLeftEdge) }
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
@@ -387,7 +401,7 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
         let moved = pan.translation(in: pan.view)
         switch pan.state {
         case .began, .changed: action(.moved(to: context.converter.localLocation, by: CGSize(width: moved.x, height: moved.y)))
-        case .ended: action(.ended(toward: moved.x + pan.velocity(in: pan.view).x * 0.25))
+        case .ended: action(.ended(at: moved.x, toward: moved.x + pan.velocity(in: pan.view).x * 0.25))
         case .cancelled, .failed: action(.cancelled)
         default: break
         }
@@ -398,6 +412,7 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
 private struct SidewaysDragBefore18: ViewModifier {
     private enum Grip { case undecided, sideways, other }
 
+    let fromLeftEdge: Bool
     let action: (SidewaysDrag) -> Void
     @GestureState private var grip = Grip.undecided
 
@@ -407,10 +422,11 @@ private struct SidewaysDragBefore18: ViewModifier {
                 DragGesture(minimumDistance: 10)
                     .updating($grip) { value, grip, _ in
                         guard grip == .undecided else { return }
-                        grip = abs(value.translation.width) > abs(value.translation.height) ? .sideways : .other
+                        let isSideways = abs(value.translation.width) > abs(value.translation.height)
+                        grip = isSideways && (!fromLeftEdge || value.startLocation.x < edgeWidth) ? .sideways : .other
                     }
                     .onChanged { if grip == .sideways { action(.moved(to: $0.location, by: $0.translation)) } }
-                    .onEnded { if grip == .sideways { action(.ended(toward: $0.predictedEndTranslation.width)) } }
+                    .onEnded { if grip == .sideways { action(.ended(at: $0.translation.width, toward: $0.predictedEndTranslation.width)) } }
             )
             // Also after a regular end, when there is nothing left to undo.
             .onChange(of: grip) { old, new in if old == .sideways, new == .undecided { action(.cancelled) } }

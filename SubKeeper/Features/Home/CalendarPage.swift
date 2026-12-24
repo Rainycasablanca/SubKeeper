@@ -154,7 +154,7 @@ struct CalendarPage: View {
         pull.lastMoved = .now
         switch phase {
         case .moved(_, let distance): pull.x = distance.width
-        case .ended(let goal) where abs(goal) > width / 3: step(goal < 0 ? 1 : -1)
+        case .ended(_, let goal) where abs(goal) > width / 3: step(goal < 0 ? 1 : -1)
         default: if pull.x != 0 { withAnimation(Theme.Motion.flow) { pull.x = 0 } }
         }
     }

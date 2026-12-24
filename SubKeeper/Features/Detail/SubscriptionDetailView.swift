@@ -33,7 +33,6 @@ struct DetailView: View {
     @State private var isScrolled = false
     /// How far a finger from the left edge has dragged the page along.
     @State private var pull: CGSize = .zero
-    @GestureState private var grip = Grip.undecided
     /// Counts the taps on the object. Each one turns a card over once more.
     @State private var taps = 0
     @State private var isSquashed = false
@@ -41,9 +40,6 @@ struct DetailView: View {
     @State private var isConfirmingDelete = false
 
     private final class LiveFrame { var value: CGRect = .zero }
-
-    /// The first few points of a drag decide whether it goes back or just scrolls.
-    private enum Grip { case undecided, back, other }
 
     /// The space the object has to itself.
     private enum Stage {
@@ -74,11 +70,7 @@ struct DetailView: View {
     var body: some View {
         let _ = rates.revision
         page
-            .simultaneousGesture(swipeBack)
-            .onChange(of: grip) { _, grip in
-                // The finger let go, or the system took over.
-                if grip == .undecided, pull != .zero { withAnimation(Theme.Motion.flow) { pull = .zero } }
-            }
+            .onSidewaysDrag(fromLeftEdge: true, goBack)
             // The object lands with a soft tap.
             .sensoryFeedback(.impact(flexibility: .soft), trigger: isSettled) { _, hasLanded in hasLanded }
             .sensoryFeedback(.impact(weight: .light), trigger: taps)
@@ -149,7 +141,7 @@ struct DetailView: View {
             .frame(maxWidth: HomeView.maxWidth)
             .frame(maxWidth: .infinity)
         }
-        .scrollDisabled(grip == .back)
+        .scrollDisabled(pull.width > 0)
         .scrollClipDisabled()
         .screenshotAnchor()
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -157,21 +149,17 @@ struct DetailView: View {
     }
 
     /// The way back everyone knows, only that the object itself comes along with the finger.
-    private var swipeBack: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($grip) { value, grip, _ in
-                guard grip == .undecided else { return }
-                let (across, along) = (value.translation.width, abs(value.translation.height))
-                grip = value.startLocation.x < 30 && across > along ? .back : .other
-            }
-            .onChanged { value in
-                guard grip == .back, isOpen, !reduceMotion else { return }
-                pull = CGSize(width: max(value.translation.width, 0), height: value.translation.height)
-            }
-            .onEnded { value in
-                guard value.startLocation.x < 30, reduceMotion || pull != .zero else { return }
-                if value.translation.width > 110 || value.predictedEndTranslation.width > 230 { close() }
-            }
+    private func goBack(_ phase: SidewaysDrag) {
+        switch phase {
+        case .moved(_, let distance):
+            guard isOpen, !reduceMotion else { return }
+            pull = CGSize(width: max(distance.width, 0), height: distance.height)
+        case .ended(let distance, let goal):
+            if distance > 110 || goal > 230 { close() }
+            withAnimation(Theme.Motion.flow) { pull = .zero }
+        case .cancelled:
+            withAnimation(Theme.Motion.flow) { pull = .zero }
+        }
     }
 
     // MARK: - The object
@@ -209,7 +197,7 @@ struct DetailView: View {
     @ViewBuilder
     private func face(_ size: CGSize) -> some View {
         FloatingObject(isActive: isSettled, isRaised: isOpen, groundShadow: isCard ? 0.18 : 0,
-                       cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) { light in
+                       cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35, onTap: tap) { light in
             if isCard {
                 CardFlip(angle: angle, width: size.width, color: subscription.color) {
                     CardArt(icon: subscription.icon, width: size.width).overlay { light }.compositingGroup()
@@ -221,7 +209,6 @@ struct DetailView: View {
                     .scaleEffect(isSquashed ? 0.9 : 1)
             }
         }
-        .onTapGesture { tap() }
     }
 
     /// Just for fun: a card turns over in the air, an app icon bounces.
