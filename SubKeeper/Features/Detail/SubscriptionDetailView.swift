@@ -102,13 +102,13 @@ struct DetailView: View {
     #if DEBUG
     private func play(_ step: String?) {
         if step == "tap" { return tap() }
+        guard step == "pull" else { return close() }
         Task {
-            if step == "pull" {
-                withAnimation(.easeOut(duration: 0.5)) { pull = CGSize(width: 130, height: 46) }
-                await Theme.pause(0.55)
-                withAnimation(Theme.Motion.flow) { pull = .zero }
-            }
+            withAnimation(.easeOut(duration: 0.5)) { pull = CGSize(width: 130, height: 46) }
+            await Theme.pause(0.55)
+            // In the order a real finger causes them.
             close()
+            withAnimation(Theme.Motion.flow) { pull = .zero }
         }
     }
     #endif

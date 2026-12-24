@@ -28,10 +28,12 @@ struct IslandToast: View {
         ZStack(alignment: .top) {
             if let message {
                 HStack(spacing: Theme.Space.m) {
-                    IconTile(icon: message.icon, colorHex: message.colorHex, size: 44)
+                    // A card is wider than an app icon and would touch the round end.
+                    IconTile(icon: message.icon, colorHex: message.colorHex, size: message.icon.hasPrefix("card:") ? 37 : 44)
+                        .frame(width: 48)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(message.title).font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.6))
-                        Text(message.text).font(.callout.weight(.semibold)).foregroundStyle(.white)
+                        Text(message.text).font(.callout.weight(.semibold)).foregroundStyle(.white).minimumScaleFactor(0.8)
                     }
                     .lineLimit(1)
                     Spacer(minLength: Theme.Space.s)

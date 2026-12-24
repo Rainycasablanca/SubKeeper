@@ -50,14 +50,13 @@ struct HomeView: View {
             }
             .overlay {
                 if isOpening {
-                    OpeningView(subscriptions: subscriptions, bounds: stage, onReveal: reveal) { isOpening = false }
+                    // Not the state: the opening starts before that has its first value.
+                    OpeningView(subscriptions: subscriptions, bounds: Self.stage(in: proxy.size), onReveal: reveal) { isOpening = false }
                 }
             }
             .coordinateSpace(.named(Deck.space))
             .overlay(alignment: .top) { IslandToast(message: $toast, topInset: proxy.safeAreaInsets.top, width: proxy.size.width) }
-            .onChange(of: proxy.size, initial: true) { _, size in
-                stage = CGRect(x: 0, y: -20, width: size.width, height: size.height - 56)
-            }
+            .onChange(of: proxy.size, initial: true) { _, size in stage = Self.stage(in: size) }
         }
         .background(Theme.page.ignoresSafeArea())
         .statusBarHidden(toast != nil)
@@ -90,6 +89,10 @@ struct HomeView: View {
     }
 
     private func reveal() { deck.isRevealed = true }
+
+    private static func stage(in size: CGSize) -> CGRect {
+        CGRect(x: 0, y: -20, width: size.width, height: size.height - 56)
+    }
 
     // MARK: - Pages
 
@@ -174,9 +177,9 @@ struct HomeView: View {
         Task {
             await Theme.pause(0.42)
             if tab != place { withAnimation(.easeIn(duration: 0.2)) { tab = place } }
+            let price = Money.format(subscription.price, code: subscription.currencyCode)
             toast = IslandMessage(icon: subscription.icon, colorHex: subscription.colorHex,
-                                  title: L10n.t("已添加", "Added"),
-                                  text: "\(subscription.name)  \(Money.format(subscription.price, code: subscription.currencyCode))")
+                                  title: L10n.t("已添加，\(price)", "Added, \(price)"), text: subscription.name)
             guard deck.lifted == subscription.id else { return }
             // It hovers above the others for a moment, then slips in.
             await Theme.pause(0.8)
