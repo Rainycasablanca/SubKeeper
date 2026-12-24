@@ -157,7 +157,7 @@ jobs:
             rm -f "$DATA/tmp/ready"
             # The sample data is there already, so the opening has logos to show.
             xcrun simctl launch "$UDID" com.subkeeper.app $ZH -openScreen demo -slowmo "$speed" "$@"
-            for _ in $(seq 600); do [ -e "$DATA/tmp/ready" ] && break; sleep 1; done
+            for _ in $(seq 1500); do [ -e "$DATA/tmp/ready" ] && break; sleep 1; done
             [ -e "$DATA/tmp/ready" ] || echo "::warning::the demo did not finish"
             xcrun simctl terminate "$UDID" com.subkeeper.app || true
           }
@@ -205,7 +205,7 @@ jobs:
           motion)
             xcrun simctl ui "$UDID" appearance light
             shot warmup $ZH; rm -f shots/warmup.png
-            film 12 -recordFrames YES
+            film 24 -recordFrames YES
             cp -R "$DATA/tmp/frames" shots/frames
             ;;
           esac
