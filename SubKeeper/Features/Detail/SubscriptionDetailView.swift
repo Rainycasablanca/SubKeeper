@@ -211,7 +211,7 @@ struct DetailView: View {
         FloatingObject(isActive: isSettled, isRaised: isOpen, groundShadow: isCard ? 0.18 : 0,
                        cornerRadius: isCard ? size.width * 0.046 : size.width * 0.226, gloss: isCard ? 1 : 0.35) {
             if isCard {
-                CardFlip(angle: angle, width: size.width) { CardArt(icon: subscription.icon, width: size.width) }
+                CardFlip(angle: angle, width: size.width, color: subscription.color) { CardArt(icon: subscription.icon, width: size.width) }
                     .animation(.spring(response: 0.72, dampingFraction: 0.86), value: angle)
             } else {
                 IconTile(icon: subscription.icon, colorHex: subscription.colorHex, size: size.width)

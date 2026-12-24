@@ -158,10 +158,11 @@ final class TiltSource {
     }
 }
 
-/// A card turning over in the air. Its back is a plain magnetic stripe.
+/// A card turning over in the air. Its back has the card's own color, a magnetic stripe and a strip to sign on.
 struct CardFlip<Front: View>: View, Animatable {
     var angle: Double
     let width: CGFloat
+    let color: Color
     @ViewBuilder let front: Front
 
     nonisolated var animatableData: Double {
@@ -180,15 +181,29 @@ struct CardFlip<Front: View>: View, Animatable {
     }
 
     private var back: some View {
-        RoundedRectangle(cornerRadius: width * 0.046, style: .continuous)
-            .fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.96), Color(white: 0.79)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(alignment: .top) {
-                VStack(alignment: .leading, spacing: 18) {
-                    Color(white: 0.15).frame(height: 40)
-                    RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.85)).frame(width: width * 0.62, height: 28).padding(.leading, 18)
-                }
-                .padding(.top, 24)
+        let height = CardArt.height(for: width)
+        let shape = RoundedRectangle(cornerRadius: width * 0.046, style: .continuous)
+        return shape
+            .fill(color)
+            .overlay {
+                shape.fill(LinearGradient(colors: [.white.opacity(0.28), .clear, .black.opacity(0.22)], startPoint: .topLeading, endPoint: .bottomTrailing))
             }
-            .frame(width: width, height: CardArt.height(for: width))
+            .overlay(alignment: .top) {
+                VStack(alignment: .leading, spacing: height * 0.11) {
+                    Color(white: 0.09).frame(height: height * 0.2)
+                    HStack(spacing: width * 0.03) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(.white.opacity(0.88))
+                            .frame(width: width * 0.58, height: height * 0.15)
+                        Text(verbatim: "•••")
+                            .font(.system(size: height * 0.1, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .padding(.leading, width * 0.07)
+                }
+                .padding(.top, height * 0.12)
+            }
+            .clipShape(shape)
+            .frame(width: width, height: height)
     }
 }
