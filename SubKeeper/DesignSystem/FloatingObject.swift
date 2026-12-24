@@ -20,7 +20,7 @@ struct FloatingObject<Content: View>: View {
     @State private var strength: Double = 0
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !isActive || reduceMotion)) { timeline in
+        TimelineView(.animation(paused: !isActive || reduceMotion)) { timeline in
             let lean = source.lean(at: timeline.date)
             content(Sheen(x: lean.x * strength + drag.width, y: lean.y * strength + drag.height, gloss: gloss * strength, cornerRadius: cornerRadius))
                 .compositingGroup()
@@ -143,7 +143,7 @@ final class TiltSource {
         isRunning = true
         Self.users += 1
         guard !Self.manager.isDeviceMotionActive else { return }
-        Self.manager.deviceMotionUpdateInterval = 1.0 / 60
+        Self.manager.deviceMotionUpdateInterval = 1.0 / 100
         Self.manager.startDeviceMotionUpdates()
     }
 
@@ -165,11 +165,13 @@ final class TiltSource {
         guard isRunning, let gravity = Self.manager.deviceMotion?.gravity else { return last }
         // Several things can share one source; they all get the same answer for the same frame.
         guard lastDate != date else { return last }
+        let passed = min(max(date.timeIntervalSince(lastDate ?? date), 0), 0.1)
         lastDate = date
         var rest = self.rest ?? (x: gravity.x, y: gravity.y)
         // The resting position follows slowly, so any way of holding the phone becomes level again.
-        rest.x += (gravity.x - rest.x) * 0.012
-        rest.y += (gravity.y - rest.y) * 0.012
+        let catchUp = 1 - exp(-passed * 0.72)
+        rest.x += (gravity.x - rest.x) * catchUp
+        rest.y += (gravity.y - rest.y) * catchUp
         self.rest = rest
         // In steps too small to see, so that a phone lying still causes no work at all.
         last = (

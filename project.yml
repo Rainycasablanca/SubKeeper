@@ -19,6 +19,8 @@ targets:
     info:
       path: SubKeeper/Info.plist
       properties:
+        # Lets animations run at 120 frames per second on iPhones that can show them.
+        CADisableMinimumFrameDurationOnPhone: true
         CFBundleDisplayName: 订阅管家
         CFBundleDevelopmentRegion: zh-Hans
         CFBundleLocalizations:
