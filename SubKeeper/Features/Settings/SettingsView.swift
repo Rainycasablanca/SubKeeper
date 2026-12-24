@@ -157,7 +157,7 @@ struct SettingsView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.t("订阅管家", "SubKeeper")).font(.title3.weight(.semibold))
-                Text(L10n.t("版本 \(version)，\(activeCount) 个订阅", "Version \(version), \(activeCount) subscriptions"))
+                Text(L10n.t("版本 \(version)，\(activeCount) 个订阅", "Version \(version), \(activeCount) \(activeCount == 1 ? "subscription" : "subscriptions")"))
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondary)
                 Text(L10n.t("所有数据只保存在这台设备上", "All data stays on this device"))
