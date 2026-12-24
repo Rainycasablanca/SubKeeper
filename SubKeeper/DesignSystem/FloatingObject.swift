@@ -34,7 +34,8 @@ struct FloatingObject<Content: View>: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .onSidewaysDrag { phase in
-            guard isActive, !reduceMotion, case .moved(_, let distance) = phase else {
+            // The strength says whether it floats. Unlike the properties above, it is never out of date in here.
+            guard strength > 0, case .moved(_, let distance) = phase else {
                 return withAnimation(.spring(response: 0.75, dampingFraction: 0.52)) { drag = .zero }
             }
             withAnimation(.interactiveSpring(response: 0.25, dampingFraction: 0.8)) {

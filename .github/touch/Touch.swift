@@ -171,10 +171,12 @@ final class Touch: XCTestCase {
         picture("back-in-the-wallet", after: 1.8)
         XCTAssertFalse(button("编辑").exists)
 
-        point(110, list.minY - 40).press(forDuration: 1.2)
+        point(110, list.minY - 40).press(forDuration: 2.5)
         picture("menu-on-a-card", after: 0.8)
         point(app.frame.midX, 80).tap()
-        wait(1)
+        wait(1.5)
+        // A machine that is too busy takes the long press for a tap.
+        if button("返回").exists { button("返回").tap(); wait(1.8) }
 
         // The line below does the same.
         starting("American Express").tap()
@@ -241,6 +243,7 @@ final class Touch: XCTestCase {
         picture("catalog", after: 3)
         let field = app.searchFields.firstMatch
         field.tap()
+        wait(1.5)
         field.typeText("Disney")
         picture("found", after: 2)
         starting("Disney+").tap()

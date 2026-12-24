@@ -377,8 +377,13 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         let fromLeftEdge: Bool
+        /// Always the newest one. An older one would still see the page as it was when it opened.
+        var action: (SidewaysDrag) -> Void
 
-        init(fromLeftEdge: Bool) { self.fromLeftEdge = fromLeftEdge }
+        init(fromLeftEdge: Bool, action: @escaping (SidewaysDrag) -> Void) {
+            self.fromLeftEdge = fromLeftEdge
+            self.action = action
+        }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
@@ -388,7 +393,7 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
         }
     }
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(fromLeftEdge: fromLeftEdge) }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator(fromLeftEdge: fromLeftEdge, action: action) }
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
@@ -397,7 +402,10 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
         return pan
     }
 
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { context.coordinator.action = action }
+
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let action = context.coordinator.action
         let moved = pan.translation(in: pan.view)
         switch pan.state {
         case .began, .changed: action(.moved(to: context.converter.localLocation, by: CGSize(width: moved.x, height: moved.y)))
