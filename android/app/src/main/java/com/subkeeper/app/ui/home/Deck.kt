@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -27,8 +28,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -231,19 +234,20 @@ class Places(private val scope: CoroutineScope) {
     }
     private val places = HashMap<Any, Place>()
 
-    internal fun put(key: Any, coordinates: LayoutCoordinates) {
-        val page = page?.takeIf { it.isAttached } ?: return
-        if (!coordinates.isAttached) return
+    /** Notes where something is now. True if it has to be drawn elsewhere for a while. */
+    internal fun put(key: Any, coordinates: LayoutCoordinates): Boolean {
+        val page = page?.takeIf { it.isAttached } ?: return false
+        if (!coordinates.isAttached) return false
         val now = page.localPositionOf(coordinates, Offset.Zero)
         val place = places[key]
-        if (place == null) { places[key] = Place(now); return }
+        if (place == null) { places[key] = Place(now); return false }
         val jump = place.at - now
-        if (jump.getDistance() < 1f) return
+        if (jump.getDistance() < 1f) return false
         place.at = now
-        // At once, or it would show up at its new place for one frame.
         place.shift += jump
         place.job?.cancel()
         place.job = scope.launch { animate(Offset.VectorConverter, place.shift, Offset.Zero, animationSpec = Motion.calm()) { value, _ -> place.shift = value } }
+        return true
     }
 
     fun shift(key: Any): Offset = places[key]?.shift ?: Offset.Zero
@@ -254,11 +258,28 @@ class Places(private val scope: CoroutineScope) {
 
 fun Modifier.placesOf(places: Places): Modifier = onPlaced { places.page = it }
 
-/** Only takes note of the place, for something that does the gliding itself. */
-fun Modifier.noted(places: Places, key: Any): Modifier = onPlaced { places.put(key, it) }
-
 /** Glides to wherever the layout puts it next. Things are recognized by [key], even when they move to another group. */
-fun Modifier.glides(places: Places, key: Any): Modifier = onPlaced { places.put(key, it) }.shiftedBy { places.shift(key) }
+fun Modifier.glides(places: Places, key: Any): Modifier = then(GlideElement(places, key, true))
+
+/** Only takes note of the place, for a tile that does the gliding itself. */
+fun Modifier.noted(places: Places, key: Any): Modifier = then(GlideElement(places, key, false))
+
+private data class GlideElement(val places: Places, val key: Any, val moves: Boolean) : ModifierNodeElement<GlideNode>() {
+    override fun create() = GlideNode(places, key, moves)
+    override fun update(node: GlideNode) { node.places = places; node.key = key; node.moves = moves }
+}
+
+private class GlideNode(var places: Places, var key: Any, var moves: Boolean) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        // Drawn again in this very frame, or it would show up at its new place for a moment.
+        if (places.put(key, coordinates)) invalidateDraw()
+    }
+
+    override fun ContentDrawScope.draw() {
+        val (x, y) = if (moves) places.shift(key) else Offset.Zero
+        if (x == 0f && y == 0f) drawContent() else translate(x, y) { this@draw.drawContent() }
+    }
+}
 
 // endregion
 // region Flights

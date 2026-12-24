@@ -2,6 +2,7 @@ package com.subkeeper.app.ui.home
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.subkeeper.app.data.AllContents
 import com.subkeeper.app.data.AllSort
@@ -247,7 +249,10 @@ private fun WalletView(
 private fun WalletCard(card: Subscription, index: Int, count: Int, width: Dp, leanX: () -> Float, leanY: () -> Float, actions: (Subscription) -> List<GlassMenuItem>, onClick: () -> Unit) {
     val deck = LocalDeck.current
     val reduceMotion = LocalReduceMotion.current
-    val turn = Wallet.turn(index, count)
+    // The others make room when a card joins them or leaves.
+    val turn by animateFloatAsState(Wallet.turn(index, count), Motion.calm(), label = "turn")
+    val slide by animateDpAsState(Wallet.slide(index, count, width), Motion.calm(), label = "slide")
+    val drop by animateDpAsState(Wallet.drop(index, count), Motion.calm(), label = "drop")
     val depth = (index + 1f) / count
     val risen = remember { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(Unit) { delay(140L + index * 60); risen.animateTo(1f, Motion.pop()) }
@@ -257,7 +262,7 @@ private fun WalletCard(card: Subscription, index: Int, count: Int, width: Dp, le
     val gone by animateFloatAsState(if (deck.leaving == card.id) 0f else 1f, tween(180), label = "leaving")
     val key = Wallet.key(card.id)
     Box(
-        Modifier.clearAndSetSemantics { }.offset(Wallet.slide(index, count, width), Wallet.drop(index, count))
+        Modifier.clearAndSetSemantics { }.offset { IntOffset(slide.roundToPx(), drop.roundToPx()) }
             // Moved only while drawing: whoever asks where the card is gets its place in the wallet.
             .drawWithContent {
                 if (key in deck.hidden) return@drawWithContent
