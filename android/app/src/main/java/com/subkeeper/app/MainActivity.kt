@@ -21,11 +21,14 @@ import com.subkeeper.app.ui.glass.OverlayHost
 import com.subkeeper.app.ui.home.HomeScreen
 
 class MainActivity : ComponentActivity() {
+    private var isLaunchScreenGone by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The opening begins with the very same picture, so the system's launch screen may vanish without a fade.
         installSplashScreen().setOnExitAnimationListener {
             it.remove()
             colorBars()
+            isLaunchScreenGone = true
         }
         enableEdgeToEdge()
         // Let content show through behind a three-button navigation bar too, as the glass bar floats above it.
@@ -35,7 +38,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var opens by rememberSaveable { mutableStateOf(savedInstanceState == null) }
             LaunchedEffect(Unit) { Rates.refresh() }
-            SubKeeperTheme { OverlayHost { HomeScreen(opens) { opens = false } } }
+            SubKeeperTheme { OverlayHost { HomeScreen(opens, { isLaunchScreenGone }) { opens = false } } }
         }
     }
 

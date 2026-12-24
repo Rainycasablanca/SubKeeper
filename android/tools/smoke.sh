@@ -93,11 +93,9 @@ tap "添加订阅" 0 2; shot 14-catalog
 tap "搜索服务.*" 0 1; adb shell input text "platinum"; sleep 2; shot 15-search
 adb shell input keyevent BACK; sleep 1
 tap "American Express Platinum.*" 0 3
-tap "名称" 0 2; shot 16-typing
-adb shell input keyevent BACK; sleep 1
-film 5-new-card 12; tap "添加" 0 6; cut
-shot 17-new-card
-adb shell input keyevent BACK; sleep 1
+shot 16-new-card
+film 5-new-card 16; tap "添加" 0 8; cut
+shot 17-in-the-wallet
 
 tap "订阅" 0 2
 read -r x y rest <<< "$(find "健身房月卡.*")"

@@ -171,7 +171,7 @@ private val Gap = 14.dp
 private fun Shelf(charges: List<Charge>, today: LocalDate, width: Dp, modifier: Modifier, open: (Subscription, String) -> Unit) {
     val deck = LocalDeck.current
     val scroll = rememberLazyListState()
-    val tilt = rememberTilt(!deck.isCovered)
+    val tilt = rememberTilt(deck.isRevealed && !deck.isCovered)
     val popped = remember { Animatable(1f) }
     // One or two payments fill the row. With more, the edge of the third shows that there is something to swipe to.
     val tileWidth = when (charges.size) {

@@ -102,7 +102,7 @@ private class Shown(val id: Int, val tab: HomeTab) { val out = Animatable(0f) }
 
 /** One screen with three pages, a glass bar below and everything that travels above them. */
 @Composable
-fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
+fun HomeScreen(opens: Boolean, isLaunchScreenGone: () -> Boolean = { true }, onOpened: () -> Unit) {
     val deck = remember { Deck().apply { isRevealed = !opens } }
     val scope = rememberCoroutineScope()
     val overlays = LocalOverlays.current
@@ -291,7 +291,7 @@ fun HomeScreen(opens: Boolean, onOpened: () -> Unit) {
                         )
                     }
                 }
-                if (isOpening) Opening(list, today, stage, onReveal = { deck.isRevealed = true }) { isOpening = false; onOpened() }
+                if (isOpening) Opening(list, today, stage, isLaunchScreenGone, onReveal = { deck.isRevealed = true }) { isOpening = false; onOpened() }
             }
             SheetHost(sheet)
             Toast(toast) { toast = null }

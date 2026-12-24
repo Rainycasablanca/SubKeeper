@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +60,9 @@ import com.subkeeper.app.ui.rememberTilt
 import com.subkeeper.app.util.L10n.t
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
@@ -72,7 +75,7 @@ private class Piece(val subscription: Subscription, val size: Dp, val angle: Flo
  * your own subscriptions burst out of it, and each one flies to its place on the page.
  */
 @Composable
-fun Opening(list: List<Subscription>, today: LocalDate, bounds: Rect, onReveal: () -> Unit, onFinish: () -> Unit) {
+fun Opening(list: List<Subscription>, today: LocalDate, bounds: Rect, isLaunchScreenGone: () -> Boolean, onReveal: () -> Unit, onFinish: () -> Unit) {
     val deck = LocalDeck.current
     val reduceMotion = LocalReduceMotion.current
     val haptics = rememberHaptics()
@@ -84,16 +87,18 @@ fun Opening(list: List<Subscription>, today: LocalDate, bounds: Rect, onReveal: 
     val gone = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
+        deck.hidden = pieces.map { it.key }.toSet()
+        // The system's launch screen hands over first. A slow phone that is already busy animating would keep it waiting
+        // for too long, and the window would get stuck halfway.
+        withTimeoutOrNull(1500) { snapshotFlow { isLaunchScreenGone() }.first { it } }
         if (reduceMotion) {
             onReveal()
             gone.animateTo(1f, tween(300))
             onFinish()
             return@LaunchedEffect
         }
-        deck.hidden = pieces.map { it.key }.toSet()
-        // Until the system's launch screen has let go.
         withFrameNanos { }
-        delay(140)
+        delay(100)
         launch {
             squash.animateTo(0.88f, tween(140)); squash.animateTo(1.08f, tween(180)); squash.animateTo(1f, tween(200))
         }
@@ -219,10 +224,10 @@ private val logos = listOf(
 private fun LogoCloud(modifier: Modifier) {
     val deck = LocalDeck.current
     val reduceMotion = LocalReduceMotion.current
-    val tilt = rememberTilt(true)
+    val tilt = rememberTilt(deck.isRevealed)
     var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        if (reduceMotion) return@LaunchedEffect
+    LaunchedEffect(deck.isRevealed) {
+        if (reduceMotion || !deck.isRevealed) return@LaunchedEffect
         val began = withFrameNanos { it }
         while (true) withFrameNanos { time = (it - began) / 1e9f }
     }
