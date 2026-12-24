@@ -142,6 +142,11 @@ final class Touch: XCTestCase {
         picture("back-in-the-wallet", after: 1.8)
         XCTAssertFalse(button("编辑").exists)
 
+        point(110, list.minY - 40).press(forDuration: 1.2)
+        picture("menu-on-a-card", after: 0.8)
+        point(app.frame.midX, 80).tap()
+        wait(1)
+
         // The line below does the same.
         starting("American Express").tap()
         wait(2)
@@ -278,7 +283,7 @@ final class Touch: XCTestCase {
         _ = Self.neverWaitsForIdle
         continueAfterFailure = true
         part = name
-        app.launchArguments = ["-appLanguage", "zh-Hans", "-seedSampleData", "YES", "-skipSplash", "YES", "-themeColor", "#007AFF"]
+        app.launchArguments = ["-appLanguage", "zh-Hans", "-seedSampleData", "YES", "-skipSplash", "YES"]
         app.launch()
         XCTAssert(button("添加订阅").waitForExistence(timeout: 90), "the app doesn't come up")
         wait(3)

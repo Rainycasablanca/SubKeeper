@@ -180,16 +180,21 @@ struct HomeView: View {
         let isCard = !subscription.isPaused && BrandLogo.cardImage(for: subscription.icon) != nil
         let place: HomeTab = isCard ? .subscriptions : .overview
         if !isCard { deck.justAdded = subscription.id } else if !reduceMotion { deck.lifted = subscription.id }
+        let price = Money.format(subscription.price, code: subscription.currencyCode)
+        let message = IslandMessage(icon: subscription.icon, colorHex: subscription.colorHex,
+                                    title: L10n.t("已添加，\(price)", "Added, \(price)"), text: subscription.name)
         Task {
             await Theme.pause(0.42)
             if tab == place { deck.scrollToTop() } else { withAnimation(.easeIn(duration: 0.2)) { tab = place } }
-            let price = Money.format(subscription.price, code: subscription.currencyCode)
-            toast = IslandMessage(icon: subscription.icon, colorHex: subscription.colorHex,
-                                  title: L10n.t("已添加，\(price)", "Added, \(price)"), text: subscription.name)
-            guard deck.lifted == subscription.id else { return }
-            // It hovers above the others for a moment, then slips in.
-            await Theme.pause(0.8)
-            withAnimation(Theme.Motion.flow) { deck.lifted = nil }
+            if deck.lifted == subscription.id {
+                // It hovers above the others for a moment, then slips in. Only after that comes the confirmation.
+                await Theme.pause(0.8)
+                withAnimation(Theme.Motion.flow) { deck.lifted = nil }
+                await Theme.pause(0.3)
+            }
+            toast = message
+            await Theme.pause(2)
+            if deck.justAdded == subscription.id { deck.justAdded = nil }
         }
     }
 
@@ -282,7 +287,8 @@ struct HomeView: View {
             context.insert(added)
             didAdd(added)
         }
-        await Theme.pause(2.6)
+        // The card slips in, the confirmation comes and goes.
+        await Theme.pause(4.6)
     }
     #endif
 }

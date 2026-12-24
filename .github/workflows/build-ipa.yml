@@ -2,7 +2,7 @@ name: Build IPA
 
 on:
   push:
-    # design/** only takes screenshots, so a UI draft can be reviewed without publishing anything.
+    # design/** takes screenshots and packages, so a UI draft can be reviewed without publishing anything.
     branches: [main, "design/**"]
     # Android-only changes don't need a macOS build.
     paths-ignore: ["android/**", ".github/workflows/build-apk.yml"]
@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   build:
-    if: ${{ !startsWith(github.ref, 'refs/heads/design/') }}
+    # A draft is packaged too, but not published, unless it is marked [check] or [touch].
+    if: ${{ !startsWith(github.ref, 'refs/heads/design/') || !(contains(github.event.head_commit.message, '[check]') || contains(github.event.head_commit.message, '[touch]')) }}
     # Intel runners: slower, but the arm64 pool behind macos-latest often has no machine free.
     runs-on: macos-15-intel
     timeout-minutes: 60
@@ -160,7 +161,7 @@ jobs:
             rm -f "$DATA/tmp/ready"
             # The sample data is there already, so the opening has logos to show.
             xcrun simctl launch "$UDID" com.subkeeper.app $ZH -openScreen demo -slowmo "$speed" "$@"
-            for _ in $(seq 1500); do [ -e "$DATA/tmp/ready" ] && break; sleep 1; done
+            for _ in $(seq 2100); do [ -e "$DATA/tmp/ready" ] && break; sleep 1; done
             [ -e "$DATA/tmp/ready" ] || echo "::warning::the demo did not finish"
             xcrun simctl terminate "$UDID" com.subkeeper.app || true
           }
@@ -188,6 +189,17 @@ jobs:
             shot warmup $ZH; rm -f shots/warmup.png
             for mode in overview calendar subscriptions; do shot "small-$mode" $ZH -mode $mode; done
             for screen in card add new; do shot "small-$screen" $ZH -openScreen $screen; done
+            # And on the system before Liquid Glass, if this machine has one.
+            OLD=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and ".iOS-1" in x["identifier"]]; print(max(r, default=""))')
+            if [ -n "$OLD" ]; then
+              xcrun simctl shutdown "$UDID" || true
+              UDID=$(xcrun simctl create old "iPhone 16" "$OLD")
+              xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+              xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/SubKeeper.app
+              shot warmup $ZH; rm -f shots/warmup.png
+              for mode in overview calendar subscriptions; do shot "old-$mode" $ZH -mode $mode; done
+              for screen in card add new settings; do shot "old-$screen" $ZH -openScreen $screen; done
+            fi
             ;;
           dark)
             xcrun simctl ui "$UDID" appearance dark
@@ -208,7 +220,7 @@ jobs:
           motion)
             xcrun simctl ui "$UDID" appearance light
             shot warmup $ZH; rm -f shots/warmup.png
-            film 24 -recordFrames YES
+            film 36 -recordFrames YES
             cp -R "$DATA/tmp/frames" shots/frames
             ;;
           touch)

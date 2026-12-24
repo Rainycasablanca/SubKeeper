@@ -162,7 +162,7 @@ private struct UpcomingShelf: View {
     let open: (Subscription, String) -> Void
     @Environment(Deck.self) private var deck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var popped: UUID?
+    @State private var popped: String?
     @State private var tilt = TiltSource()
 
     private static let gap: CGFloat = 14
@@ -184,7 +184,7 @@ private struct UpcomingShelf: View {
                         // A weekly payment appears several times; only the first one is the icon that travels.
                         let isFirst = charges.firstIndex { $0.subscription.id == charge.subscription.id } == index
                         ShelfTile(charge: charge, key: isFirst ? HomeTab.overview.key(charge.subscription.id) : "shelf|\(charge.id)", width: tileWidth, tilt: index < 6 ? tilt : nil, open: open)
-                            .scaleEffect(popped == charge.subscription.id ? 1.05 : 1)
+                            .scaleEffect(popped == charge.id ? 1.05 : 1)
                             .id(charge.id)
                             .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                                 content
@@ -200,29 +200,28 @@ private struct UpcomingShelf: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .scrollClipDisabled()
-            .onChange(of: deck.justAdded) { _, added in show(added, scroller) }
-            .onAppear {
-                show(deck.justAdded, scroller)
-                if !reduceMotion { tilt.start() }
-            }
+            .task(id: arrival) { await welcome(arrival, scroller) }
+            .onAppear { if !reduceMotion { tilt.start() } }
             .onDisappear { tilt.stop() }
         }
     }
 
+    /// The tile of the subscription that was just added, as soon as there is one.
+    private var arrival: String? {
+        guard let added = deck.justAdded else { return nil }
+        return charges.first { $0.subscription.id == added }?.id
+    }
+
     /// Brings a new subscription into view and gives it a small bounce.
-    private func show(_ id: UUID?, _ scroller: ScrollViewProxy) {
+    private func welcome(_ id: String?, _ scroller: ScrollViewProxy) async {
         guard let id else { return }
-        Task {
-            await Theme.pause(0.56)
-            if let charge = charges.first(where: { $0.subscription.id == id }) {
-                withAnimation(Theme.Motion.calm) { scroller.scrollTo(charge.id, anchor: .center) }
-                await Theme.pause(0.32)
-                withAnimation(Theme.Motion.pop) { popped = id }
-                await Theme.pause(0.18)
-                withAnimation(Theme.Motion.pop) { popped = nil }
-            }
-            deck.justAdded = nil
-        }
+        // First the sheet has to be out of the way.
+        await Theme.pause(0.56)
+        withAnimation(Theme.Motion.calm) { scroller.scrollTo(id, anchor: .center) }
+        await Theme.pause(0.36)
+        withAnimation(Theme.Motion.pop) { popped = id }
+        await Theme.pause(0.18)
+        withAnimation(Theme.Motion.pop) { popped = nil }
     }
 }
 

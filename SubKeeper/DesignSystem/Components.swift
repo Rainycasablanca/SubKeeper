@@ -272,6 +272,9 @@ struct PageScroll<Content: View>: View {
                     Theme.page.ignoresSafeArea(edges: .top).frame(height: 0)
                     LinearGradient(colors: [Theme.page, Theme.page.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10)
                 }
+                // Out of the way of a card on its way out of the wallet, or it would cut off the card's top.
+                .opacity(deck.lifted == nil ? 1 : 0)
+                .animation(deck.lifted == nil ? .easeIn(duration: 0.25).delay(0.15) : .easeOut(duration: 0.08), value: deck.lifted)
                 .allowsHitTesting(false)
             }
             .onChange(of: deck.topCalls) { withAnimation(Theme.Motion.calm) { scroller.scrollTo("page", anchor: .top) } }
