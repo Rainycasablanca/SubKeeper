@@ -52,7 +52,7 @@ xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper \
 
 ## 安卓版
 
-`android/` 是用 Kotlin + Jetpack Compose 写的安卓版（最低支持 Android 8.0），界面、动效和功能都和 iOS 版一致：三个页面、卡包、会跟着手机倾斜反光的卡片、开屏归位、从加号里长出来的添加页。返回手势在 Android 14 及以上会带着图标一起走。
+`android/` 是用 Kotlin + Jetpack Compose 写的安卓版（最低支持 Android 8.0），界面、动效和功能都和 iOS 版一致：三个页面、卡包、会跟着手机倾斜反光的卡片、开屏归位、从加号里长出来的添加页。从屏幕边缘滑动返回时，图标会一直跟着手指（Android 15 及以上）。
 
 它的液态玻璃效果是自己写的（`ui/glass/`，没有用第三方库）：实时采样玻璃后面的画面，做模糊、边缘折射和高光。Android 13 及以上是完整效果，Android 12 只有模糊，更早的系统显示为半透明底色。数字和英文用开源字体 Inter（许可见 `android/licenses/`），中文用手机自带字体。
 

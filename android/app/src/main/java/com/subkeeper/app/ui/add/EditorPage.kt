@@ -148,12 +148,13 @@ fun EditorPage(draft: Draft, existing: Subscription?, cancel: () -> Unit, onFini
                     }
                     ToggleRow(t("免费试用中", "Free trial"), draft.isTrial) { draft.isTrial = it }
                     val title = if (draft.isTrial) t("试用结束日", "Trial ends") else t("首次扣费日", "First payment")
-                    FormRow {
+                    fun pickDate() {
+                        focus.clearFocus()
+                        overlays.panel(title) { close -> DatePanel(draft.startDate, today) { draft.startDate = it; close() } }
+                    }
+                    FormRow(onClick = ::pickDate) {
                         RowTitle(title)
-                        ValueCapsule(DateText.numeric(draft.startDate), title) {
-                            focus.clearFocus()
-                            overlays.panel(title) { close -> DatePanel(draft.startDate, today) { draft.startDate = it; close() } }
-                        }
+                        ValueCapsule(DateText.numeric(draft.startDate), title, ::pickDate)
                     }
                 }
                 FormSection {

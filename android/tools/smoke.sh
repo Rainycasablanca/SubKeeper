@@ -31,6 +31,12 @@ cut() { wait $FILMING 2>/dev/null; sleep 1; adb pull "/sdcard/$FILM.mp4" "$OUT/$
 
 adb install -r "$APK" || exit 1
 adb logcat -c
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+# Opening an app is animated by the launcher. When that hangs, the app's window stays where it was just then.
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+# Android 14 only tells apps how far a swipe back has come when this is on. From Android 15 on it always does.
+adb shell settings put global enable_back_animation 1
 adb shell cmd locale set-app-locales $PKG --locales zh-CN 2>/dev/null
 # The emulator's own launcher tends to hang on these machines. Its "isn't responding" box would swallow every touch.
 adb shell settings put global hide_error_dialogs 1
@@ -39,7 +45,7 @@ adb shell settings put secure show_first_crash_dialog 0
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural 2>/dev/null; sleep 20
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 
-film 0-first-launch 8; adb shell am start -W -n $PKG/.MainActivity; cut
+film 0-first-launch 16; adb shell am start -W -n $PKG/.MainActivity; cut
 shot 01-empty
 tap "设置"; shot 02-settings
 tap "载入示例数据" 0 1
@@ -48,7 +54,7 @@ tap "完成" 0 3
 shot 03-overview
 
 adb shell am force-stop $PKG; sleep 1
-film 1-opening 8; adb shell am start -W -n $PKG/.MainActivity; cut
+film 1-opening 20; adb shell am start -W -n $PKG/.MainActivity; cut
 
 film 2-pages 14
 tap "日历" 0 1; tap "下个月" 0 1; tap "订阅" 0 1
@@ -72,7 +78,7 @@ adb shell input motionevent MOVE $((W*55/100)) $Y; adb shell input motionevent U
 tap "总览" 0 2
 tap "iCloud\\+ 200GB.*" 0 3; shot 09-detail
 tap "编辑" 0 3; shot 10-edit
-tap "首次扣费日.*" 0 2; shot 11-date
+tap "首次扣费日" 0 2; shot 11-date
 tap "完成" 0 2
 tap "保存" 0 3; shot 12-saved
 adb shell input keyevent BACK; sleep 2

@@ -118,12 +118,11 @@ fun SettingsPage(close: () -> Unit) {
                             else context.startActivity(Intent(SystemSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SystemSettings.EXTRA_APP_PACKAGE, context.packageName))
                         }.heightIn(min = 38.dp), Alignment.Center) { Label(if (hasAsked) t("去系统设置开启", "Open Settings") else t("开启", "Turn on"), Type.body, color = palette.accent) }
                     }
-                    FormRow(inset = 60.dp) {
-                        val title = t("提醒时间", "Reminder time")
+                    val title = t("提醒时间", "Reminder time")
+                    fun pickTime() = overlays.panel(title) { done -> TimePanel(title, Settings.reminderMinutes) { Settings.updateReminderMinutes(it); Reminders.reschedule(context); done() } }
+                    FormRow(inset = 60.dp, onClick = ::pickTime) {
                         SettingIcon(Glyphs.clock, Color(0xFF5856D6)); RowTitle(title)
-                        ValueCapsule("%02d:%02d".format(Settings.reminderMinutes / 60, Settings.reminderMinutes % 60), title) {
-                            overlays.panel(title) { done -> TimePanel(title, Settings.reminderMinutes) { Settings.updateReminderMinutes(it); Reminders.reschedule(context); done() } }
-                        }
+                        ValueCapsule("%02d:%02d".format(Settings.reminderMinutes / 60, Settings.reminderMinutes % 60), title, ::pickTime)
                     }
                     FormRow(inset = 60.dp) {
                         SettingIcon(Glyphs.calendar, Color(0xFF30B0C7)); RowTitle(t("默认提前", "Default lead"))

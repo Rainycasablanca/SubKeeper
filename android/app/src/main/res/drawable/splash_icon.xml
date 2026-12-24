@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The receipt at 135 x 155 dp on the 288 dp canvas of the system splash screen, so it fits its 192 dp circle.
-     The opening animation starts with exactly the same picture. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/launch_receipt"
-    android:insetLeft="76.5dp" android:insetRight="76.5dp"
-    android:insetTop="66.5dp" android:insetBottom="66.5dp" />
+<!-- The receipt at 135 x 155 dp in the middle of the 288 dp square of the system's launch screen. The margins are part of
+     the picture: the system draws it into a square of its own size, where margins in dp would squeeze it. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:gravity="fill" android:src="@drawable/splash_receipt" />
