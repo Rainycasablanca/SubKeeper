@@ -1,12 +1,15 @@
 package com.subkeeper.app.ui.glass
 
+import android.graphics.BlurMaskFilter
+import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,47 +17,63 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.subkeeper.app.ui.AppTheme
+import com.subkeeper.app.ui.drawsSoftShadows
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Liquid Glass for Android.
  *
- * iOS 26 draws its bars and buttons as a material that blurs what is behind it and bends it at the edges like a
- * thick lens. Android has no equivalent, so this builds one: [glassSource] records the content behind the glass into
- * a GPU layer, and [glass] draws that layer again inside its own shape through a blur, a saturation boost and a
- * refraction shader, then adds the tint and the lit rim. Both layers live on the GPU, so the glass follows
- * scrolling without copying any bitmaps.
+ * iOS 26 draws its bars and buttons as a material that softens what is behind it, bends it at the rim and catches the
+ * light there. Android has no equivalent, so this builds one: [glassSource] records the content behind the glass into a
+ * GPU layer, and [glass] draws that layer again inside its own shape, through a blur and a shader. Both layers live on
+ * the GPU, so the glass follows scrolling without copying any bitmaps.
  *
- * - Android 13+: blur, refraction and colour fringing.
- * - Android 12: blur only (runtime shaders don't exist yet).
- * - Older: a nearly opaque tint, since the system can't blur.
+ * - Android 13+: the whole material.
+ * - Android 12: the blur and its tones, without the bend (runtime shaders don't exist yet).
+ * - Older: a plain plate, since the system can't blur.
+ *
+ * How strong everything is was measured on screenshots of this app on iOS 26, where the system draws the glass. The bend
+ * follows github.com/unzoid/liquid-glass (MIT, see licenses/LiquidGlass-MIT.txt).
  */
 class Backdrop internal constructor(internal val layer: GraphicsLayer) {
     internal var coordinates: LayoutCoordinates? = null
+
+    /** Where [me] begins in the picture. */
+    internal fun offsetOf(me: LayoutCoordinates): Offset = coordinates?.takeIf { it.isAttached }?.localPositionOf(me, Offset.Zero) ?: Offset.Zero
 }
 
-private val canSample get() = Build.VERSION.SDK_INT >= 31
+internal val canSample get() = Build.VERSION.SDK_INT >= 31
+internal val canBend get() = Build.VERSION.SDK_INT >= 33
 
 @Composable
 fun rememberBackdrop(): Backdrop {
@@ -62,7 +81,7 @@ fun rememberBackdrop(): Backdrop {
     return remember(layer) { Backdrop(layer) }
 }
 
-/** Marks the content that glass elements using [backdrop] will see behind them. */
+/** Marks the content that glass elements using [backdrop] will see behind them. The glass itself must not be part of it. */
 fun Modifier.glassSource(backdrop: Backdrop): Modifier =
     if (!canSample) this
     else this
@@ -72,216 +91,352 @@ fun Modifier.glassSource(backdrop: Backdrop): Modifier =
             drawLayer(backdrop.layer)
         }
 
-/** Optical properties of a piece of glass. */
-data class GlassStyle(
-    val blur: Dp = 3.dp,
-    /** How far in from the edge the surface curves. */
-    val bevel: Dp = 14.dp,
-    /** How far the curved edge shifts the picture behind it. Above [bevel] the edge mirrors what is inside it. */
-    val refraction: Dp = 26.dp,
-    /** Separation of red and blue at the edge, 0..1. */
-    val dispersion: Float = 0.12f,
-    /** Magnification of the flat middle. */
-    val zoom: Float = 1f,
-    val saturation: Float = 1.3f,
-    val tint: Color = Color.White.copy(alpha = 0.55f),
-    val rim: Float = 1f,
+// region Material
+
+/**
+ * How glass turns what is behind it into its own tones. Brightness is squeezed into a narrow band while colour is kept,
+ * so text stays readable on it and the page behind it stays recognizable.
+ */
+class Tone private constructor(
+    /** Brightness becomes lift + luma × (gain − curve × luma). */
+    val lift: Float, val gain: Float, val curve: Float, val saturation: Float,
+    /** How much of white there is on the outermost point of the rim. */
+    val rim: Float,
 ) {
+    /** What the glass looks like on a page of a single colour. */
+    fun over(page: Color): Color {
+        val luma = 0.2126f * page.red + 0.7152f * page.green + 0.0722f * page.blue
+        val light = lift + luma * (gain - curve * luma)
+        val rgb = listOf(page.red, page.green, page.blue)
+        // The stronger a colour, the less of it.
+        val strong = ((rgb.max() - rgb.min() - 0.12f) / 0.6f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+        val parts = rgb.map { (it - luma) * saturation * (1 - 0.38f * strong) }
+        val room = minOf(1f, (1 - light) / parts.max().coerceAtLeast(1e-4f), light / -parts.min().coerceAtMost(-1e-4f)) * 0.3f + 0.7f
+        fun part(i: Int) = (light + parts[i] * room).coerceIn(0f, 1f)
+        return Color(part(0), part(1), part(2))
+    }
+
     companion object {
-        /** Bars and buttons. */
-        @Composable
-        fun regular() = GlassStyle(tint = if (isSystemInDarkTheme()) Color(0xFF1C1C1E).copy(alpha = 0.60f) else Color.White.copy(alpha = 0.68f))
+        /** iOS: page 245 becomes 251, gray 230 becomes 248, an orange icon (218, 116, 93) a pale peach (255, 233, 218). */
+        val light = Tone(0.82f, 0.27f, 0.10f, 0.85f, 1f)
+        /** iOS: black becomes 19, gray 81 becomes 55. */
+        val dark = Tone(0.0745f, 0.47f, 0.14f, 0.63f, 0.134f)
+        /** Menus are hardly brighter than the page: 245 becomes 243, a gray card at 166 becomes 231. Their rim sets them off. */
+        val lightMenu = Tone(0.80f, 0.16f, 0f, 0.80f, 1f)
+        val darkMenu = Tone(0.125f, 0.17f, 0f, 0.63f, 0.134f)
 
-        /** Menus: more frost, because text has to stay readable over anything. */
-        @Composable
-        fun menu() = GlassStyle(
-            blur = 14.dp, bevel = 20.dp, refraction = 32.dp,
-            tint = if (isSystemInDarkTheme()) Color(0xFF242426).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.70f),
-        )
-
-        /** Questions and pickers: calm enough to read and work on. */
-        @Composable
-        fun panel() = GlassStyle(
-            blur = 26.dp, bevel = 18.dp, refraction = 24.dp, dispersion = 0f,
-            tint = if (isSystemInDarkTheme()) Color(0xFF242426).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f),
-        )
-
-        /** The blur under the clock and the buttons at the top. No lens, no rim. */
-        fun edge(page: Color) = GlassStyle(blur = 12.dp, refraction = 0.dp, dispersion = 0f, saturation = 1f, tint = page.copy(alpha = 0.72f), rim = 0f)
-
-        /** The clear droplet that rides over the tab bar while it is being dragged. */
-        val droplet = GlassStyle(blur = 0.dp, bevel = 14.dp, refraction = 11.dp, dispersion = 0.04f, zoom = 1.14f, saturation = 1.1f, tint = Color.White.copy(alpha = 0.05f))
-
-        /** Coloured glass for the main action on a page. */
-        fun tinted(color: Color) = GlassStyle(tint = color.copy(alpha = 0.86f))
+        val current: Tone @Composable get() = if (AppTheme.palette.isDark) dark else light
     }
 }
 
-/**
- * Draws the element as glass over one or more [backdrops] (bottom one first).
- * [corner] defaults to a capsule.
- */
-@Composable
-fun Modifier.glass(backdrops: List<Backdrop>, style: GlassStyle, corner: Dp = Dp.Infinity): Modifier {
-    val dark = isSystemInDarkTheme()
-    val layer = rememberGraphicsLayer()
-    val effects = remember { EffectCache() }
-    val path = remember { Path() }
-    var offsets by remember { mutableStateOf(emptyList<Offset>()) }
+/** The shadow under a piece of glass: how far down, how soft (a deviation) and how strong. */
+class Cast(val y: Dp, val softness: Dp, val alpha: Float) {
+    companion object {
+        val none = Cast(0.dp, 1.dp, 0f)
+        /** Wide and faint, under everything that floats. */
+        val floating = Cast(8.dp, 17.dp, 0.07f)
+        /** Under menus and panels, which stand highest. */
+        val raised = Cast(12.dp, 26.dp, 0.14f)
+    }
+}
 
-    return this
-        .onGloballyPositioned { me ->
-            if (canSample) offsets = backdrops.map { b ->
-                b.coordinates?.takeIf { it.isAttached }?.localPositionOf(me, Offset.Zero) ?: Offset.Zero
-            }
+class GlassStyle(
+    val tone: Tone,
+    val cast: Cast,
+    /** How far the blur reaches, as a deviation. */
+    val frost: Dp,
+    /** Laid over what shows through: the more there is to read on the glass, the calmer it has to be. */
+    val veil: Color = Color.Transparent,
+    /** A haze has no rim: it neither bends nor catches light. */
+    val hasRim: Boolean = true,
+) {
+    companion object {
+        private val lightControl = GlassStyle(Tone.light, Cast.floating, 2.1.dp)
+        private val darkControl = GlassStyle(Tone.dark, Cast.floating, 2.1.dp)
+        private val lightMenu = GlassStyle(Tone.lightMenu, Cast.raised, 5.dp)
+        private val darkMenu = GlassStyle(Tone.darkMenu, Cast.raised, 5.dp)
+        private val lightPanel = GlassStyle(Tone.light, Cast.raised, 12.dp, Color.White.copy(alpha = 0.30f))
+        private val darkPanel = GlassStyle(Tone.darkMenu, Cast.raised, 12.dp, Color(0xFF1C1C1E).copy(alpha = 0.50f))
+
+        /** The tab bar, round buttons, capsules. */
+        val control: GlassStyle @Composable get() = if (AppTheme.palette.isDark) darkControl else lightControl
+        /** Menus. */
+        val menu: GlassStyle @Composable get() = if (AppTheme.palette.isDark) darkMenu else lightMenu
+        /** Questions and pickers: calm enough to read and work on. */
+        val panel: GlassStyle @Composable get() = if (AppTheme.palette.isDark) darkPanel else lightPanel
+
+        /** The blur under the clock and the buttons at the top. */
+        @Composable
+        fun haze(page: Color) = remember(page) { GlassStyle(Tone.light, Cast.none, 12.dp, page.copy(alpha = 0.72f), hasRim = false) }
+    }
+}
+
+// endregion
+// region Shape
+
+/**
+ * Apple's corners. A corner of [radius] begins to bend earlier than a circle would, by how much depends on the room its
+ * sides leave: [x] and [y] say how far it reaches along them, [exponent] how it bends, 2 being a circle. Fitted to the
+ * outlines of a menu and of a capsule on iOS 26.
+ */
+internal class Corner(size: Size, radius: Float) {
+    val x: Float
+    val y: Float
+    val exponent: Float
+
+    init {
+        val r = minOf(radius, size.minDimension / 2).coerceAtLeast(0.01f)
+        val short = minOf(1.45f * r, size.minDimension / 2)
+        val long = minOf(1.45f * r, 1.24f * short, size.maxDimension / 2)
+        x = if (size.width >= size.height) long else short
+        y = if (size.width >= size.height) short else long
+        // The middle of the corner stays where that of a circle would be.
+        exponent = (-ln(2f) / ln(1 - 0.29289f * r / sqrt(x * y)))
+    }
+
+    /** The whole outline, beginning at [at]. */
+    fun path(size: Size, at: Offset = Offset.Zero) = Path().apply {
+        val steps = 20
+        // One quarter: from the side at the right to the side at the top, measured from the middle of the corner.
+        val bend = List(steps + 1) { i ->
+            val angle = i * PI.toFloat() / 2 / steps
+            Offset(x * cos(angle).coerceAtLeast(0f).pow(2 / exponent), y * sin(angle).coerceAtLeast(0f).pow(2 / exponent))
         }
-        .drawWithContent {
-            if (size.minDimension > 0f) {
-                val radius = minOf(corner.takeIf { it != Dp.Infinity }?.toPx() ?: Float.MAX_VALUE, size.minDimension / 2)
-                path.rewind()
-                path.addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius)))
-                if (canSample && offsets.size == backdrops.size) {
-                    // Record a little beyond the shape so the blur has real pixels to pull in at the edge.
-                    val pad = ceil((style.blur * 2).toPx() + 2f)
-                    layer.record(IntSize(ceil(size.width + pad * 2).toInt(), ceil(size.height + pad * 2).toInt())) {
-                        backdrops.forEachIndexed { i, b -> translate(pad - offsets[i].x, pad - offsets[i].y) { drawLayer(b.layer) } }
-                    }
-                    layer.renderEffect = effects.get(this, style, size, radius, pad)
-                    clipPath(path) { translate(-pad, -pad) { drawLayer(layer) } }
-                    drawPath(path, style.tint)
-                } else {
-                    drawPath(path, style.tint.copy(alpha = maxOf(style.tint.alpha, 0.94f)))
+        val right = at.x + size.width - x; val left = at.x + x; val top = at.y + y; val bottom = at.y + size.height - y
+        bend.forEachIndexed { i, p -> if (i == 0) moveTo(right + p.x, top - p.y) else lineTo(right + p.x, top - p.y) }
+        for (p in bend.asReversed()) lineTo(left - p.x, top - p.y)
+        for (p in bend) lineTo(left - p.x, bottom + p.y)
+        for (p in bend.asReversed()) lineTo(right + p.x, bottom + p.y)
+        close()
+    }
+}
+
+/** The outline of glass at [rect]. [corner] defaults to a capsule. */
+internal fun glassPath(rect: Rect, corner: Float = Float.MAX_VALUE) = Corner(rect.size, corner).path(rect.size, rect.topLeft)
+
+/** The way out at a point (xy) and how far out it is (z, negative inside), all in the unit of the sizes given. */
+internal const val FIELD = """
+    float3 field(float2 p, float2 h, float3 corner) {
+        float2 side = float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+        float2 q = abs(p) - h + corner.xy;
+        if (q.x <= 0.0 || q.y <= 0.0) {
+            float2 d = abs(p) - h;
+            return d.x > d.y ? float3(side.x, 0.0, d.x) : float3(0.0, side.y, d.y);
+        }
+        float2 m = q / corner.xy;
+        float e = pow(pow(m.x, corner.z) + pow(m.y, corner.z), 1.0 / corner.z);
+        float2 slope = pow(m / e, float2(corner.z - 1.0)) / corner.xy;
+        float steep = length(slope);
+        return float3(side * slope / steep, (e - 1.0) / steep);
+    }
+"""
+
+// endregion
+// region Painting
+
+/** Draws one piece of glass, wherever and in whatever size it is asked for. Keeps what is costly to make until it has to change. */
+class GlassPainter internal constructor(private val layer: GraphicsLayer) {
+    private var made: Any? = null
+    private var brush: Brush? = null
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var outline = Path()
+
+    /**
+     * Glass at [rect] over [sources], the lowest first. [offsets] say where this scope begins in each of them.
+     * [corner] is limited to a capsule. [presence] fades all of it.
+     */
+    fun draw(scope: DrawScope, style: GlassStyle, sources: List<Backdrop>, offsets: List<Offset>, rect: Rect, corner: Float, presence: Float = 1f) = with(scope) {
+        if (rect.width < 1f || rect.height < 1f || presence <= 0f) return@with
+        val radius = minOf(corner, rect.minDimension / 2)
+        val sees = canSample && sources.isNotEmpty() && offsets.size == sources.size
+        val softness = style.frost.toPx()
+        // Room for the blur to gather from, or it would run out of picture at the edge.
+        val pad = if (sees) ceil(softness * 2.5f) else ceil(2 * density)
+        val isNew = renew(listOf(rect.size, radius, style, density, sees))
+        if (isNew) outline = Corner(rect.size, radius).path(rect.size)
+        if (style.cast.alpha > 0f) cast(style.cast, rect, radius, presence, isNew)
+        when {
+            !sees -> plate(style, null, rect, presence)
+            !style.hasRim || canBend -> {
+                picture(sources, offsets, rect, pad)
+                if (isNew) {
+                    val blur = softened(softness)
+                    layer.renderEffect = (if (style.hasRim) RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens(style, rect.size, radius, pad, density), "page"), blur) else blur).asComposeRenderEffect()
                 }
-                drawRim(path, style.rim, dark)
+                layer.alpha = presence
+                if (style.hasRim) translate(rect.left - pad, rect.top - pad) { drawLayer(layer) }
+                else translate(rect.left, rect.top) {
+                    clipPath(outline) { translate(-pad, -pad) { drawLayer(layer) } }
+                    drawPath(outline, style.veil, presence)
+                }
             }
-            drawContent()
+            else -> {
+                picture(sources, offsets, rect, pad)
+                if (isNew) layer.renderEffect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(style.tone.colorMatrix()), softened(softness)).asComposeRenderEffect()
+                layer.alpha = presence
+                translate(rect.left, rect.top) {
+                    clipPath(outline) { translate(-pad, -pad) { drawLayer(layer) } }
+                    drawPath(outline, style.veil, presence)
+                    rim(style.tone, presence)
+                }
+            }
         }
+    }
+
+    /** The same glass on a page of a single colour, where there is nothing behind it to bend. */
+    fun drawOn(scope: DrawScope, style: GlassStyle, page: Color, rect: Rect, corner: Float) = with(scope) {
+        if (rect.width < 1f || rect.height < 1f) return@with
+        val radius = minOf(corner, rect.minDimension / 2)
+        val isNew = renew(listOf(rect.size, radius, style, density, page))
+        if (isNew) outline = Corner(rect.size, radius).path(rect.size)
+        if (style.cast.alpha > 0f) cast(style.cast, rect, radius, 1f, isNew)
+        if (!canBend) return@with plate(style, page, rect, 1f)
+        val pad = ceil(2 * density)
+        if (isNew) {
+            val colour = page.toArgb()
+            val shader = lens(style, rect.size, radius, pad, density)
+            shader.setInputShader("page", LinearGradient(0f, 0f, 1f, 0f, colour, colour, Shader.TileMode.CLAMP))
+            brush = ShaderBrush(shader)
+        }
+        translate(rect.left - pad, rect.top - pad) { drawRect(brush!!, size = Size(rect.width + pad * 2, rect.height + pad * 2)) }
+    }
+
+    /** Whatever is drawn in the shape last drawn, such as the light of a press. */
+    fun inside(scope: DrawScope, at: Offset, block: DrawScope.() -> Unit) = with(scope) { translate(at.x, at.y) { clipPath(outline, block = block) } }
+
+    private fun renew(key: Any): Boolean = (made != key).also { made = key }
+
+    private fun DrawScope.picture(sources: List<Backdrop>, offsets: List<Offset>, rect: Rect, pad: Float) =
+        layer.record(IntSize(ceil(rect.width + pad * 2).toInt(), ceil(rect.height + pad * 2).toInt())) {
+            sources.forEachIndexed { i, source -> translate(pad - offsets[i].x - rect.left, pad - offsets[i].y - rect.top) { drawLayer(source.layer) } }
+        }
+
+    private fun DrawScope.cast(cast: Cast, rect: Rect, radius: Float, presence: Float, isNew: Boolean) {
+        if (!drawsSoftShadows) return
+        if (isNew) shadow.maskFilter = BlurMaskFilter(radiusOf(cast.softness.toPx()), BlurMaskFilter.Blur.NORMAL)
+        shadow.color = Color.Black.copy(alpha = cast.alpha * presence.coerceIn(0f, 1f)).toArgb()
+        val drop = cast.y.toPx()
+        drawIntoCanvas { it.nativeCanvas.drawRoundRect(rect.left, rect.top + drop, rect.right, rect.bottom + drop, radius, radius, shadow) }
+    }
+
+    /** No blur: a solid plate. See-through without a blur, words would lie on words. */
+    private fun DrawScope.plate(style: GlassStyle, page: Color?, rect: Rect, presence: Float) = translate(rect.left, rect.top) {
+        if (style.hasRim) {
+            drawPath(outline, page?.let { style.tone.over(it) } ?: if (style.tone.lift < 0.5f) Color(0xFF242426) else Color(0xFFFAFAFB), presence)
+            rim(style.tone, presence)
+        } else drawPath(outline, style.veil.copy(alpha = 0.94f), presence)
+    }
+
+    private fun DrawScope.rim(tone: Tone, presence: Float) = clipPath(outline) {
+        drawPath(outline, Color.White.copy(alpha = (0.9f * tone.rim * presence).coerceIn(0f, 1f)), style = Stroke(1.5f * density))
+    }
 }
 
 @Composable
-fun Modifier.glass(backdrop: Backdrop, style: GlassStyle = GlassStyle.regular(), corner: Dp = Dp.Infinity): Modifier =
-    glass(remember(backdrop) { listOf(backdrop) }, style, corner)
+fun rememberGlassPainter(): GlassPainter {
+    val layer = rememberGraphicsLayer()
+    return remember(layer) { GlassPainter(layer) }
+}
 
-/** The same drop of glass on a plain page, where there is nothing behind it to bend. */
+/** Android's blurs take a radius, not a deviation. */
+internal fun radiusOf(deviation: Float) = maxOf(0.1f, (deviation - 0.5f) / 0.57735f)
+
+@RequiresApi(31)
+private fun softened(deviation: Float): RenderEffect = radiusOf(deviation).let { RenderEffect.createBlurEffect(it, it, Shader.TileMode.CLAMP) }
+
+/** The same tones as one colour matrix, for Android 12. */
+private fun Tone.colorMatrix(): ColorMatrix {
+    val slope = gain - curve
+    val colour = saturation * 0.8f
+    val luma = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
+    return ColorMatrix(FloatArray(20) { i ->
+        val row = i / 5
+        when (val column = i % 5) {
+            4 -> if (row < 3) lift * 255 else 0f
+            3 -> if (row == 3) 1f else 0f
+            else -> if (row == 3) 0f else luma[column] * (slope - colour) + if (row == column) colour else 0f
+        }
+    })
+}
+
+@RequiresApi(33)
+private fun lens(style: GlassStyle, size: Size, radius: Float, pad: Float, density: Float) = RuntimeShader(GLASS).apply {
+    val tone = style.tone
+    val corner = Corner(size, radius)
+    setFloatUniform("size", size.width, size.height)
+    setFloatUniform("pad", pad)
+    setFloatUniform("corner", corner.x, corner.y, corner.exponent)
+    setFloatUniform("dp", density)
+    setFloatUniform("tone", tone.lift, tone.gain, tone.curve, tone.saturation)
+    setFloatUniform("rim", tone.rim)
+    setFloatUniform("veil", style.veil.red, style.veil.green, style.veil.blue, style.veil.alpha)
+}
+
+private const val GLASS = """
+    uniform shader page;
+    uniform float2 size;
+    uniform float pad;
+    uniform float3 corner;
+    uniform float dp;
+    uniform float4 tone;
+    uniform float rim;
+    uniform float4 veil;
+$FIELD
+    half4 main(float2 at) {
+        float2 h = size * 0.5;
+        float3 f = field(at - pad - h, h, corner);
+
+        // The bend. At the very rim the glass shows what lies far inside it, a quarter of its height further in nothing has moved.
+        float within = max(-f.z, 0.0);
+        float shorter = min(size.x, size.y);
+        float t = clamp(within / min(20.0 * dp, 0.25 * shorter), 0.0, 1.0);
+        float pull = min(0.71 * shorter, 60.0 * dp) * (1.0 - sqrt(t * (2.0 - t)));
+        float3 c = page.eval(at - f.xy * pull).rgb;
+
+        // The tones. Where there is no room for all of a colour some of it is cut off, as on iOS, and the rest gets paler.
+        float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+        float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+        float lit = tone.x + l * (tone.y - tone.z * l);
+        float3 hue = (c - l) * tone.w * (1.0 - 0.38 * smoothstep(0.12, 0.72, chroma));
+        float room = min(1.0, min((1.0 - lit) / max(max(hue.r, max(hue.g, hue.b)), 1e-4), lit / max(-min(hue.r, min(hue.g, hue.b)), 1e-4)));
+        c = mix(clamp(lit + hue * mix(1.0, room, 0.3), 0.0, 1.0), veil.rgb, veil.a);
+
+        // The light on the rim: a line of white, all the way round.
+        float depth = within / dp;
+        c = mix(c, float3(1.0), rim * (1.0 - depth / 1.45) * (1.0 - smoothstep(0.95, 1.15, depth)));
+
+        float cover = 1.0 - smoothstep(-0.7, 0.7, f.z);
+        return half4(half3(c * cover), cover);
+    }
+"""
+
+// endregion
+// region Modifiers
+
+/** Draws the element as glass over one or more [backdrops] (bottom one first). [corner] defaults to a capsule. */
 @Composable
-fun Modifier.plate(tint: Color, corner: Dp = Dp.Infinity): Modifier {
-    val dark = isSystemInDarkTheme()
-    val path = remember { Path() }
-    return drawWithContent {
-        val radius = minOf(corner.takeIf { it != Dp.Infinity }?.toPx() ?: Float.MAX_VALUE, size.minDimension / 2)
-        path.rewind()
-        path.addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius)))
-        drawPath(path, tint)
-        drawRim(path, if (dark) 0.8f else 0.45f, dark)
+fun Modifier.glass(backdrops: List<Backdrop>, style: GlassStyle, corner: Dp = Dp.Infinity): Modifier {
+    val painter = rememberGlassPainter()
+    var offsets by remember { mutableStateOf(emptyList<Offset>()) }
+    return onGloballyPositioned { me -> if (canSample) offsets = backdrops.map { it.offsetOf(me) } }.drawWithContent {
+        painter.draw(this, style, backdrops, offsets, Rect(Offset.Zero, size), corner.inPixels(this))
         drawContent()
     }
 }
 
-/** Light catching the rim: brightest at the top left, a weaker bounce at the bottom right. */
-private fun DrawScope.drawRim(path: Path, strength: Float, dark: Boolean) {
-    val w = 1.dp.toPx()
-    val peak = if (dark) 0.42f else 0.95f
-    clipPath(path) {
-        // A faint dark edge keeps light glass visible on a light page.
-        drawPath(path, Color.Black.copy(alpha = (if (dark) 0.30f else 0.05f) * strength), style = Stroke(w * 2.5f))
-        drawPath(
-            path,
-            Brush.linearGradient(
-                0f to Color.White.copy(alpha = peak * strength),
-                0.35f to Color.White.copy(alpha = peak * 0.25f * strength),
-                0.65f to Color.White.copy(alpha = peak * 0.15f * strength),
-                1f to Color.White.copy(alpha = peak * 0.7f * strength),
-                start = Offset.Zero, end = Offset(size.width, size.height),
-            ),
-            style = Stroke(w * 2f), blendMode = if (dark) BlendMode.Plus else BlendMode.SrcOver,
-        )
+@Composable
+fun Modifier.glass(backdrop: Backdrop, style: GlassStyle, corner: Dp = Dp.Infinity): Modifier = glass(remember(backdrop) { listOf(backdrop) }, style, corner)
+
+/** The same drop of glass on a plain [page]. */
+@Composable
+fun Modifier.glassOn(page: Color, style: GlassStyle, corner: Dp = Dp.Infinity): Modifier {
+    val painter = rememberGlassPainter()
+    return drawWithContent {
+        painter.drawOn(this, style, page, Rect(Offset.Zero, size), corner.inPixels(this))
+        drawContent()
     }
 }
 
-/** Render effects are immutable, so rebuild only when the size or style changes. */
-private class EffectCache {
-    private var key: List<Any?>? = null
-    private var effect: androidx.compose.ui.graphics.RenderEffect? = null
+internal fun Dp.inPixels(scope: DrawScope) = if (this == Dp.Infinity) Float.MAX_VALUE else with(scope) { toPx() }
 
-    fun get(density: androidx.compose.ui.unit.Density, style: GlassStyle, size: Size, radius: Float, pad: Float): androidx.compose.ui.graphics.RenderEffect? {
-        val k = listOf(style, size, radius, pad, density.density)
-        if (k != key) {
-            key = k
-            effect = if (Build.VERSION.SDK_INT >= 31) with(density) {
-                var e = GlassEffects.frost(style.blur.toPx(), style.saturation)
-                if (Build.VERSION.SDK_INT >= 33) {
-                    e = GlassEffects.lens(e, size, radius, pad, style.bevel.toPx(), style.refraction.toPx(), style.dispersion, style.zoom)
-                }
-                e.asComposeRenderEffect()
-            } else null
-        }
-        return effect
-    }
-}
-
-private object GlassEffects {
-    @RequiresApi(31)
-    fun frost(blurPx: Float, saturation: Float): RenderEffect {
-        val matrix = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
-        val color = ColorMatrixColorFilter(matrix)
-        return if (blurPx < 0.5f) RenderEffect.createColorFilterEffect(color)
-        else RenderEffect.createColorFilterEffect(color, RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
-    }
-
-    @RequiresApi(33)
-    fun lens(inner: RenderEffect, size: Size, radius: Float, pad: Float, bevel: Float, amount: Float, dispersion: Float, zoom: Float): RenderEffect {
-        val shader = RuntimeShader(LENS)
-        shader.setFloatUniform("glass", size.width, size.height)
-        shader.setFloatUniform("pad", pad)
-        shader.setFloatUniform("radius", radius)
-        shader.setFloatUniform("bevel", minOf(bevel, size.minDimension / 2))
-        shader.setFloatUniform("amount", minOf(amount, size.minDimension * 0.6f))
-        shader.setFloatUniform("dispersion", dispersion)
-        shader.setFloatUniform("zoom", zoom)
-        return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"), inner)
-    }
-
-    /**
-     * A flat slab with a rounded edge. In the flat middle the picture passes straight through; within `bevel` of the
-     * edge the surface curves like a quarter circle and pulls the sample point inward, which squeezes and then
-     * mirrors the picture there. Red and blue bend by slightly different amounts, as in real glass.
-     */
-    private const val LENS = """
-        uniform shader content;
-        uniform float2 glass;
-        uniform float pad;
-        uniform float radius;
-        uniform float bevel;
-        uniform float amount;
-        uniform float dispersion;
-        uniform float zoom;
-
-        float edgeDistance(float2 p, float2 h) {
-            float2 q = abs(p) - h + radius;
-            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-        }
-
-        float2 outward(float2 p, float2 h) {
-            float2 q = abs(p) - h + radius;
-            float2 side = float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
-            if (q.x > 0.0 && q.y > 0.0) return side * normalize(q);
-            return side * (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
-        }
-
-        half4 main(float2 at) {
-            float2 h = glass * 0.5;
-            float2 p = at - pad - h;
-            float d = edgeDistance(p, h);
-            float t = clamp(1.0 + d / bevel, 0.0, 1.0);
-            at = pad + h + p / zoom;
-            if (t <= 0.0) return content.eval(at);
-            float bend = 1.0 - sqrt(max(0.0, 1.0 - t * t));
-            float2 shift = -outward(p, h) * bend * amount;
-            half4 g = content.eval(at + shift);
-            if (dispersion <= 0.0) return g;
-            half4 r = content.eval(at + shift * (1.0 - dispersion));
-            half4 b = content.eval(at + shift * (1.0 + dispersion));
-            return half4(r.r, g.g, b.b, g.a);
-        }
-    """
-}
+// endregion

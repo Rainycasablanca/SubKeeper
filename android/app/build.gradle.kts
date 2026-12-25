@@ -75,7 +75,11 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             // Screenshots go through the real GPU pipeline, otherwise blur and shaders are skipped.
-            all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware") }
+            all {
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                // The pages and the films take about as long as each other.
+                it.maxParallelForks = 2
+            }
         }
     }
 }

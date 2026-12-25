@@ -107,9 +107,14 @@ adb shell cmd uimode night yes; sleep 2; shot 22-dark
 tap "总览" 0 3; shot 23-dark-overview
 adb shell cmd uimode night no; sleep 2
 
-# Hold the tab bar and drag, photographing the droplet on its way.
+# A button becomes its menu, and the menu goes back into it.
+film 6-menu 8; tap "统计币种.*" 0 1; shot 25-menu; tap "USD.*" 0 2; cut
+shot 26-menu-gone
+tap "统计币种.*" 0 1; tap "CNY.*" 0 2
+
+# Hold the tab bar and drag, photographing the lens on its way.
 read -r x y rest <<< "$(find "总览")"; read -r x2 y2 rest <<< "$(find "日历")"
-[ -n "${x:-}" ] && { adb shell input motionevent DOWN "$x" "$y"; sleep 0.3; adb shell input motionevent MOVE $(((x + x2) / 2)) "$y"; adb shell input motionevent MOVE "$x2" "$y"; sleep 0.6; shot 24-droplet; adb shell input motionevent UP "$x2" "$y"; sleep 2; }
+[ -n "${x:-}" ] && { adb shell input motionevent DOWN "$x" "$y"; sleep 0.3; adb shell input motionevent MOVE $(((x + x2) / 2)) "$y"; sleep 0.5; shot 24-lens-between; adb shell input motionevent MOVE "$x2" "$y"; sleep 0.6; shot 24-lens; adb shell input motionevent UP "$x2" "$y"; sleep 2; }
 
 # How long the app itself needs for one frame while scrolling. The drawing is done by the processor here, so only the
 # first figure says something about a real phone.

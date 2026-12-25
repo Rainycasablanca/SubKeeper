@@ -325,7 +325,7 @@ fun SheetPage(
         Box(Modifier.fillMaxSize().glassSource(backdrop).background(page)) {
             content(PaddingValues(top = header, bottom = bottom + 24.dp + if (footer != null) 78.dp else 0.dp))
         }
-        TopEdge(header + 14.dp, Modifier.glass(backdrop, GlassStyle.edge(page), 0.dp))
+        TopEdge(header + 14.dp, Modifier.glass(backdrop, GlassStyle.haze(page), 0.dp))
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Box(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 16.dp)) {

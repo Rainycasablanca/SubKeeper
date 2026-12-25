@@ -47,6 +47,7 @@ import com.subkeeper.app.ui.Type
 import com.subkeeper.app.ui.glass.CircleButton
 import com.subkeeper.app.ui.glass.GlassMenuItem
 import com.subkeeper.app.ui.glass.LocalBackdrop
+import com.subkeeper.app.ui.glass.LocalGround
 import com.subkeeper.app.ui.glass.LocalOverlays
 import com.subkeeper.app.ui.glass.menu
 import com.subkeeper.app.ui.glass.menuAnchor
@@ -98,7 +99,7 @@ fun ConverterPage() {
                     Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
                         Hairline(20.dp, 20.dp)
                         // Lies on the white tile, so there is nothing to see through.
-                        CompositionLocalProvider(LocalBackdrop provides null) {
+                        CompositionLocalProvider(LocalBackdrop provides null, LocalGround provides palette.surface) {
                             Box(Modifier.padding(end = 20.dp).onLine()) {
                                 CircleButton(Glyphs.sort, t("互换币种", "Swap currencies"), turn = turn) {
                                     haptics.tick()
