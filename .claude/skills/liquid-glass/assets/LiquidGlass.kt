@@ -129,8 +129,8 @@ class Tone private constructor(
     }
 
     companion object {
-        /** iOS: page 245 becomes 251, gray 230 becomes 248, an orange icon (218, 116, 93) a pale peach (255, 233, 218). */
-        val light = Tone(0.82f, 0.27f, 0.10f, 0.85f, 1f)
+        /** iOS: page 245 becomes 251, gray 230 becomes 248, an orange icon (218, 116, 93) a pale peach (255, 233, 218), a light blue page (194, 223, 254) an icy (229, 248, 255). */
+        val light = Tone(0.875f, 0.085f, -0.027f, 0.90f, 1f)
         /** iOS: black becomes 19, gray 81 becomes 55. */
         val dark = Tone(0.0745f, 0.47f, 0.14f, 0.63f, 0.134f)
         /** Menus are hardly brighter than the page: 245 becomes 243, a gray card at 166 becomes 231. Their rim sets them off. */

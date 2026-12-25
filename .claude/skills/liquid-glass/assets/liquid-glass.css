@@ -3,7 +3,7 @@
  * the rim. Brightness is squeezed into a narrow band and colour is not, so text stays readable and the page stays vivid.
  * Use the React kit (references/react.md) where the bend and the motion matter; this where a few lines must do.
  *
- *   <nav class="glass glass--capsule" style="--glass-height: 62px"> … </nav>   a bar, a button: hardly blurred, 82 % white
+ *   <nav class="glass glass--capsule" style="--glass-height: 62px"> … </nav>   a bar, a button: hardly blurred, 86 % white
  *   <div class="glass glass--menu"> … </div>                                   a menu: more blur, corners of 32px
  *   <div class="glass glass--milky"> … </div>                                  the milky look of Liquid Glass UI
  *
@@ -11,8 +11,9 @@
  * the glass would see only as far as that element.
  */
 :root {
-  /* Within 5 of 255 of the glass on iOS 26, over any colour. The veil that goes with each is below. */
-  --glass-light: blur(2px) saturate(3.75);
+  /* Fitted to samples of the glass on iOS 26: 1 to 5 of 255 off on average, up to 14 over the most vivid colours.
+     The veil that goes with each is below. */
+  --glass-light: blur(2px) saturate(5);
   --glass-dark: blur(2px) saturate(1.5);
   --glass-menu-light: blur(5px) saturate(3.5);
   --glass-menu-dark: blur(5px) saturate(3);
@@ -36,7 +37,7 @@
 
 .glass {
   --glass-look: var(--glass-light);
-  --glass-veil: rgb(255 255 255 / 0.82);
+  --glass-veil: rgb(251 251 251 / 0.86);
   --glass-rim: rgb(255 255 255 / 0.95);
   position: relative;
   isolation: isolate;
