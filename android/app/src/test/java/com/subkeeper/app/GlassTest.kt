@@ -123,10 +123,11 @@ class GlassTest {
     @Test fun `tones are those of the glass on iOS`() {
         fun off(tone: Tone, page: Color, seen: Color) = tone.over(page).let { maxOf(abs(it.red - seen.red), abs(it.green - seen.green), abs(it.blue - seen.blue)) * 255 }
         fun gray(v: Int) = Color(v, v, v)
-        assertTrue(off(Tone.light, gray(245), gray(251)) < 4)
-        assertTrue(off(Tone.light, gray(230), gray(248)) < 4)
+        assertTrue(off(Tone.light, gray(245), gray(251)) < 2)
+        assertTrue(off(Tone.light, gray(230), gray(248)) < 2)
         assertTrue(off(Tone.light, Color(218, 116, 93), Color(255, 233, 218)) < 12)
-        assertTrue(off(Tone.light, Color(205, 227, 251), Color(230, 248, 255)) < 9)
+        assertTrue(off(Tone.light, Color(205, 227, 251), Color(230, 248, 255)) < 6)
+        assertTrue(off(Tone.light, Color(194, 223, 254), Color(229, 248, 255)) < 4)
         assertTrue(off(Tone.dark, gray(0), gray(19)) < 2)
         assertTrue(off(Tone.dark, gray(81), gray(55)) < 4)
         assertTrue(off(Tone.dark, Color(48, 75, 110), Color(34, 50, 72)) < 6)
