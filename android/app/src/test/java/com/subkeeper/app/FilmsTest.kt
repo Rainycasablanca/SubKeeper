@@ -54,6 +54,21 @@ class FilmsTest : Screens() {
         node("统计币种, ").performClick(); film("row", 48, 64, 96, 500)
     }
 
+    /** Closed before it was open, opened again before it was closed: a menu turns round where it is. Tapping twice chooses nothing. */
+    @Test fun menuTurnsRound() {
+        start()
+        film = "turn"
+        val at = node("统计币种").fetchSemanticsNode().boundsInRoot.center
+        fun touch(place: Offset) = compose.onRoot().performTouchInput { down(place); advanceEventTime(30); up() }
+        touch(at); film("open", 80, 60)
+        touch(Offset(500f, 2000f)); film("shut", 32, 48, 64)
+        touch(at); film("again", 32, 48, 64, 600)
+        node("USD  美元").assertExists("A menu on its way back swallows touches.")
+        touch(Offset(500f, 2000f)); film("away", 700)
+        touch(at); pass(60); touch(at); film("twice", 700)
+        node("USD  美元").assertExists("The second tap has chosen what came up under it.")
+    }
+
     /** A switch turns to glass while it crosses, and so does the thumb of a segmented control. */
     @Test fun thumbs() {
         start()

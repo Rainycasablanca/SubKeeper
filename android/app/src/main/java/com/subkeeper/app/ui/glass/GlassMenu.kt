@@ -90,15 +90,16 @@ class GlassMenuItem(
 /** A picture of what a long press picked up, to be shown above everything else. */
 class LiftedPiece(internal val layer: GraphicsLayer, internal val corner: Dp)
 
-private class OpenMenu(val anchor: Rect, val items: List<GlassMenuItem>, val source: MenuAnchor?, val lifted: LiftedPiece?)
+/** [motion] outlives the menu when its button is pressed again while it is still on its way back. */
+internal class OpenMenu(val anchor: Rect, val items: List<GlassMenuItem>, val source: MenuAnchor?, val motion: MenuMotion = MenuMotion())
 
 /** Menus and questions. Both are glass, so they are drawn by the app itself: a dialog window couldn't see what is behind it. */
 @Stable
 class Overlays internal constructor() {
     internal var root: LayoutCoordinates? = null
-    private var menu by mutableStateOf<OpenMenu?>(null)
+    internal var menu by mutableStateOf<OpenMenu?>(null)
+        private set
     internal var isMenuClosing by mutableStateOf(false)
-    internal val openMenu: Any? get() = menu
     internal val anchor: Rect get() = menu?.anchor ?: Rect.Zero
     internal val items: List<GlassMenuItem> get() = menu?.items.orEmpty()
     /** What the menu comes out of. It is not there itself for as long as the menu is out. */
@@ -115,10 +116,16 @@ class Overlays internal constructor() {
     private var afterLift: (() -> Unit)? = null
 
     internal fun menu(anchor: Rect, items: List<GlassMenuItem>, source: MenuAnchor? = null, lifted: LiftedPiece? = null) {
+        // Pressed again before the menu is back in its button: it turns round where it is.
+        menu?.takeIf { source != null && it.source === source }?.let {
+            menu = OpenMenu(it.anchor, items, source, it.motion)
+            isMenuClosing = false
+            return
+        }
         clearMenu()
         source?.isAway = true
         this.lifted = lifted
-        menu = OpenMenu(anchor, items, source, lifted)
+        menu = OpenMenu(anchor, items, source)
     }
 
     fun closeMenu() { if (menu != null) isMenuClosing = true }
@@ -190,7 +197,7 @@ private val MenuCorner = 32.dp
  * leads runs on one spring and the size on another, so the body goes a little past its place and comes back. On the way
  * it is round like a pill and takes the menu's own corners last. Closing, all of it runs back on one spring.
  */
-private class MenuMotion {
+internal class MenuMotion {
     /** Where it begins, and where the menu will lie. Known once that has been measured. */
     var from = Rect.Zero
     var to = Rect.Zero
@@ -209,9 +216,10 @@ private class MenuMotion {
     fun step(dt: Float, density: Float): Boolean {
         if (to == Rect.Zero) return true
         if (isClosing) {
-            closingFor += dt
+            closingFor = minOf(closingFor + dt, WORDS_GO)
             return listOf(pace, lead, size, side, breadth).fold(false) { moves, swing -> swing.step(0f, 0.42f, 0.9f, dt, 0.004f) || moves }
         }
+        closingFor = maxOf(closingFor - dt, 0f)
         val a = pace.step(1f, 0.8f, 0.82f, dt, 0.002f)
         // A long way would carry a long menu off the screen: it never lands more than this far past its place.
         val way = maxOf(1f, abs(to.height - from.height)) / density
@@ -240,16 +248,18 @@ private class MenuMotion {
     fun part(from: Float, to: Float): Float { val t = ((pace.x - from) / (to - from)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
 
     /** The words come into focus once the glass has room for them. Closing, they don't wait for it. */
-    val words get() = part(0.3f, 0.7f) * (1 - closingFor / 0.12f).coerceIn(0f, 1f)
+    val words get() = part(0.3f, 0.7f) * (1 - closingFor / WORDS_GO)
 }
+
+private const val WORDS_GO = 0.12f
 
 @Composable
 private fun MenuLayer(state: Overlays, backdrop: Backdrop, lift: Animatable<Float, *>) {
-    val menu = state.openMenu ?: return
+    val menu = state.menu ?: return
     val palette = AppTheme.palette
     val still = LocalReduceMotion.current
     val density = LocalDensity.current.density
-    val motion = remember(menu) { MenuMotion() }
+    val motion = menu.motion
     val mover = rememberMover { dt -> motion.step(dt, density).also { goes -> if (!goes && motion.isClosing) state.clearMenu() } }
     LaunchedEffect(motion, state.isMenuClosing) {
         motion.isClosing = state.isMenuClosing
@@ -273,6 +283,9 @@ private fun MenuLayer(state: Overlays, backdrop: Backdrop, lift: Animatable<Floa
         )
     }
 
+    // From the moment it begins to close, touches reach the page again: the words are laid out where no finger gets to,
+    // and still drawn in their place.
+    val away = if (state.isMenuClosing) 100_000 else 0
     val painter = rememberGlassPainter()
     val style = GlassStyle.menu
     BoxWithConstraints(
@@ -281,7 +294,7 @@ private fun MenuLayer(state: Overlays, backdrop: Backdrop, lift: Animatable<Floa
             val rect = motion.rect
             if (motion.to == Rect.Zero) return@drawWithContent
             painter.draw(this, style, listOf(backdrop), listOf(Offset.Zero), rect, motion.corner(MenuCorner.toPx()), motion.part(0f, if (state.source != null) 0.06f else 0.3f))
-            painter.inside(this, rect.topLeft) { translate(-rect.left, -rect.top) { this@drawWithContent.drawContent() } }
+            painter.inside(this, rect.topLeft) { translate(-rect.left - away, -rect.top) { this@drawWithContent.drawContent() } }
             state.source?.draw(this, state.anchor.topLeft, 1 - motion.part(0f, 0.07f))
         },
     ) {
@@ -305,7 +318,7 @@ private fun MenuLayer(state: Overlays, backdrop: Backdrop, lift: Animatable<Floa
                     // Beside a picked up piece there is no button to begin with. There it grows from a small drop.
                     val drop = 44.dp.toPx()
                     motion.from = if (state.source != null) a else motion.to.run { Rect(Offset(left, if (fits) top else bottom - drop), Size(width * 0.45f, drop)) }
-                    layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
+                    layout(constraints.maxWidth, constraints.maxHeight) { p.place(x + away, y) }
                 }
                 .graphicsLayer {
                     mover.follow()
@@ -332,7 +345,10 @@ private fun MenuLayer(state: Overlays, backdrop: Backdrop, lift: Animatable<Floa
                 val pressed by source.collectIsPressedAsState()
                 Row(
                     Modifier.fillMaxWidth().background(if (pressed) palette.label.copy(alpha = 0.08f) else Color.Transparent, Squircle(MenuCorner - 8.dp))
-                        .clickable(source, indication = null, role = Role.Button) { state.choose(item) }
+                        .clickable(source, indication = null, role = Role.Button) {
+                            // The menu lies over its button. Someone who taps that twice doesn't mean what has just come up there.
+                            if (motion.words > 0.5f) state.choose(item)
+                        }
                         .semantics { if (anyCheck) selected = item.checked }
                         .heightIn(min = 44.dp).padding(start = if (anyCheck) 4.dp else 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
