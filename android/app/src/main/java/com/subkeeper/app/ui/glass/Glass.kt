@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
@@ -28,6 +27,7 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -237,7 +237,6 @@ internal const val FIELD = """
 /** Draws one piece of glass, wherever and in whatever size it is asked for. Keeps what is costly to make until it has to change. */
 class GlassPainter internal constructor(private val layer: GraphicsLayer) {
     private var made: Any? = null
-    private var brush: Brush? = null
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private var outline = Path()
 
@@ -264,7 +263,7 @@ class GlassPainter internal constructor(private val layer: GraphicsLayer) {
                     layer.renderEffect = (if (style.hasRim) RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens(style, rect.size, radius, pad, density), "page"), blur) else blur).asComposeRenderEffect()
                 }
                 layer.alpha = presence
-                if (style.hasRim) translate(rect.left - pad, rect.top - pad) { drawLayer(layer) }
+                if (style.hasRim) confined(rect, pad) { drawLayer(layer) }
                 else translate(rect.left, rect.top) {
                     clipPath(outline) { translate(-pad, -pad) { drawLayer(layer) } }
                     drawPath(outline, style.veil, presence)
@@ -292,13 +291,10 @@ class GlassPainter internal constructor(private val layer: GraphicsLayer) {
         if (style.cast.alpha > 0f) cast(style.cast, rect, radius, 1f, isNew)
         if (!canBend) return@with plate(style, page, rect, 1f)
         val pad = ceil(2 * density)
-        if (isNew) {
-            val colour = page.toArgb()
-            val shader = lens(style, rect.size, radius, pad, density)
-            shader.setInputShader("page", LinearGradient(0f, 0f, 1f, 0f, colour, colour, Shader.TileMode.CLAMP))
-            brush = ShaderBrush(shader)
-        }
-        translate(rect.left - pad, rect.top - pad) { drawRect(brush!!, size = Size(rect.width + pad * 2, rect.height + pad * 2)) }
+        val colour = page.toArgb()
+        val shader = lens(style, rect.size, radius, pad, density)
+        shader.setInputShader("page", LinearGradient(0f, 0f, 1f, 0f, colour, colour, Shader.TileMode.CLAMP))
+        confined(rect, pad) { drawRect(ShaderBrush(shader), size = Size(rect.width + pad * 2, rect.height + pad * 2)) }
     }
 
     /** Whatever is drawn in the shape last drawn, such as the light of a press. */
@@ -359,8 +355,12 @@ private fun Tone.colorMatrix(): ColorMatrix {
     })
 }
 
+/** One program for all glass. An effect or a drawing keeps the values it was made with, so set them right before. */
 @RequiresApi(33)
-private fun lens(style: GlassStyle, size: Size, radius: Float, pad: Float, density: Float) = RuntimeShader(GLASS).apply {
+private object GlassProgram { val shader = RuntimeShader(GLASS) }
+
+@RequiresApi(33)
+private fun lens(style: GlassStyle, size: Size, radius: Float, pad: Float, density: Float) = GlassProgram.shader.apply {
     val tone = style.tone
     val corner = Corner(size, radius)
     setFloatUniform("size", size.width, size.height)
@@ -436,6 +436,13 @@ fun Modifier.glassOn(page: Color, style: GlassStyle, corner: Dp = Dp.Infinity): 
         drawContent()
     }
 }
+
+/**
+ * Draws a picture that begins [pad] outside of [rect], but only [room] of it around [rect]. An effect has no end of its
+ * own: not confined, every piece of glass would be worked out for all of the screen, which takes many times as long.
+ */
+internal inline fun DrawScope.confined(rect: Rect, pad: Float, room: Float = 2f, block: DrawScope.() -> Unit) =
+    clipRect(rect.left - room, rect.top - room, rect.right + room, rect.bottom + room) { translate(rect.left - pad, rect.top - pad, block) }
 
 internal fun Dp.inPixels(scope: DrawScope) = if (this == Dp.Infinity) Float.MAX_VALUE else with(scope) { toPx() }
 

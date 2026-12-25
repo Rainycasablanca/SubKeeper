@@ -21,7 +21,12 @@ for n in re.findall(r"<node[^>]*>", sys.stdin.read()):
 if len(hits) > int(sys.argv[2]): print(*hits[int(sys.argv[2])])' "$1" "${2:-0}"
 }
 tap() {
-  read -r x y rest <<< "$(find "$1" "${2:-0}")"
+  # The machine draws without a graphics card, so a page may take seconds to come.
+  for try in 1 2 3 4; do
+    read -r x y rest <<< "$(find "$1" "${2:-0}")"
+    [ -n "${x:-}" ] && break
+    sleep 1
+  done
   if [ -z "${x:-}" ]; then echo "NOT FOUND: $1"; missed=$((missed + 1)); return 0; fi
   adb shell input tap "$x" "$y"; sleep "${3:-2}"
 }
@@ -139,5 +144,6 @@ PY
 adb logcat -d > "$OUT/logcat.txt"
 grep -A40 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -80 | tee "$OUT/crash.txt"
 echo "steps not found: $missed"
+[ "$missed" -gt 0 ] && echo "::warning::The walk through the app missed $missed steps, so it checked only part of it."
 [ -s "$OUT/crash.txt" ] && { echo "The app crashed"; exit 1; }
 adb shell pidof $PKG >/dev/null || { echo "The app is not running any more"; exit 1; }

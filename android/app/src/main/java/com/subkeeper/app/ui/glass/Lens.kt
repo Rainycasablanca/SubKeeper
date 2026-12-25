@@ -38,7 +38,6 @@ import kotlin.math.ceil
  * github.com/unzoid/liquid-glass (MIT, see licenses/LiquidGlass-MIT.txt).
  */
 class LensPainter internal constructor(private val layer: GraphicsLayer) {
-    private val shader: Any? = if (canBend) RuntimeShader(LENS) else null
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private var softness = 0f
 
@@ -62,7 +61,7 @@ class LensPainter internal constructor(private val layer: GraphicsLayer) {
             // Magnified here already and not by the shader, which would only enlarge finished pixels.
             if (labels != null) clipRect(apart, 0f, apart * 2, height) { translate(apart + pad - rect.left, pad - rect.top) { scale(1 + (zoom - 1) * lift, rect.center) { labels() } } }
         }
-        val shader = shader as RuntimeShader
+        val shader = LensProgram.shader
         shader.setFloatUniform("size", rect.width, rect.height)
         shader.setFloatUniform("pad", pad)
         shader.setFloatUniform("dp", density)
@@ -73,7 +72,7 @@ class LensPainter internal constructor(private val layer: GraphicsLayer) {
         shader.setFloatUniform("rim", tone.rim)
         layer.renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "pictures").asComposeRenderEffect()
         layer.alpha = presence
-        translate(rect.left - pad, rect.top - pad) { drawLayer(layer) }
+        confined(rect, pad, room = pad) { drawLayer(layer) }
     }
 
     private fun DrawScope.plain(tone: Tone, rect: Rect, lift: Float, presence: Float, zoom: Float, ground: DrawScope.() -> Unit, labels: (DrawScope.() -> Unit)?) {
@@ -105,6 +104,10 @@ fun rememberLensPainter(): LensPainter {
 }
 
 internal fun rectAt(centre: Offset, size: Size) = Rect(centre.x - size.width / 2, centre.y - size.height / 2, centre.x + size.width / 2, centre.y + size.height / 2)
+
+/** One program for all lenses, made when the first is lifted. */
+@RequiresApi(33)
+private object LensProgram { val shader = RuntimeShader(LENS) }
 
 private const val LENS = """
     uniform shader pictures;
