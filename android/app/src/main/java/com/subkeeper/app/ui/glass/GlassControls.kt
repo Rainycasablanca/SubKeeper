@@ -242,12 +242,12 @@ fun CapsuleButton(title: String, modifier: Modifier = Modifier, label: String? =
 // endregion
 // region Rows of choices
 
-/** Follows one finger over a row of choices until it is lifted, or until a page that scrolls claims it. */
-private suspend fun PointerInputScope.choose(motion: LensMotion, mover: Mover, scrolls: Boolean, reach: Dp, onPass: () -> Unit, onChoose: (Int) -> Unit) = awaitEachGesture {
+/** Follows one finger over a row of choices until it is lifted, or until a page that scrolls claims it. Where nothing is to move, the lens stays down. */
+private suspend fun PointerInputScope.choose(motion: LensMotion, mover: Mover, still: Boolean, scrolls: Boolean, reach: Dp, onPass: () -> Unit, onChoose: (Int) -> Unit) = awaitEachGesture {
     val down = awaitFirstDown()
     down.consume()
     motion.press(down.position.x / density, down.position.y / density)
-    mover.wake()
+    if (!still) mover.wake()
     var at = down.position
     var over = motion.over
     var isLifted = false
@@ -269,6 +269,7 @@ private suspend fun PointerInputScope.choose(motion: LensMotion, mover: Mover, s
         // Letting go well above or below means "never mind".
         val chooses = isLifted && at.y > -reach.toPx() && at.y < size.height + reach.toPx()
         val target = motion.release(chooses)
+        if (still) motion.rest(target)
         mover.wake()
         if (chooses) onChoose(target)
     }
@@ -316,7 +317,7 @@ fun LiquidTabBar(tabs: List<GlassTab>, selected: Int, backdrop: Backdrop, fade: 
         modifier.size(item * tabs.size + TabBar.inset * 2, TabBar.height)
             .onGloballyPositioned { me -> if (canSample) offsets = listOf(backdrop.offsetOf(me), fade.offsetOf(me)) }
             .pointerInput(motion, still) {
-                choose(motion, mover, scrolls = false, 60.dp, haptics::tick) { if (still) motion.rest(it); select(it) }
+                choose(motion, mover, still, scrolls = false, 60.dp, haptics::tick) { select(it) }
             }
             .graphicsLayer {
                 mover.follow()
@@ -407,8 +408,7 @@ fun <T> LiquidSegmented(options: List<T>, selection: T, label: (T) -> String, mo
         fun DrawScope.track(area: Size) = drawRoundRect(palette.fill, size = area, cornerRadius = CornerRadius(area.height / 2))
 
         Words(false, Modifier.drawBehind { track(size) }.pointerInput(motion, still) {
-            choose(motion, mover, scrolls = true, 40.dp, haptics::tick) {
-                if (still) motion.rest(it)
+            choose(motion, mover, still, scrolls = true, 40.dp, haptics::tick) {
                 if (options[it] != current) haptics.tick()
                 select(options[it])
             }
