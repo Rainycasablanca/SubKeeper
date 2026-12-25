@@ -1,17 +1,24 @@
 /*
- * Frosted Liquid Glass in plain CSS: the tones of the real material, without its bend at the rim.
- * Brightness is squeezed into a narrow band and colour is not, so text stays readable and the page stays vivid.
+ * Liquid Glass in plain CSS, with the tones, the shadow and the rim measured on iOS 26. What it can't do is the bend at
+ * the rim. Brightness is squeezed into a narrow band and colour is not, so text stays readable and the page stays vivid.
  * Use the React kit (references/react.md) where the bend and the motion matter; this where a few lines must do.
  *
- *   <nav class="glass glass--floating" style="border-radius: 31px"> … </nav>
+ *   <nav class="glass glass--capsule" style="--glass-height: 62px"> … </nav>   a bar, a button: hardly blurred, 82 % white
+ *   <div class="glass glass--menu"> … </div>                                   a menu: more blur, corners of 32px
+ *   <div class="glass glass--milky"> … </div>                                  the milky look of Liquid Glass UI
  *
  * Nothing between the glass and the page may have its own opacity, filter, mask or backdrop-filter:
  * the glass would see only as far as that element.
  */
 :root {
-  --glass-light: blur(10px) saturate(2);
+  /* Within 5 of 255 of the glass on iOS 26, over any colour. The veil that goes with each is below. */
+  --glass-light: blur(2px) saturate(3.75);
+  --glass-dark: blur(2px) saturate(1.5);
+  --glass-menu-light: blur(5px) saturate(3.5);
+  --glass-menu-dark: blur(5px) saturate(3);
+  --glass-milky-light: blur(10px) saturate(2);
   /* contrast and brightness squeeze first, saturate brings the colour back: this order never clips. */
-  --glass-dark: blur(10px) contrast(0.43) brightness(0.66) saturate(3.05);
+  --glass-milky-dark: blur(10px) contrast(0.43) brightness(0.66) saturate(3.05);
 
   /* Springs. rise: dialogs, toasts. grow: a menu out of its button. close: back into it.
      slide: a selection that travels. settle: it lands on a tab. */
@@ -29,16 +36,15 @@
 
 .glass {
   --glass-look: var(--glass-light);
-  --glass-veil: rgb(255 255 255 / 0.5);
-  --glass-shine: rgb(255 255 255 / 0.55);
-  --glass-line: rgb(0 0 0 / 0.1);
-  --glass-shadow: 0 8px 24px rgb(0 0 0 / 0.06);
+  --glass-veil: rgb(255 255 255 / 0.82);
+  --glass-rim: rgb(255 255 255 / 0.95);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 28px;
+  --glass-corner: 28px;
+  border-radius: var(--glass-corner);
   color: #1d1d1f;
-  box-shadow: 0 0 0 0.5px var(--glass-line), var(--glass-shadow);
+  box-shadow: 0 8px 34px rgb(0 0 0 / 0.07); /* A CSS blur is twice the deviation: 17 on iOS. */
 }
 /* The blur sees only as far as its own box and mirrors there. So it lies on a layer 32px larger than the glass, cut to
    its shape: colours lean in before they are under it, and nothing sharp shows at the edge. */
@@ -51,35 +57,35 @@
   -webkit-backdrop-filter: var(--glass-look);
   backdrop-filter: var(--glass-look);
 }
-/* The light on the rim, over the content's background and under no pointer. */
+/* The light on the rim: two thirds of a point of white, all the way round. */
 .glass::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 var(--glass-shine);
+  corner-shape: inherit;
+  box-shadow: inset 0 0 0 0.67px var(--glass-rim);
   pointer-events: none;
 }
-/* It stands off the page: a tab bar, a round button over content. (A CSS blur is twice the deviation.) */
-.glass--floating { --glass-shadow: 0 8px 48px rgb(0 0 0 / 0.12); }
+.glass--menu { --glass-look: var(--glass-menu-light); --glass-veil: rgb(248 248 248 / 0.78); --glass-corner: 32px; box-shadow: 0 12px 52px rgb(0 0 0 / 0.14); }
+/* A bar or a button. Say how tall it is, for the shape of its ends. */
+.glass--capsule { --glass-height: 44px; border-radius: 999px; }
+.glass--milky { --glass-look: var(--glass-milky-light); --glass-veil: rgb(255 255 255 / 0.5); }
 
-.glass--dark {
-  --glass-look: var(--glass-dark);
-  --glass-veil: transparent;
-  --glass-shine: rgb(255 255 255 / 0.16);
-  --glass-line: rgb(0 0 0 / 0.3);
-  color: #fff;
-}
-.glass--dark.glass--floating { --glass-shadow: 0 8px 48px rgb(0 0 0 / 0.18); }
+.glass--dark { --glass-look: var(--glass-dark); --glass-veil: rgb(40 40 40 / 0.68); --glass-rim: rgb(255 255 255 / 0.13); color: #fff; }
+.glass--dark.glass--menu { --glass-look: var(--glass-menu-dark); --glass-veil: rgb(35 35 35 / 0.8); }
+.glass--dark.glass--milky { --glass-look: var(--glass-milky-dark); --glass-veil: transparent; }
 
 @media (prefers-color-scheme: dark) {
-  .glass:not(.glass--light) {
-    --glass-look: var(--glass-dark);
-    --glass-veil: transparent;
-    --glass-shine: rgb(255 255 255 / 0.16);
-    --glass-line: rgb(0 0 0 / 0.3);
-    color: #fff;
-  }
+  .glass:not(.glass--light) { --glass-look: var(--glass-dark); --glass-veil: rgb(40 40 40 / 0.68); --glass-rim: rgb(255 255 255 / 0.13); color: #fff; }
+  .glass--menu:not(.glass--light) { --glass-look: var(--glass-menu-dark); --glass-veil: rgb(35 35 35 / 0.8); }
+  .glass--milky:not(.glass--light) { --glass-look: var(--glass-milky-dark); --glass-veil: transparent; }
+}
+
+/* Apple's corners begin to bend earlier than a circle: 1.45 times the radius at a menu, 1.24 times at the ends of a capsule. */
+@supports (corner-shape: superellipse(1.6)) {
+  .glass { border-radius: calc(var(--glass-corner) * 1.45); corner-shape: superellipse(1.63); }
+  .glass--capsule { border-radius: calc(var(--glass-height) * 0.62) / 50%; corner-shape: superellipse(1.2); }
 }
 
 /* No blur, or none wanted: a solid plate, never a see-through one. */

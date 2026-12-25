@@ -13,9 +13,9 @@ description: "Build, restyle or review Liquid Glass (iOS 26 style) interfaces on
 | 平台 | 做法 |
 |---|---|
 | iOS 26 及以上 | 用系统的 `glassEffect`，不要自己画。旧系统用 `.regularMaterial` 退路（写法见 `references/material.md`） |
-| 安卓 Compose | 拷 `assets/LiquidGlass.kt`：磨砂材质和标签栏镜片都写好了，安卓 13 起完整，12 近似，更旧是素色底板 |
+| 安卓 Compose | 拷 `assets/LiquidGlass.kt`（材质、圆角、标签栏镜片）和 `assets/LensMotion.kt`（标签栏的动作）。安卓 13 起完整，12 不弯折，更旧是素色底板 |
 | React 网页 | 装现成的 Liquid Glass UI，不要重写（`references/react.md`） |
-| 其他网页 | 拷 `assets/liquid-glass.css`：颜色和真玻璃几乎一样，只是边缘不弯折 |
+| 其他网页 | 拷 `assets/liquid-glass.css`：颜色、阴影、圆角和真玻璃几乎一样，只是边缘不弯折 |
 
 ## 一、放哪里
 
@@ -38,11 +38,22 @@ description: "Build, restyle or review Liquid Glass (iOS 26 style) interfaces on
 
 从控件里打开的面板（菜单、气泡、弹窗、提示）统一用一种更稳的磨砂：60% 的白（暗色是黑），10px 模糊，透出约 11% 的清晰画面。
 
-**核心原理：压亮度，不压颜色。** 背景的亮度被挤进一个窄区间，颜色单独保留，所以文字清楚，背景又依然鲜艳。只做"模糊加白"会发灰，就是因为颜色也被冲淡了。最简单的做法是先把背景饱和度翻倍，再盖 50% 的白，和真玻璃平均只差 4/255（暗色的配方在 CSS 文件里）。
+**核心原理：压亮度，不压颜色。** 背景的亮度被挤进一个窄区间，颜色单独保留，所以文字清楚，背景又认得出来。只做"模糊加白"会发灰，就是因为颜色也被冲淡了。
+
+**要苹果的样子，用从 iOS 26 截图量出来的值**，别凭印象调。最容易做错的四处：
+
+| | 常见做法 | iOS 26 实际 |
+|---|---|---|
+| 模糊 | 10–30，糊成一片 | 按钮和标签栏只有 **2**，菜单 5，后面的字和图标还认得出 |
+| 底色 | 半透明的白 | 盖白约 **82%**，同时把饱和度提到 3.75 倍补回颜色 |
+| 边 | 灰色描边 | **没有灰边**，只有一圈 0.67 的白线（暗色是 13% 的白） |
+| 阴影 | 小而深 | 又宽又淡：下移 8、标准差 17、**7%** |
+
+两端和圆角是连续曲率，不是正圆。完整数值、形状公式和自己量的方法在 `references/material.md`。上面表里的"磨砂"等分类和盖 50% 白的奶白效果，是网页组件库 Liquid Glass UI 的风格，更通透，也更像果冻。
 
 ## 三、文字要读得清
 
-- 亮色玻璃上只放深色字：黑白灰的背景都被压到 50%–99% 的亮度，任何颜色下深字至少 4.3:1。暗色玻璃上只放白字：压到 12%–40%，至少 5.8:1，但背后是大片纯绿、纯黄时会掉到 3.6:1，小字要再盖 14% 的黑才稳过 4.5:1。
+- 亮色玻璃上只放深色字，暗色玻璃上只放白字。用 iOS 实测的材质时，无论背后是什么颜色，黑字至少 13:1，白字至少 5.6:1；奶白风格会低到 4.3:1 和 3.6:1，小字要再盖一层。主题色的字（如 `#007AFF`）在亮玻璃上最差只有 2.6:1，只给图标、大字和选中的标签用。
 - 玻璃背后经过文字时，盖色加到 85%，模糊再加 3px；文字离开半秒后才恢复，不然在段落之间会一闪一闪。
 - 清透玻璃的字色跟着背景走，但要有迟滞：背景亮度高于 0.7 才换深色字，低于 0.6 才换回浅色字，中间不动；持续 0.35 秒才换，用 0.5 秒淡过去。
 - 图标按钮都要有朗读名称。成功和失败不能只靠颜色，要有图形和文字。
@@ -108,6 +119,7 @@ description: "Build, restyle or review Liquid Glass (iOS 26 style) interfaces on
 - [ ] 菜单和弹窗：连点两次、打开一半就关、滚动时打开，都不跳
 - [ ] 减少动态、降低透明度、旧系统三种情况都看过
 - [ ] 静止时没有持续重绘
+- [ ] 和同一页面的 iOS 26 截图并排放大比过：边、阴影、模糊、弧线
 
 ## 参考文件
 
@@ -117,6 +129,6 @@ description: "Build, restyle or review Liquid Glass (iOS 26 style) interfaces on
 | `references/material.md` | 要自己画玻璃，或玻璃看着发灰、发糊、边缘不对 |
 | `references/motion.md` | 写动画之前 |
 | `references/react.md` | 在 React 项目里用现成组件 |
-| `assets/LiquidGlass.kt`、`assets/liquid-glass.css` | 直接拷进项目 |
+| `assets/LiquidGlass.kt`、`assets/LensMotion.kt`、`assets/liquid-glass.css` | 直接拷进项目 |
 
-来源：Liquid Glass UI 4.0.3（liquidglass.onemorethink.dev，MIT），材质和标签栏动作出自 unzoid/liquid-glass（MIT）。拷用代码时一起带上 `THIRD-PARTY.md`。
+来源：Liquid Glass UI 4.0.3（liquidglass.onemorethink.dev，MIT），弯折和标签栏动作出自 unzoid/liquid-glass（MIT）；iOS 26 的数值是在模拟器截图上量的（2026-12-25）。拷用代码时一起带上 `THIRD-PARTY.md`。
