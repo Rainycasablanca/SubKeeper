@@ -9,6 +9,7 @@
 //
 // The lens that lifts out of a tab bar is LensPainter; how it moves is in LensMotion.kt.
 // Convert dp to px BEFORE GraphicsLayer.record { }: inside it, toPx() can recurse until the stack is full.
+// Draw a layer that has an effect only through confined(): an effect has no end of its own and would cover the screen.
 package glass
 
 import android.graphics.BlurMaskFilter
@@ -32,7 +33,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
@@ -249,7 +249,6 @@ internal const val FIELD = """
 /** Draws one piece of glass, wherever and in whatever size it is asked for. Keeps what is costly to make until it has to change. */
 class GlassPainter internal constructor(private val layer: GraphicsLayer) {
     private var made: Any? = null
-    private var brush: Brush? = null
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private var outline = Path()
 
@@ -276,7 +275,7 @@ class GlassPainter internal constructor(private val layer: GraphicsLayer) {
                     layer.renderEffect = (if (style.hasRim) RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lens(style, rect.size, radius, pad, density), "page"), blur) else blur).asComposeRenderEffect()
                 }
                 layer.alpha = presence
-                if (style.hasRim) translate(rect.left - pad, rect.top - pad) { drawLayer(layer) }
+                if (style.hasRim) confined(rect, pad) { drawLayer(layer) }
                 else translate(rect.left, rect.top) {
                     clipPath(outline) { translate(-pad, -pad) { drawLayer(layer) } }
                     drawPath(outline, style.veil, presence)
@@ -304,13 +303,10 @@ class GlassPainter internal constructor(private val layer: GraphicsLayer) {
         if (style.cast.alpha > 0f) cast(style.cast, rect, radius, 1f, isNew)
         if (!canBend) return@with plate(style, page, rect, 1f)
         val pad = ceil(2 * density)
-        if (isNew) {
-            val colour = page.toArgb()
-            val shader = lens(style, rect.size, radius, pad, density)
-            shader.setInputShader("page", LinearGradient(0f, 0f, 1f, 0f, colour, colour, Shader.TileMode.CLAMP))
-            brush = ShaderBrush(shader)
-        }
-        translate(rect.left - pad, rect.top - pad) { drawRect(brush!!, size = Size(rect.width + pad * 2, rect.height + pad * 2)) }
+        val colour = page.toArgb()
+        val shader = lens(style, rect.size, radius, pad, density)
+        shader.setInputShader("page", LinearGradient(0f, 0f, 1f, 0f, colour, colour, Shader.TileMode.CLAMP))
+        confined(rect, pad) { drawRect(ShaderBrush(shader), size = Size(rect.width + pad * 2, rect.height + pad * 2)) }
     }
 
     /** Whatever is drawn in the shape last drawn, such as the light of a press. */
@@ -371,8 +367,12 @@ private fun Tone.colorMatrix(): ColorMatrix {
     })
 }
 
+/** One program for all glass. An effect or a drawing keeps the values it was made with, so set them right before. */
 @RequiresApi(33)
-private fun lens(style: GlassStyle, size: Size, radius: Float, pad: Float, density: Float) = RuntimeShader(GLASS).apply {
+private object GlassProgram { val shader = RuntimeShader(GLASS) }
+
+@RequiresApi(33)
+private fun lens(style: GlassStyle, size: Size, radius: Float, pad: Float, density: Float) = GlassProgram.shader.apply {
     val tone = style.tone
     val corner = Corner(size, radius)
     setFloatUniform("size", size.width, size.height)
@@ -449,6 +449,13 @@ fun Modifier.glassOn(page: Color, style: GlassStyle, corner: Dp = Dp.Infinity): 
     }
 }
 
+/**
+ * Draws a picture that begins [pad] outside of [rect], but only [room] of it around [rect]. An effect has no end of its
+ * own: not confined, every piece of glass would be worked out for all of the screen, which takes many times as long.
+ */
+internal inline fun DrawScope.confined(rect: Rect, pad: Float, room: Float = 2f, block: DrawScope.() -> Unit) =
+    clipRect(rect.left - room, rect.top - room, rect.right + room, rect.bottom + room) { translate(rect.left - pad, rect.top - pad, block) }
+
 internal fun Dp.inPixels(scope: DrawScope) = if (this == Dp.Infinity) Float.MAX_VALUE else with(scope) { toPx() }
 
 // endregion
@@ -464,7 +471,6 @@ internal fun Dp.inPixels(scope: DrawScope) = if (this == Dp.Infinity) Float.MAX_
  * github.com/unzoid/liquid-glass (MIT, see THIRD-PARTY.md).
  */
 class LensPainter internal constructor(private val layer: GraphicsLayer) {
-    private val shader: Any? = if (canBend) RuntimeShader(LENS) else null
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private var softness = 0f
 
@@ -488,7 +494,7 @@ class LensPainter internal constructor(private val layer: GraphicsLayer) {
             // Magnified here already and not by the shader, which would only enlarge finished pixels.
             if (labels != null) clipRect(apart, 0f, apart * 2, height) { translate(apart + pad - rect.left, pad - rect.top) { scale(1 + (zoom - 1) * lift, rect.center) { labels() } } }
         }
-        val shader = shader as RuntimeShader
+        val shader = LensProgram.shader
         shader.setFloatUniform("size", rect.width, rect.height)
         shader.setFloatUniform("pad", pad)
         shader.setFloatUniform("dp", density)
@@ -499,7 +505,7 @@ class LensPainter internal constructor(private val layer: GraphicsLayer) {
         shader.setFloatUniform("rim", tone.rim)
         layer.renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "pictures").asComposeRenderEffect()
         layer.alpha = presence
-        translate(rect.left - pad, rect.top - pad) { drawLayer(layer) }
+        confined(rect, pad, room = pad) { drawLayer(layer) }
     }
 
     private fun DrawScope.plain(tone: Tone, rect: Rect, lift: Float, presence: Float, zoom: Float, ground: DrawScope.() -> Unit, labels: (DrawScope.() -> Unit)?) {
@@ -531,6 +537,10 @@ fun rememberLensPainter(): LensPainter {
 }
 
 internal fun rectAt(centre: Offset, size: Size) = Rect(centre.x - size.width / 2, centre.y - size.height / 2, centre.x + size.width / 2, centre.y + size.height / 2)
+
+/** One program for all lenses, made when the first is lifted. */
+@RequiresApi(33)
+private object LensProgram { val shader = RuntimeShader(LENS) }
 
 private const val LENS = """
     uniform shader pictures;
