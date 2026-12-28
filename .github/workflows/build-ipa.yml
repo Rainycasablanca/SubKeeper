@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # lets the build job publish the IPA as a GitHub Release
+  contents: write   # lets the publish job attach the IPA to the GitHub Release
 
 jobs:
   build:
@@ -37,26 +37,26 @@ jobs:
           path: SubKeeper.ipa
           retention-days: 30
 
-      - name: Publish GitHub Release (one release per version, IPA replaced on each build)
-        if: github.ref == 'refs/heads/main'
+  # One release per version, the IPA replaced on each build.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The Android workflow publishes into the same release: one after the other.
+    concurrency:
+      group: publish-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: SubKeeper-ipa
+
+      - name: Attach the IPA to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"([^"]+)".*/\1/p' project.yml | head -1)
-          BUILD=$(sed -nE 's/^ *CURRENT_PROJECT_VERSION: *"([^"]+)".*/\1/p' project.yml | head -1)
-          TAG="v$VERSION"
-          NOTES="SubKeeper $VERSION (build $BUILD), unsigned IPA built from ${GITHUB_SHA::7}. Changes: see the commit history."
-          # Notes written by hand, as long as they are about this version.
-          if head -1 .github/release-notes.md 2>/dev/null | grep -qF "$VERSION"; then NOTES=$(cat .github/release-notes.md); fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" SubKeeper.ipa --clobber
-            gh release edit "$TAG" --title "SubKeeper $VERSION" --notes "$NOTES"
-          else
-            # The Android workflow may have just created it; if so, upload into it instead.
-            gh release create "$TAG" SubKeeper.ipa --target "$GITHUB_SHA" --title "SubKeeper $VERSION" --notes "$NOTES" \
-              || { gh release upload "$TAG" SubKeeper.ipa --clobber && gh release edit "$TAG" --title "SubKeeper $VERSION" --notes "$NOTES"; }
-          fi
-          echo "Published $TAG (build $BUILD)"
+        run: .github/publish.sh SubKeeper.ipa
 
   test:
     if: ${{ !startsWith(github.ref, 'refs/heads/design/') }}

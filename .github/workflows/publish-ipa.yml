@@ -17,7 +17,9 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    concurrency:
+      group: publish-release
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +33,6 @@ jobs:
           set -eu
           VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"([^"]+)".*/\1/p' project.yml | head -1)
           BUILD=$(sed -nE 's/^ *CURRENT_PROJECT_VERSION: *"([^"]+)".*/\1/p' project.yml | head -1)
-          TAG="v$VERSION"
           # It has to come from the very source main holds now.
           SHA=$(gh run view "$RUN_ID" --json headSha -q .headSha)
           git diff --quiet "$SHA" HEAD -- SubKeeper SubKeeper.xcodeproj project.yml build-ipa.sh || { echo "::error::The iOS source has changed since run $RUN_ID"; exit 1; }
@@ -44,6 +45,4 @@ jobs:
           print('package', *found)
           sys.exit(package.testzip() is not None or found != (sys.argv[1], sys.argv[2]))
           PY
-          gh release upload "$TAG" package/SubKeeper.ipa --clobber
-          if head -1 .github/release-notes.md | grep -qF "$VERSION"; then gh release edit "$TAG" --notes-file .github/release-notes.md; fi
-          echo "Attached the package of run $RUN_ID to $TAG"
+          .github/publish.sh package/SubKeeper.ipa

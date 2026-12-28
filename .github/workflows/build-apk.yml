@@ -12,6 +12,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
     defaults:
       run:
         working-directory: android
@@ -59,22 +61,25 @@ jobs:
           path: android/SubKeeper.apk
           retention-days: 30
 
-      - name: Attach APK to the GitHub Release
-        if: github.ref == 'refs/heads/main' && steps.signing.outputs.signed == 'true'
+  publish:
+    needs: apk
+    if: ${{ github.ref == 'refs/heads/main' && needs.apk.outputs.signed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The iOS workflow publishes into the same release: one after the other.
+    concurrency:
+      group: publish-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: SubKeeper-apk
+
+      - name: Attach the APK to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"([^"]+)".*/\1/p' ../project.yml | head -1)
-          TAG="v$VERSION"
-          NOTES="SubKeeper $VERSION. Changes: see the commit history."
-          # Notes written by hand, as long as they are about this version.
-          if head -1 ../.github/release-notes.md 2>/dev/null | grep -qF "$VERSION"; then NOTES=$(cat ../.github/release-notes.md); fi
-          # The iOS workflow may be creating the same release at the same moment, so tolerate a lost race.
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "SubKeeper $VERSION" --notes "$NOTES" || sleep 5
-          fi
-          gh release upload "$TAG" SubKeeper.apk --clobber
-          echo "Attached SubKeeper.apk to $TAG"
+        run: .github/publish.sh SubKeeper.apk
 
   # Installs the APK on an emulator, opens it and takes a screenshot, to catch crashes the JVM tests can't.
   launch:
