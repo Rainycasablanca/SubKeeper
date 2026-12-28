@@ -21,7 +21,12 @@ for n in re.findall(r"<node[^>]*>", sys.stdin.read()):
 if len(hits) > int(sys.argv[2]): print(*hits[int(sys.argv[2])])' "$1" "${2:-0}"
 }
 tap() {
-  read -r x y rest <<< "$(find "$1" "${2:-0}")"
+  # The machine draws without a graphics card, so a page may take seconds to come.
+  for try in 1 2 3 4; do
+    read -r x y rest <<< "$(find "$1" "${2:-0}")"
+    [ -n "${x:-}" ] && break
+    sleep 1
+  done
   if [ -z "${x:-}" ]; then echo "NOT FOUND: $1"; missed=$((missed + 1)); return 0; fi
   adb shell input tap "$x" "$y"; sleep "${3:-2}"
 }
@@ -107,9 +112,14 @@ adb shell cmd uimode night yes; sleep 2; shot 22-dark
 tap "总览" 0 3; shot 23-dark-overview
 adb shell cmd uimode night no; sleep 2
 
-# Hold the tab bar and drag, photographing the droplet on its way.
+# A button becomes its menu, and the menu goes back into it.
+film 6-menu 8; tap "统计币种.*" 0 1; shot 25-menu; tap "USD.*" 0 2; cut
+shot 26-menu-gone
+tap "统计币种.*" 0 1; tap "CNY.*" 0 2
+
+# Hold the tab bar and drag, photographing the lens on its way.
 read -r x y rest <<< "$(find "总览")"; read -r x2 y2 rest <<< "$(find "日历")"
-[ -n "${x:-}" ] && { adb shell input motionevent DOWN "$x" "$y"; sleep 0.3; adb shell input motionevent MOVE $(((x + x2) / 2)) "$y"; adb shell input motionevent MOVE "$x2" "$y"; sleep 0.6; shot 24-droplet; adb shell input motionevent UP "$x2" "$y"; sleep 2; }
+[ -n "${x:-}" ] && { adb shell input motionevent DOWN "$x" "$y"; sleep 0.3; adb shell input motionevent MOVE $(((x + x2) / 2)) "$y"; sleep 0.5; shot 24-lens-between; adb shell input motionevent MOVE "$x2" "$y"; sleep 0.6; shot 24-lens; adb shell input motionevent UP "$x2" "$y"; sleep 2; }
 
 # How long the app itself needs for one frame while scrolling. The drawing is done by the processor here, so only the
 # first figure says something about a real phone.
@@ -134,5 +144,6 @@ PY
 adb logcat -d > "$OUT/logcat.txt"
 grep -A40 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -80 | tee "$OUT/crash.txt"
 echo "steps not found: $missed"
+[ "$missed" -gt 0 ] && echo "::warning::The walk through the app missed $missed steps, so it checked only part of it."
 [ -s "$OUT/crash.txt" ] && { echo "The app crashed"; exit 1; }
 adb shell pidof $PKG >/dev/null || { echo "The app is not running any more"; exit 1; }

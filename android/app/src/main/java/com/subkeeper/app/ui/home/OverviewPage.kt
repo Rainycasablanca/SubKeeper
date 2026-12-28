@@ -265,13 +265,15 @@ private fun Year(list: List<Subscription>, today: LocalDate, currency: String, m
         key(page) { YearBars(plan, currency) }
         val anchor = rememberMenuAnchor()
         Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp).menuAnchor(anchor).pressable(titles[-page], shrink = 0.98f) {
+            Modifier.fillMaxWidth().padding(top = 4.dp).pressable(titles[-page], shrink = 0.98f) {
                 overlays.menu(anchor, titles.mapIndexed { index, title -> GlassMenuItem(title, checked = index == -page) { page = -index } })
             }.height(46.dp),
-            Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Label(titles[-page], Type.subhead, color = palette.secondary)
-            Symbol(Glyphs.upDown, palette.secondary, 13.dp)
+            Row(Modifier.menuAnchor(anchor).height(38.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                Label(titles[-page], Type.subhead, color = palette.secondary)
+                Symbol(Glyphs.upDown, palette.secondary, 13.dp)
+            }
             Spacer(Modifier.weight(1f))
             Label(Money.whole(plan.total, currency), Type.subhead.tabular, color = palette.secondary)
         }

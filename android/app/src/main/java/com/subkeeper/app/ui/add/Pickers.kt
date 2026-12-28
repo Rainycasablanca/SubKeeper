@@ -62,6 +62,7 @@ import com.subkeeper.app.ui.Symbol
 import com.subkeeper.app.ui.Type
 import com.subkeeper.app.ui.eyeAt
 import com.subkeeper.app.ui.glass.PanelButton
+import com.subkeeper.app.ui.glass.PanelInset
 import com.subkeeper.app.ui.pressable
 import com.subkeeper.app.ui.rememberHaptics
 import com.subkeeper.app.ui.tabular
@@ -90,7 +91,7 @@ fun DatePanel(initial: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit)
     var chosen by remember { mutableStateOf(initial) }
     var isJumping by remember { mutableStateOf(false) }
     val firstWeekday = MonthGrid.firstDay
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+    Column(Modifier.padding(PanelInset)) {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.pressable { isJumping = !isJumping }.height(44.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
                 Label(DateText.monthTitle(month), Type.headline, color = if (isJumping) palette.accent else palette.label)
@@ -142,8 +143,8 @@ fun DatePanel(initial: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit)
 fun TimePanel(title: String, initial: Int, onPick: (Int) -> Unit) {
     var hour by remember { mutableStateOf(initial / 60) }
     var minute by remember { mutableStateOf(initial % 60) }
-    Column(Modifier.padding(18.dp)) {
-        Label(title, Type.headline, Modifier.padding(start = 4.dp, top = 4.dp))
+    Column(Modifier.padding(PanelInset)) {
+        Label(title, Type.headline, Modifier.padding(start = 8.dp, top = 9.dp))
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.Center, Alignment.CenterVertically) {
             Wheel((0..23).toList(), hour, { "%02d".format(it) }, 96.dp) { hour = it }
             Label(":", Type.title2)
@@ -200,12 +201,12 @@ fun ColorPanel(initial: String, onPick: (String) -> Unit) {
     var brightness by remember { mutableFloatStateOf(hsv[2]) }
     fun color(h: Float, s: Float, v: Float) = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
     val color = color(hue, saturation, brightness)
-    Column(Modifier.padding(18.dp), Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.padding(PanelInset), Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Label(t("自定义颜色", "Custom color"), Type.headline, Modifier.weight(1f))
             Label(color.toHex(), Type.subhead.tabular, color = AppTheme.palette.secondary)
         }
-        Field(t("饱和度与亮度", "Saturation and brightness"), Modifier.fillMaxWidth().height(180.dp).clip(Squircle(18.dp)).drawBehind {
+        Field(t("饱和度与亮度", "Saturation and brightness"), Modifier.fillMaxWidth().height(180.dp).clip(Squircle(24.dp)).drawBehind {
             drawRect(Brush.horizontalGradient(listOf(Color.White, color(hue, 1f, 1f))))
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
         }, saturation, 1 - brightness, color) { x, y -> saturation = x; brightness = 1 - y }

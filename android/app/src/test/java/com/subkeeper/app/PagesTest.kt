@@ -1,0 +1,145 @@
+package com.subkeeper.app
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import com.subkeeper.app.data.SampleData
+import com.subkeeper.app.util.AppLanguage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Every page as it looks at rest. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class PagesTest : Screens() {
+    @Test fun chinese() { start(); pages("zh", "日历", "订阅") }
+
+    @Test fun english() { start(AppLanguage.ENGLISH); pages("en", "Calendar", "Subscriptions") }
+
+    @Test @Config(qualifiers = "+night") fun dark() { start(); pages("dark", "日历", "订阅") }
+
+    /** The narrowest phones around, among them most Galaxy S. */
+    @Test @Config(qualifiers = "w360dp-h780dp-xxhdpi") fun narrow() { start(); pages("s", "日历", "订阅"); }
+
+    @Test fun details() {
+        start()
+        tap("iCloud+ 200GB")
+        shoot("zh-5-detail")
+        tap("返回")
+        tap("订阅", then = 1800)
+        tap("招商银行经典版白金卡", then = 2200)
+        shoot("zh-6-card")
+        scroll()
+        shoot("zh-7-card-bottom")
+        tap("编辑")
+        shoot("zh-8-edit")
+    }
+
+    @Test @Config(qualifiers = "+night") fun darkDetails() {
+        start()
+        tap("订阅", then = 1800)
+        tap("American Express Platinum", then = 2200)
+        shoot("dark-6-card")
+        tap("返回")
+        tap("添加订阅")
+        shoot("dark-9-add")
+    }
+
+    @Test fun adding() {
+        start()
+        tap("添加订阅")
+        shoot("zh-9-add")
+        // The chip is far to the right.
+        val row = node("影音娱乐", 1).fetchSemanticsNode().boundsInRoot.center
+        repeat(3) { compose.onRoot().performTouchInput { swipe(Offset(width * 0.9f, row.y), Offset(width * 0.1f, row.y), 200) }; pass(900) }
+        tap("信用卡年费")
+        shoot("zh-10-add-cards")
+        tap("招商银行经典版白金卡", 0)
+        shoot("zh-11-new-card")
+        scroll()
+        shoot("zh-12-new-card-bottom")
+    }
+
+    @Test fun settings() {
+        start()
+        tap("设置")
+        shoot("zh-13-settings")
+        scroll()
+        shoot("zh-14-settings-bottom")
+    }
+
+    @Test fun settingsPages() {
+        start()
+        tap("设置")
+        tap("汇率换算")
+        shoot("zh-15-converter")
+        tap("返回")
+        tap("主题色")
+        shoot("zh-16-theme")
+        tap("自定义颜色")
+        shoot("zh-17-color")
+    }
+
+    @Test fun pickers() {
+        start()
+        tap("设置")
+        tap("提醒时间, ")
+        shoot("zh-18-time")
+        tap("完成", 1)
+        tap("完成")
+        tap("iCloud+ 200GB")
+        tap("编辑")
+        scroll()
+        shoot("zh-19-edit-bottom")
+        tap("图标")
+        shoot("zh-20-icons")
+    }
+
+    @Test fun datePicker() {
+        start()
+        tap("iCloud+ 200GB")
+        tap("编辑")
+        tap("首次扣费日")
+        shoot("zh-21-date")
+    }
+
+    @Test fun menus() {
+        start()
+        tap("统计币种")
+        shoot("zh-22-menu")
+        compose.onRoot().performClick()
+        pass(200); pass(400)
+        tap("订阅", then = 1800)
+        node("健身房月卡").performTouchInput { longClick(durationMillis = 900) }
+        pass(800)
+        shoot("zh-23-lifted")
+        tap("删除")
+        shoot("zh-24-question")
+    }
+
+    @Test fun few() {
+        start(list = SampleData.make().take(1))
+        shoot("zh-25-one")
+        replace(SampleData.make().take(2))
+        shoot("zh-26-two")
+        replace(emptyList())
+        shoot("zh-27-empty")
+    }
+
+    @Test fun search() {
+        start()
+        tap("订阅", then = 1800)
+        tap("搜索")
+        node("搜索订阅").performTextInput("音乐")
+        pass(1200)
+        shoot("zh-28-search")
+    }
+}

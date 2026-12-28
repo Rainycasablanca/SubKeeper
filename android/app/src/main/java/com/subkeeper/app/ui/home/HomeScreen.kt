@@ -308,11 +308,12 @@ private fun Bar(tab: HomeTab, backdrop: com.subkeeper.app.ui.glass.Backdrop, wid
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val away by animateFloatAsState(if (deck.isRevealed) 0f else 1f, Motion.pop(), label = "bar")
     val density = LocalDensity.current
+    val fade = rememberBackdrop()
     // The labels would outgrow the bar long before they became easier to read.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1f)), LocalBackdrop provides backdrop) {
         Box(modifier.fillMaxWidth().graphicsLayer { translationY = away * 150.dp.toPx() }, Alignment.BottomCenter) {
             Box(
-                Modifier.fillMaxWidth().height(inset + 124.dp)
+                Modifier.fillMaxWidth().height(inset + 124.dp).glassSource(fade)
                     .background(Brush.verticalGradient(0f to page.copy(alpha = 0f), 0.55f to page.copy(alpha = 0.72f), 1f to page.copy(alpha = 0.96f))),
             )
             Row(
@@ -320,7 +321,7 @@ private fun Bar(tab: HomeTab, backdrop: com.subkeeper.app.ui.glass.Backdrop, wid
                 Arrangement.SpaceBetween, Alignment.CenterVertically,
             ) {
                 val item = minOf(84.dp, (width - Home.margin * 2 - TabBar.height - 14.dp - TabBar.inset * 2) / HomeTab.entries.size)
-                LiquidTabBar(HomeTab.entries.map { GlassTab(it.title, it.icon) }, tab.ordinal, backdrop, item) { go(HomeTab.entries[it]) }
+                LiquidTabBar(HomeTab.entries.map { GlassTab(it.title, it.icon) }, tab.ordinal, backdrop, fade, item) { go(HomeTab.entries[it]) }
                 CircleButton(
                     Glyphs.plus, t("添加订阅", "Add subscription"),
                     Modifier.onGloballyPositioned { spot -> deck.locate(spot)?.let(onPlus) }, size = TabBar.height, glyph = 27.dp, onClick = add,

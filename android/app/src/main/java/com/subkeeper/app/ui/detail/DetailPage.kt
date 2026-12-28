@@ -302,7 +302,7 @@ fun DetailPage(request: DetailRequest, today: LocalDate, edit: () -> Unit, onCov
                 }
             }
         }
-        TopEdge(top + 66.dp, Modifier.glass(backdrop, GlassStyle.edge(palette.page), 0.dp), isScrolled && isOpen)
+        TopEdge(top + 66.dp, Modifier.glass(backdrop, GlassStyle.haze(palette.page), 0.dp), isScrolled && isOpen)
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             Row(
                 Modifier.align(Alignment.TopCenter).widthIn(max = Home.maxWidth).fillMaxWidth().padding(start = Home.margin, end = Home.margin, top = top + 6.dp)

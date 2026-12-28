@@ -54,7 +54,7 @@ xcodebuild -project SubKeeper.xcodeproj -scheme SubKeeper \
 
 `android/` 是用 Kotlin + Jetpack Compose 写的安卓版（最低支持 Android 8.0），界面、动效和功能都和 iOS 版一致：三个页面、卡包、会跟着手机倾斜反光的卡片、开屏归位、从加号里长出来的添加页。从屏幕边缘滑动返回时，图标会一直跟着手指（Android 15 及以上）。
 
-它的液态玻璃效果是自己写的（`ui/glass/`，没有用第三方库）：实时采样玻璃后面的画面，做模糊、边缘折射和高光。Android 13 及以上是完整效果，Android 12 只有模糊，更早的系统显示为半透明底色。数字和英文用开源字体 Inter（许可见 `android/licenses/`），中文用手机自带字体。
+它的液态玻璃是自己写的（`ui/glass/`，没有用第三方库）：实时采样玻璃后面的画面，做模糊、调色、边缘弯折和高光，浓淡、阴影和圆角都按这个 App 在 iOS 26 上的截图量出来。按住标签栏，选中的标签会抬起成一颗放大镜片，跟着手指走；菜单从按钮里长出来，再缩回去。Android 13 及以上是完整效果，Android 12 没有边缘弯折，更早的系统是不透明的底板。边缘弯折和镜片动作的算法出自 [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass)（MIT）。数字和英文用开源字体 Inter，中文用手机自带字体。这两份许可都在 `android/licenses/`。
 
 服务模板、卡面和品牌图标不另存一份：构建时直接从 `SubKeeper/Models/ServiceTemplate.swift` 和 `SubKeeper/Assets.xcassets` 读取，版本号取自 `project.yml`，所以 iOS 这边加了卡，安卓重新打包就会带上。
 

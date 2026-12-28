@@ -26,7 +26,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest --tests '*BillingCycleTest*' --tests '*ChargesTest*'
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*BillingCycleTest*' --tests '*ChargesTest*' --tests '*GlassTest*'
 
       # The signing key lives in two repository secrets (Settings → Secrets and variables → Actions):
       # ANDROID_KEYSTORE_BASE64 (the release.jks file, base64) and ANDROID_KEYSTORE_PASSWORD.
@@ -66,10 +66,12 @@ jobs:
         run: |
           VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"([^"]+)".*/\1/p' ../project.yml | head -1)
           TAG="v$VERSION"
+          NOTES="SubKeeper $VERSION. Changes: see the commit history."
+          # Notes written by hand, as long as they are about this version.
+          if head -1 ../.github/release-notes.md 2>/dev/null | grep -qF "$VERSION"; then NOTES=$(cat ../.github/release-notes.md); fi
           # The iOS workflow may be creating the same release at the same moment, so tolerate a lost race.
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "SubKeeper $VERSION" \
-              --notes "SubKeeper $VERSION. Changes: see the commit history." || sleep 5
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "SubKeeper $VERSION" --notes "$NOTES" || sleep 5
           fi
           gh release upload "$TAG" SubKeeper.apk --clobber
           echo "Attached SubKeeper.apk to $TAG"
